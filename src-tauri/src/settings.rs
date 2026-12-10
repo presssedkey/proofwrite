@@ -1,4 +1,5 @@
 use crate::files::atomic_write_bytes;
+use crate::providers::ProviderId;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -14,6 +15,10 @@ struct SettingsData {
     interface: HashMap<String, Value>,
     #[serde(default)]
     welcomed: bool,
+    #[serde(default)]
+    ai_provider: Option<String>,
+    #[serde(default)]
+    ai_models: HashMap<String, String>,
     #[serde(default)]
     ai_address: Option<String>,
     #[serde(default)]
@@ -99,6 +104,52 @@ impl AppSettings {
         self.persist(&data);
     }
 
+    pub fn ai_provider(&self) -> ProviderId {
+        let data = self.data.lock().unwrap();
+        if let Some(id) = ProviderId::from_str_opt(data.ai_provider.as_deref()) {
+            return id;
+        }
+        // Preserve legacy behavior if a user previously configured a custom address.
+        if data.ai_address.is_some() {
+            return ProviderId::Custom;
+        }
+        ProviderId::Auto
+    }
+
+    pub fn set_ai_provider(&self, provider: ProviderId) {
+        let mut data = self.data.lock().unwrap();
+        data.ai_provider = Some(provider.as_str().to_string());
+        self.persist(&data);
+    }
+
+    pub fn ai_model_for(&self, provider: ProviderId) -> Option<String> {
+        let data = self.data.lock().unwrap();
+        if let Some(m) = data.ai_models.get(provider.as_str()).and_then(|v| clean_text(Some(v))) {
+            return Some(m);
+        }
+        if provider == ProviderId::Custom {
+            return clean_text(data.ai_model.as_deref());
+        }
+        None
+    }
+
+    pub fn set_ai_model_for(&self, provider: ProviderId, value: Option<&str>) {
+        let mut data = self.data.lock().unwrap();
+        let cleaned = clean_text(value);
+        match cleaned.clone() {
+            Some(v) => {
+                data.ai_models.insert(provider.as_str().to_string(), v);
+            }
+            None => {
+                data.ai_models.remove(provider.as_str());
+            }
+        }
+        if provider == ProviderId::Custom {
+            data.ai_model = cleaned;
+        }
+        self.persist(&data);
+    }
+
     pub fn ai_address(&self) -> Option<String> {
         self.data.lock().unwrap().ai_address.clone()
     }
@@ -180,6 +231,8 @@ mod tests {
 
         let s = AppSettings::load(file.clone());
         s.set_welcomed(true);
+        s.set_ai_provider(ProviderId::Openrouter);
+        s.set_ai_model_for(ProviderId::Openrouter, Some("anthropic/claude-sonnet-4.5"));
         s.set_ai_address(Some("  https://api.example.com/v1  "));
         s.set_ai_model(Some("   "));
         s.set_ai_format(Some("anthropic"));
@@ -192,6 +245,11 @@ mod tests {
 
         let reloaded = AppSettings::load(file);
         assert!(reloaded.welcomed());
+        assert_eq!(reloaded.ai_provider(), ProviderId::Openrouter);
+        assert_eq!(
+            reloaded.ai_model_for(ProviderId::Openrouter).as_deref(),
+            Some("anthropic/claude-sonnet-4.5")
+        );
         assert_eq!(
             reloaded.ai_address().as_deref(),
             Some("https://api.example.com/v1")

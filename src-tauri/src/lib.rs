@@ -1,8 +1,11 @@
 pub mod ai_client;
 pub mod ai_wire;
+pub mod cli_runner;
 pub mod credentials;
 pub mod files;
 pub mod menu;
+pub mod oauth;
+pub mod providers;
 pub mod settings;
 
 use crate::ai_client::{AIClient, AiStreamEvent, SettingsSnapshot};
@@ -10,6 +13,7 @@ use crate::ai_wire::Asked;
 use crate::credentials::{Credentials, OsSecretStore};
 use crate::files::{is_openable_extension, normalize_path, Draft, FileStore, DEFAULT_EXTENSION, OPENABLE_EXTENSIONS};
 use crate::menu::{active_document_label, build_menu, populate_recents_submenu, sync_menu_state, MenuHandles};
+use crate::providers::{is_allowed_settings_url, ModelOption, ProviderId};
 use crate::settings::AppSettings;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -441,21 +445,17 @@ fn open_settings_window(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     }
 
-    let mut builder =
+    let builder =
         WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
             .title("Settings")
-            .inner_size(520.0, 440.0)
-            .resizable(false)
+            .inner_size(580.0, 620.0)
+            .min_inner_size(500.0, 460.0)
+            .resizable(true)
             .minimizable(false)
             .maximizable(false)
             .background_color(PAGE_BG)
             .theme(Some(Theme::Dark))
             .center();
-
-    #[cfg(target_os = "macos")]
-    {
-        builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent);
-    }
 
     let window = builder.build()?;
     let _ = window.set_focus();
@@ -1053,6 +1053,97 @@ async fn settings_snapshot(state: State<'_, AppState>) -> Result<SettingsSnapsho
 }
 
 #[tauri::command]
+async fn settings_select_provider(
+    state: State<'_, AppState>,
+    provider: ProviderId,
+) -> Result<SettingsSnapshot, String> {
+    state.settings.set_ai_provider(provider);
+    Ok(state.ai.settings_snapshot().await)
+}
+
+#[tauri::command]
+async fn settings_save_provider_key(
+    state: State<'_, AppState>,
+    provider: ProviderId,
+    key: Option<String>,
+) -> Result<SettingsSnapshot, String> {
+    let creds = Arc::clone(&state.credentials);
+    let has_key = key.as_deref().is_some_and(|k| !k.trim().is_empty());
+    tokio::task::spawn_blocking(move || creds.save_for_provider(provider, key.as_deref()))
+        .await
+        .map_err(|e| e.to_string())??;
+    if has_key && state.settings.ai_provider() == ProviderId::Auto {
+        state.settings.set_ai_provider(provider);
+    }
+    Ok(state.ai.settings_snapshot().await)
+}
+
+#[tauri::command]
+async fn settings_save_provider_model(
+    state: State<'_, AppState>,
+    provider: ProviderId,
+    model: Option<String>,
+) -> Result<SettingsSnapshot, String> {
+    state
+        .settings
+        .set_ai_model_for(provider, model.as_deref());
+    Ok(state.ai.settings_snapshot().await)
+}
+
+#[tauri::command]
+async fn settings_save_custom(
+    state: State<'_, AppState>,
+    address: Option<String>,
+    format: Option<String>,
+) -> Result<SettingsSnapshot, String> {
+    if let Some(addr) = address {
+        state.settings.set_ai_address(Some(&addr));
+    }
+    if let Some(fmt) = format {
+        state.settings.set_ai_format(Some(&fmt));
+    }
+    Ok(state.ai.settings_snapshot().await)
+}
+
+#[tauri::command]
+async fn settings_connect_openrouter(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SettingsSnapshot, String> {
+    let app_for_open = app.clone();
+    let key = oauth::connect_openrouter(move |auth_url| {
+        app_for_open
+            .opener()
+            .open_url(&auth_url, None::<&str>)
+            .map_err(|e| format!("Could not open browser for OpenRouter sign-in: {e}"))
+    })
+    .await?;
+
+    let creds = Arc::clone(&state.credentials);
+    tokio::task::spawn_blocking(move || {
+        creds.save_for_provider(ProviderId::Openrouter, Some(&key))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
+    state.settings.set_ai_provider(ProviderId::Openrouter);
+    if let Some(win) = app.get_webview_window("settings") {
+        let _ = win.set_focus();
+    }
+    Ok(state.ai.settings_snapshot().await)
+}
+
+#[tauri::command]
+fn settings_open_help_url(app: AppHandle, url: String) -> Result<(), String> {
+    if !is_allowed_settings_url(&url) {
+        return Err("Unsupported settings help URL.".into());
+    }
+    app.opener()
+        .open_url(&url, None::<&str>)
+        .map_err(|e| format!("Could not open browser: {e}"))
+}
+
+#[tauri::command]
 async fn settings_save_key(
     state: State<'_, AppState>,
     key: Option<String>,
@@ -1099,6 +1190,14 @@ async fn settings_save_sound(
 #[tauri::command]
 async fn ai_list_models(state: State<'_, AppState>) -> Result<Vec<String>, String> {
     Ok(state.ai.list_models().await)
+}
+
+#[tauri::command]
+async fn ai_list_models_for(
+    state: State<'_, AppState>,
+    provider: ProviderId,
+) -> Result<Vec<ModelOption>, String> {
+    Ok(state.ai.list_models_for(provider).await)
 }
 
 #[tauri::command]
@@ -1156,10 +1255,17 @@ pub fn run() {
             page_log,
             settings_window_open,
             settings_snapshot,
+            settings_select_provider,
+            settings_save_provider_key,
+            settings_save_provider_model,
+            settings_save_custom,
+            settings_connect_openrouter,
+            settings_open_help_url,
             settings_save_key,
             settings_save_ai,
             settings_save_sound,
             ai_list_models,
+            ai_list_models_for,
             ai_test_connection,
         ])
         .setup(|app| {

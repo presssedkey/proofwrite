@@ -9,85 +9,112 @@
   </head>
   <body>
     <main class="settings">
-      <div class="field-row">
-        <label for="api-key">API key</label>
-        <div class="field-control">
+      <header class="status-bar">
+        <div class="status-info">
+          <span id="status-dot" class="dot" aria-hidden="true"></span>
+          <div class="status-text">
+            <div id="status-title" class="status-title">Checking providers…</div>
+            <div id="status-sub" class="status-sub">Detecting subscriptions, keys, and local models</div>
+          </div>
+        </div>
+        <div class="status-actions">
+          <button id="test-btn" class="btn primary" type="button">Test</button>
+          <button id="refresh-btn" class="btn subtle" type="button" title="Refresh detected providers">Refresh</button>
+        </div>
+      </header>
+      <p id="test-note" class="test-note" aria-live="polite" hidden></p>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>AI Provider</h2>
+          <button id="auto-btn" class="chip" type="button" title="Automatically pick the first ready provider">
+            Auto
+          </button>
+        </div>
+        <div id="provider-list" class="provider-grid" role="radiogroup" aria-label="AI Provider"></div>
+        <details id="cli-disclosure" class="cli-disclosure" hidden>
+          <summary>Installed CLI tools (Claude Code / Codex)</summary>
+          <div id="cli-hidden-list" class="provider-grid compact"></div>
+        </details>
+      </section>
+
+      <section id="detail-card" class="detail-card" hidden>
+        <div class="detail-head">
+          <div>
+            <h3 id="detail-title"></h3>
+            <p id="detail-desc" class="note"></p>
+          </div>
+          <a id="help-link" class="link-btn" href="#" hidden>Get a key →</a>
+        </div>
+
+        <div id="oauth-row" class="oauth-row" hidden>
+          <button id="openrouter-connect-btn" class="btn accent" type="button">
+            Connect with OpenRouter
+          </button>
+          <span class="note">Opens your browser to sign in — no copying keys.</span>
+        </div>
+
+        <div id="key-block" class="field" hidden>
+          <div class="field-label-row">
+            <label for="api-key">API key</label>
+            <button id="forget-key" class="link-btn" type="button" hidden>Remove saved key</button>
+          </div>
           <input
             id="api-key"
             type="password"
             autocomplete="off"
             spellcheck="false"
-            placeholder="Paste a key to save it in your keyring"
+            placeholder="Paste an API key to save in your keyring"
           />
-          <div class="note-row">
-            <p id="key-note" class="note">Loading…</p>
-            <button id="forget-key" class="link-btn" type="button" hidden>Remove saved key</button>
+        </div>
+
+        <div id="custom-block" class="custom-fields" hidden>
+          <div class="field">
+            <label for="custom-address">Address</label>
+            <input
+              id="custom-address"
+              type="url"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="https://gw.lunaroute.com/v1"
+            />
+          </div>
+          <div class="field">
+            <label for="custom-format">Format</label>
+            <select id="custom-format">
+              <option value="">Automatic: OpenAI-style</option>
+              <option value="openai">OpenAI-style</option>
+              <option value="anthropic">Anthropic-style</option>
+            </select>
           </div>
         </div>
-      </div>
 
-      <div class="field-row">
-        <label for="ai-address">Address</label>
-        <div class="field-control">
+        <div id="model-block" class="field">
+          <div class="field-label-row">
+            <label for="model-select">Model</label>
+            <button id="refresh-models-btn" class="link-btn" type="button" hidden>Refresh models</button>
+          </div>
+          <select id="model-select"></select>
           <input
-            id="ai-address"
-            type="url"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="https://gw.lunaroute.com/v1"
-          />
-          <p class="note">OpenAI-compatible, Anthropic, or local (e.g. http://localhost:11434/v1).</p>
-        </div>
-      </div>
-
-      <div class="field-row">
-        <label for="ai-format">Format</label>
-        <div class="field-control">
-          <select id="ai-format">
-            <option value="">Automatic: OpenAI-style</option>
-            <option value="openai">OpenAI-style</option>
-            <option value="anthropic">Anthropic-style</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="field-row">
-        <label for="ai-model">Model</label>
-        <div class="field-control">
-          <input
-            id="ai-model"
+            id="model-input"
             type="text"
-            list="model-options"
+            list="model-datalist"
             autocomplete="off"
             spellcheck="false"
-            placeholder="glm-5.3"
+            placeholder="Enter a model name"
+            hidden
           />
-          <datalist id="model-options"></datalist>
+          <datalist id="model-datalist"></datalist>
         </div>
-      </div>
+      </section>
 
-      <div class="field-row">
-        <span class="spacer"></span>
-        <div class="field-control">
-          <div class="actions">
-            <button id="test-btn" class="btn" type="button">Test connection</button>
-            <button id="refresh-models-btn" class="btn subtle" type="button">Refresh models</button>
-          </div>
-          <p id="test-note" class="note" aria-live="polite"></p>
-        </div>
-      </div>
-
-      <hr class="divider" />
-
-      <div class="field-row">
-        <span class="spacer"></span>
-        <div class="field-control">
-          <label class="checkbox-label">
-            <input id="sound-toggle" type="checkbox" checked />
-            <span>Play sounds</span>
-          </label>
-        </div>
-      </div>
+      <footer class="prefs-footer">
+        <label class="checkbox-label">
+          <input id="sound-toggle" type="checkbox" checked />
+          <span>Play sounds</span>
+        </label>
+        <span id="shortcut-note" class="note"></span>
+      </footer>
     </main>
 
     <script type="module" src="src/settings.js"></script>

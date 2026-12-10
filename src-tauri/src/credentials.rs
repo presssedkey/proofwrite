@@ -1,8 +1,9 @@
 use crate::files::atomic_write_bytes;
+use crate::providers::ProviderId;
 use std::collections::HashMap;
 use std::fs;
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -12,8 +13,15 @@ pub const ADDRESS_NAMES: [&str; 2] = ["WRITEON_BASE_URL", "LUNAROUTE_BASE_URL"];
 pub const MODEL_NAMES: [&str; 1] = ["WRITEON_MODEL"];
 pub const FORMAT_NAMES: [&str; 1] = ["WRITEON_API_FORMAT"];
 
+const EXTRA_SHELL_VARS: [&str; 4] = [
+    "OPENROUTER_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "PATH",
+];
+
 const KEYRING_SERVICE: &str = "com.writeon.desktop";
-const KEYRING_ACCOUNT: &str = "ai-api-key";
+const DEFAULT_SLOT: &str = "default";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeySource {
@@ -37,16 +45,15 @@ pub enum SecretBackend {
 }
 
 pub trait SecretStore: Send + Sync {
-    fn read(&self) -> Option<(String, SecretBackend)>;
-    fn write(&self, secret: Option<&str>) -> Result<SecretBackend, String>;
+    fn read_slot(&self, slot: &str) -> Option<(String, SecretBackend)>;
+    fn write_slot(&self, slot: &str, secret: Option<&str>) -> Result<SecretBackend, String>;
 }
 
 /// OS keyring store (macOS Keychain / Linux Secret Service) with a graceful `0600` local
 /// file fallback when no Secret Service daemon is available (e.g., minimal Linux setups).
 pub struct OsSecretStore {
     service: String,
-    account: String,
-    fallback_path: PathBuf,
+    fallback_dir: PathBuf,
 }
 
 impl OsSecretStore {
@@ -54,22 +61,38 @@ impl OsSecretStore {
         let base = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
         Self {
             service: KEYRING_SERVICE.to_string(),
-            account: KEYRING_ACCOUNT.to_string(),
-            fallback_path: base.join("write-on").join("credentials.secret"),
+            fallback_dir: base.join("write-on"),
         }
     }
 
-    fn read_fallback(&self) -> Option<String> {
-        let raw = fs::read_to_string(&self.fallback_path).ok()?;
+    fn account_for(slot: &str) -> String {
+        if slot == DEFAULT_SLOT || slot == "custom" {
+            "ai-api-key".to_string()
+        } else {
+            format!("ai-api-key:{slot}")
+        }
+    }
+
+    fn fallback_path(&self, slot: &str) -> PathBuf {
+        if slot == DEFAULT_SLOT || slot == "custom" {
+            self.fallback_dir.join("credentials.secret")
+        } else {
+            self.fallback_dir.join(format!("credentials-{slot}.secret"))
+        }
+    }
+
+    fn read_fallback(&self, slot: &str) -> Option<String> {
+        let raw = fs::read_to_string(self.fallback_path(slot)).ok()?;
         clean_present(Some(&raw))
     }
 
-    fn write_fallback(&self, secret: Option<&str>) -> Result<(), String> {
+    fn write_fallback(&self, slot: &str, secret: Option<&str>) -> Result<(), String> {
+        let path = self.fallback_path(slot);
         match secret {
-            Some(value) => atomic_write_bytes(&self.fallback_path, value.as_bytes(), Some(0o600))
+            Some(value) => atomic_write_bytes(&path, value.as_bytes(), Some(0o600))
                 .map_err(|e| format!("could not save fallback credential file: {e}")),
             None => {
-                let _ = fs::remove_file(&self.fallback_path);
+                let _ = fs::remove_file(&path);
                 Ok(())
             }
         }
@@ -83,46 +106,38 @@ impl Default for OsSecretStore {
 }
 
 impl SecretStore for OsSecretStore {
-    fn read(&self) -> Option<(String, SecretBackend)> {
-        if let Ok(entry) = keyring::Entry::new(&self.service, &self.account) {
-            match entry.get_password() {
-                Ok(secret) => {
-                    if let Some(clean) = clean_present(Some(&secret)) {
-                        return Some((clean, SecretBackend::Keyring));
-                    }
-                }
-                Err(keyring::Error::NoEntry) => {
-                    // Check fallback file in case it was written while secret daemon was down.
-                }
-                Err(_) => {
-                    // Secret service unavailable or locked; try fallback file below.
+    fn read_slot(&self, slot: &str) -> Option<(String, SecretBackend)> {
+        let account = Self::account_for(slot);
+        if let Ok(entry) = keyring::Entry::new(&self.service, &account) {
+            if let Ok(secret) = entry.get_password() {
+                if let Some(clean) = clean_present(Some(&secret)) {
+                    return Some((clean, SecretBackend::Keyring));
                 }
             }
         }
-        self.read_fallback()
+        self.read_fallback(slot)
             .map(|secret| (secret, SecretBackend::FileFallback))
     }
 
-    fn write(&self, secret: Option<&str>) -> Result<SecretBackend, String> {
+    fn write_slot(&self, slot: &str, secret: Option<&str>) -> Result<SecretBackend, String> {
+        let account = Self::account_for(slot);
         let cleaned = clean_present(secret);
         match cleaned {
             None => {
-                if let Ok(entry) = keyring::Entry::new(&self.service, &self.account) {
+                if let Ok(entry) = keyring::Entry::new(&self.service, &account) {
                     let _ = entry.delete_credential();
                 }
-                self.write_fallback(None)?;
+                self.write_fallback(slot, None)?;
                 Ok(SecretBackend::Keyring)
             }
             Some(value) => {
-                if let Ok(entry) = keyring::Entry::new(&self.service, &self.account) {
+                if let Ok(entry) = keyring::Entry::new(&self.service, &account) {
                     if entry.set_password(&value).is_ok() {
-                        // Remove any stale fallback file now that the OS keyring holds the key.
-                        let _ = self.write_fallback(None);
+                        let _ = self.write_fallback(slot, None);
                         return Ok(SecretBackend::Keyring);
                     }
                 }
-                // Graceful fallback (primarily Linux without a running Secret Service daemon).
-                self.write_fallback(Some(&value))?;
+                self.write_fallback(slot, Some(&value))?;
                 Ok(SecretBackend::FileFallback)
             }
         }
@@ -132,32 +147,41 @@ impl SecretStore for OsSecretStore {
 /// Pure file-backed secret store (`0600`) for testing fallback behavior deterministically.
 #[cfg(test)]
 pub struct FileFallbackSecretStore {
-    path: PathBuf,
+    dir: PathBuf,
 }
 
 #[cfg(test)]
 impl FileFallbackSecretStore {
-    pub fn new(path: PathBuf) -> Self {
-        Self { path }
+    pub fn new(dir: PathBuf) -> Self {
+        Self { dir }
+    }
+
+    fn path_for(&self, slot: &str) -> PathBuf {
+        if slot == DEFAULT_SLOT || slot == "custom" {
+            self.dir.join("credentials.secret")
+        } else {
+            self.dir.join(format!("credentials-{slot}.secret"))
+        }
     }
 }
 
 #[cfg(test)]
 impl SecretStore for FileFallbackSecretStore {
-    fn read(&self) -> Option<(String, SecretBackend)> {
-        let raw = fs::read_to_string(&self.path).ok()?;
+    fn read_slot(&self, slot: &str) -> Option<(String, SecretBackend)> {
+        let raw = fs::read_to_string(self.path_for(slot)).ok()?;
         clean_present(Some(&raw)).map(|v| (v, SecretBackend::FileFallback))
     }
 
-    fn write(&self, secret: Option<&str>) -> Result<SecretBackend, String> {
+    fn write_slot(&self, slot: &str, secret: Option<&str>) -> Result<SecretBackend, String> {
+        let path = self.path_for(slot);
         match clean_present(secret) {
             Some(value) => {
-                atomic_write_bytes(&self.path, value.as_bytes(), Some(0o600))
+                atomic_write_bytes(&path, value.as_bytes(), Some(0o600))
                     .map_err(|e| e.to_string())?;
                 Ok(SecretBackend::FileFallback)
             }
             None => {
-                let _ = fs::remove_file(&self.path);
+                let _ = fs::remove_file(&path);
                 Ok(SecretBackend::FileFallback)
             }
         }
@@ -167,28 +191,39 @@ impl SecretStore for FileFallbackSecretStore {
 /// In-memory secret store for unit tests.
 #[derive(Default)]
 pub struct MemorySecretStore {
-    secret: Mutex<Option<String>>,
+    secrets: Mutex<HashMap<String, String>>,
 }
 
 impl SecretStore for MemorySecretStore {
-    fn read(&self) -> Option<(String, SecretBackend)> {
-        self.secret
+    fn read_slot(&self, slot: &str) -> Option<(String, SecretBackend)> {
+        let key = if slot == "custom" { DEFAULT_SLOT } else { slot };
+        self.secrets
             .lock()
             .unwrap()
-            .clone()
+            .get(key)
+            .cloned()
             .map(|v| (v, SecretBackend::Memory))
     }
 
-    fn write(&self, secret: Option<&str>) -> Result<SecretBackend, String> {
-        *self.secret.lock().unwrap() = clean_present(secret);
+    fn write_slot(&self, slot: &str, secret: Option<&str>) -> Result<SecretBackend, String> {
+        let key = if slot == "custom" { DEFAULT_SLOT } else { slot };
+        let mut map = self.secrets.lock().unwrap();
+        match clean_present(secret) {
+            Some(v) => {
+                map.insert(key.to_string(), v);
+            }
+            None => {
+                map.remove(key);
+            }
+        }
         Ok(SecretBackend::Memory)
     }
 }
 
 type ShellReader = Box<dyn Fn() -> HashMap<String, String> + Send + Sync>;
 
-/// Resolves AI API keys and endpoint configuration from Settings (OS keyring / fallback),
-/// process environment, and the user's login shell.
+/// Resolves AI API keys, provider configuration, and CLI binary paths from Settings
+/// (OS keyring / fallback), process environment, and the user's login shell.
 pub struct Credentials {
     saved: Arc<dyn SecretStore>,
     environment: Mutex<HashMap<String, String>>,
@@ -219,17 +254,13 @@ impl Credentials {
         }
     }
 
-    /// Resolves the key to use for this request.
-    ///
-    /// A key under `LUNAROUTE_API_KEY` is only offered when `luna_routes` is true, and takes
-    /// priority over `WRITEON_API_KEY` in the environment/shell for LunaRoute endpoints.
+    /// Resolves the custom/legacy key (with LunaRoute isolation).
     pub fn key(&self, luna_routes: bool) -> Option<FoundKey> {
-        if let Some((value, backend)) = self.saved.read() {
-            let source = match backend {
-                SecretBackend::FileFallback => KeySource::SettingsFallback,
-                SecretBackend::Keyring | SecretBackend::Memory => KeySource::Settings,
-            };
-            return Some(FoundKey { value, source });
+        if let Some((value, backend)) = self.saved.read_slot(DEFAULT_SLOT) {
+            return Some(FoundKey {
+                value,
+                source: source_from_backend(backend),
+            });
         }
 
         let names: &[&str] = if luna_routes {
@@ -237,7 +268,47 @@ impl Credentials {
         } else {
             &[KEY_NAMES[0]]
         };
+        self.key_from_env_or_shell(names)
+    }
 
+    /// Resolves the API key for a specific provider (saved keyring slot -> env -> login shell).
+    pub fn key_for_provider(&self, provider: ProviderId, luna_routes: bool) -> Option<FoundKey> {
+        if provider == ProviderId::Custom {
+            return self.key(luna_routes);
+        }
+        if let Some((value, backend)) = self.saved.read_slot(provider.as_str()) {
+            return Some(FoundKey {
+                value,
+                source: source_from_backend(backend),
+            });
+        }
+        let env_names = provider.key_env_vars();
+        if env_names.is_empty() {
+            return None;
+        }
+        self.key_from_env_or_shell(env_names)
+    }
+
+    /// Saves or clears a key for a specific provider slot.
+    pub fn save_for_provider(
+        &self,
+        provider: ProviderId,
+        key: Option<&str>,
+    ) -> Result<SecretBackend, String> {
+        let slot = if provider == ProviderId::Custom {
+            DEFAULT_SLOT
+        } else {
+            provider.as_str()
+        };
+        self.saved.write_slot(slot, key)
+    }
+
+    /// Saves or clears the custom/legacy key.
+    pub fn save(&self, key: Option<&str>) -> Result<SecretBackend, String> {
+        self.saved.write_slot(DEFAULT_SLOT, key)
+    }
+
+    fn key_from_env_or_shell(&self, names: &[&str]) -> Option<FoundKey> {
         {
             let env = self.environment.lock().unwrap();
             if let Some(value) = first_present(names, &env) {
@@ -247,7 +318,6 @@ impl Credentials {
                 });
             }
         }
-
         let shell = self.shell_vars();
         if let Some(value) = first_present(names, &shell) {
             return Some(FoundKey {
@@ -259,53 +329,96 @@ impl Credentials {
     }
 
     pub fn address(&self) -> Option<String> {
-        {
-            let env = self.environment.lock().unwrap();
-            if let Some(value) = first_present(&ADDRESS_NAMES, &env) {
-                return Some(value);
-            }
-        }
-        let shell = self.shell_vars();
-        first_present(&ADDRESS_NAMES, &shell)
+        self.var_from_env_or_shell(&ADDRESS_NAMES)
     }
 
     pub fn lunaroute_address(&self) -> Option<String> {
-        let names = [ADDRESS_NAMES[1]];
-        {
-            let env = self.environment.lock().unwrap();
-            if let Some(value) = first_present(&names, &env) {
-                return Some(value);
-            }
-        }
-        let shell = self.shell_vars();
-        first_present(&names, &shell)
+        self.var_from_env_or_shell(&[ADDRESS_NAMES[1]])
     }
 
     pub fn model(&self) -> Option<String> {
-        {
-            let env = self.environment.lock().unwrap();
-            if let Some(value) = first_present(&MODEL_NAMES, &env) {
-                return Some(value);
-            }
-        }
-        let shell = self.shell_vars();
-        first_present(&MODEL_NAMES, &shell)
+        self.var_from_env_or_shell(&MODEL_NAMES)
     }
 
     pub fn format(&self) -> Option<String> {
+        self.var_from_env_or_shell(&FORMAT_NAMES)
+    }
+
+    /// Returns a merged PATH suitable for spawning user-installed CLI tools from a GUI app
+    /// bundle (process PATH + common shim/bin dirs + user's login shell PATH).
+    pub fn effective_path(&self) -> String {
+        fn push_path_str(dirs_list: &mut Vec<String>, raw: &str) {
+            for part in std::env::split_paths(raw) {
+                let s = part.to_string_lossy().to_string();
+                if !s.is_empty() && !dirs_list.contains(&s) {
+                    dirs_list.push(s);
+                }
+            }
+        }
+
+        let mut dirs_list: Vec<String> = Vec::new();
+
+        if let Some(home) = dirs::home_dir() {
+            for rel in [
+                ".local/share/mise/shims",
+                ".local/bin",
+                ".npm-global/bin",
+                ".volta/bin",
+                ".asdf/shims",
+                ".cargo/bin",
+            ] {
+                let p = home.join(rel);
+                if p.is_dir() {
+                    let s = p.to_string_lossy().to_string();
+                    if !dirs_list.contains(&s) {
+                        dirs_list.push(s);
+                    }
+                }
+            }
+        }
+        for sys in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"] {
+            if Path::new(sys).is_dir() && !dirs_list.iter().any(|d| d == sys) {
+                dirs_list.push(sys.to_string());
+            }
+        }
+
         {
             let env = self.environment.lock().unwrap();
-            if let Some(value) = first_present(&FORMAT_NAMES, &env) {
+            if let Some(p) = env.get("PATH") {
+                push_path_str(&mut dirs_list, p);
+            }
+        }
+        let shell = self.shell_vars();
+        if let Some(p) = shell.get("PATH") {
+            push_path_str(&mut dirs_list, p);
+        }
+
+        std::env::join_paths(dirs_list.iter().map(PathBuf::from))
+            .map(|os| os.to_string_lossy().to_string())
+            .unwrap_or_default()
+    }
+
+    /// Resolves an executable binary (`claude`, `codex`, etc.) using the merged PATH.
+    pub fn resolve_binary(&self, name: &str) -> Option<PathBuf> {
+        let merged = self.effective_path();
+        for dir in std::env::split_paths(&merged) {
+            let candidate = dir.join(name);
+            if is_executable_file(&candidate) {
+                return Some(candidate);
+            }
+        }
+        None
+    }
+
+    fn var_from_env_or_shell(&self, names: &[&str]) -> Option<String> {
+        {
+            let env = self.environment.lock().unwrap();
+            if let Some(value) = first_present(names, &env) {
                 return Some(value);
             }
         }
         let shell = self.shell_vars();
-        first_present(&FORMAT_NAMES, &shell)
-    }
-
-    /// Saves a key typed into Settings, or forgets it when `None`.
-    pub fn save(&self, key: Option<&str>) -> Result<SecretBackend, String> {
-        self.saved.write(key)
+        first_present(names, &shell)
     }
 
     fn shell_vars(&self) -> HashMap<String, String> {
@@ -317,6 +430,26 @@ impl Credentials {
         *cache = Some(loaded.clone());
         loaded
     }
+}
+
+fn source_from_backend(backend: SecretBackend) -> KeySource {
+    match backend {
+        SecretBackend::FileFallback => KeySource::SettingsFallback,
+        SecretBackend::Keyring | SecretBackend::Memory => KeySource::Settings,
+    }
+}
+
+#[cfg(unix)]
+fn is_executable_file(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    fs::metadata(path)
+        .map(|m| m.is_file() && (m.permissions().mode() & 0o111 != 0))
+        .unwrap_or(false)
+}
+
+#[cfg(not(unix))]
+fn is_executable_file(path: &Path) -> bool {
+    path.is_file()
 }
 
 fn first_present(names: &[&str], values: &HashMap<String, String>) -> Option<String> {
@@ -337,11 +470,11 @@ fn clean_present(value: Option<&str>) -> Option<String> {
     }
 }
 
-/// Queries the user's login shell once so GUI-launched desktop apps still pick up exports
-/// from `~/.zshrc`, `~/.bash_profile`, `~/.bashrc`, etc. Gives up after 5 seconds.
+/// Queries the user's login shell once so GUI-launched desktop apps pick up exports
+/// and `PATH` from `~/.zshrc`, `~/.bash_profile`, `~/.bashrc`, etc. Gives up after 5s.
 fn read_login_shell() -> HashMap<String, String> {
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string());
-    let names = [
+    let mut names: Vec<&str> = vec![
         KEY_NAMES[1],
         ADDRESS_NAMES[1],
         KEY_NAMES[0],
@@ -349,6 +482,8 @@ fn read_login_shell() -> HashMap<String, String> {
         MODEL_NAMES[0],
         FORMAT_NAMES[0],
     ];
+    names.extend_from_slice(&EXTRA_SHELL_VARS);
+
     let shell_name = PathBuf::from(&shell)
         .file_name()
         .and_then(|s| s.to_str())
@@ -437,17 +572,14 @@ mod tests {
 
         let creds = Credentials::with_sources(mem.clone(), env, None);
 
-        // LunaRoute prefers LUNAROUTE_API_KEY.
         let lr = creds.key(true).unwrap();
         assert_eq!(lr.value, "lr-env-key");
         assert_eq!(lr.source, KeySource::Environment);
 
-        // Non-LunaRoute uses WRITEON_API_KEY, never LUNAROUTE_API_KEY.
         let other = creds.key(false).unwrap();
         assert_eq!(other.value, "wo-env-key");
         assert_eq!(other.source, KeySource::Environment);
 
-        // Settings saved key overrides environment for both.
         creds.save(Some("  saved-key  ")).unwrap();
         let saved = creds.key(true).unwrap();
         assert_eq!(saved.value, "saved-key");
@@ -455,6 +587,36 @@ mod tests {
 
         creds.save(None).unwrap();
         assert_eq!(creds.key(false).unwrap().value, "wo-env-key");
+    }
+
+    #[test]
+    fn resolves_provider_specific_keys_and_env_vars() {
+        let mem = Arc::new(MemorySecretStore::default());
+        let mut env = HashMap::new();
+        env.insert("ANTHROPIC_API_KEY".into(), "sk-ant-env".into());
+        env.insert("OPENROUTER_API_KEY".into(), "sk-or-env".into());
+
+        let creds = Credentials::with_sources(mem, env, None);
+        assert_eq!(
+            creds.key_for_provider(ProviderId::Anthropic, false).unwrap().value,
+            "sk-ant-env"
+        );
+        assert_eq!(
+            creds.key_for_provider(ProviderId::Openrouter, false).unwrap().value,
+            "sk-or-env"
+        );
+        assert!(creds.key_for_provider(ProviderId::Openai, false).is_none());
+
+        creds.save_for_provider(ProviderId::Openrouter, Some("sk-or-saved")).unwrap();
+        assert_eq!(
+            creds.key_for_provider(ProviderId::Openrouter, false).unwrap().value,
+            "sk-or-saved"
+        );
+        // Other providers stay isolated.
+        assert_eq!(
+            creds.key_for_provider(ProviderId::Anthropic, false).unwrap().value,
+            "sk-ant-env"
+        );
     }
 
     #[test]
@@ -498,21 +660,21 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
 
         let dir = TempDir::new().unwrap();
-        let secret_file = dir.path().join("credentials.secret");
-        let store = Arc::new(FileFallbackSecretStore::new(secret_file.clone()));
+        let store = Arc::new(FileFallbackSecretStore::new(dir.path().to_path_buf()));
         let creds = Credentials::with_sources(store, HashMap::new(), None);
 
-        let backend = creds.save(Some("secret-token")).unwrap();
+        let backend = creds.save_for_provider(ProviderId::Openrouter, Some("secret-token")).unwrap();
         assert_eq!(backend, SecretBackend::FileFallback);
 
+        let secret_file = dir.path().join("credentials-openrouter.secret");
         let mode = fs::metadata(&secret_file).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o600);
 
-        let found = creds.key(false).unwrap();
+        let found = creds.key_for_provider(ProviderId::Openrouter, false).unwrap();
         assert_eq!(found.value, "secret-token");
         assert_eq!(found.source, KeySource::SettingsFallback);
 
-        creds.save(None).unwrap();
+        creds.save_for_provider(ProviderId::Openrouter, None).unwrap();
         assert!(!secret_file.exists());
     }
 

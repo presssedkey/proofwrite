@@ -1,5 +1,7 @@
 use crate::ai_wire::{usable_models, AIWire, Asked, Heard, Part, WireFailed};
+use crate::cli_runner::{probe_claude, probe_codex, run_claude_cli, run_codex_cli, CliProbe};
 use crate::credentials::{Credentials, FoundKey, KeySource, KEY_NAMES};
+use crate::providers::{ModelOption, ProviderId, ProviderStatus};
 use crate::settings::AppSettings;
 use futures_util::StreamExt;
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, CONTENT_TYPE};
@@ -41,31 +43,32 @@ pub enum AiStreamEvent {
     },
 }
 
-/// Snapshot shown in the Settings window.
+/// Full provider & settings snapshot shown in the Settings window.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsSnapshot {
-    pub ai_address: String,
-    pub ai_model: String,
-    pub ai_format: String,
-    pub address_placeholder: String,
-    pub model_placeholder: String,
-    pub automatic_format_title: String,
-    pub key_note: String,
-    pub has_saved_key: bool,
-    pub using_fallback_store: bool,
+    pub selected_provider: ProviderId,
+    pub effective_provider: Option<ProviderId>,
+    pub effective_label: String,
+    pub effective_model: String,
+    pub effective_ready: bool,
+    pub providers: Vec<ProviderStatus>,
+    pub custom_address: String,
+    pub custom_format: String,
+    pub custom_address_placeholder: String,
+    pub custom_automatic_format_title: String,
     pub sound: bool,
     pub shortcut_hint: String,
 }
 
-#[derive(Clone)]
-struct Chosen {
-    address: Option<String>,
-    model: Option<String>,
-    wire: Option<AIWire>,
+#[derive(Debug, Clone)]
+struct LocalProbe {
+    running: bool,
+    models: Vec<String>,
 }
 
 struct Access {
+    provider: ProviderId,
     key: Option<FoundKey>,
     wire: AIWire,
     endpoint: Url,
@@ -87,7 +90,9 @@ struct Refusal {
 }
 
 enum Failure {
-    NoKey,
+    NoProvider,
+    NoKey(ProviderId),
+    NoModel(ProviderId),
     NotAnAddress,
     InTheClear,
     Refused(Refusal),
@@ -122,12 +127,13 @@ impl Ways {
     }
 }
 
-/// Async AI client handling OpenAI-compatible and Anthropic endpoints, streaming SSE,
-/// parameter fallback learning, local LLMs (Ollama / LM Studio), and cancellation.
+/// Async AI client unifying CLI subscriptions (`claude`, `codex`), OpenRouter OAuth/API,
+/// Anthropic/OpenAI presets, auto-detected Ollama/LM Studio, and custom gateways.
 pub struct AIClient {
     credentials: Arc<Credentials>,
     settings: Arc<AppSettings>,
     http: reqwest::Client,
+    local_probe_http: reqwest::Client,
     ways: Ways,
     running: Mutex<HashMap<String, JoinHandle<()>>>,
 }
@@ -148,20 +154,18 @@ impl AIClient {
             .connect_timeout(Duration::from_secs(15))
             .build()
             .expect("failed to construct reqwest client");
+        let local_probe_http = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_millis(800))
+            .build()
+            .expect("failed to construct local probe client");
         Self {
             credentials,
             settings,
             http,
+            local_probe_http,
             ways: Ways::default(),
             running: Mutex::new(HashMap::new()),
-        }
-    }
-
-    fn chosen(&self) -> Chosen {
-        Chosen {
-            address: self.settings.ai_address(),
-            model: self.settings.ai_model(),
-            wire: AIWire::from_name(self.settings.ai_format().as_deref()),
         }
     }
 
@@ -171,7 +175,6 @@ impl AIClient {
         F: Fn(AiStreamEvent) + Send + Sync + 'static,
     {
         let key = format!("{owner}/{id}");
-        let chosen = self.chosen();
         let client = Arc::clone(self);
         let emit = Arc::new(emit);
 
@@ -181,7 +184,7 @@ impl AIClient {
             let emit_delta = Arc::clone(&emit);
             let delta_id = task_id.clone();
             let result = client
-                .ask(asked, chosen, move |text| {
+                .dispatch_ask(asked, move |text| {
                     emit_delta(AiStreamEvent::Delta {
                         id: delta_id.clone(),
                         text,
@@ -232,48 +235,104 @@ impl AIClient {
         }
     }
 
-    /// Returns the name of the active model (settings -> env/login shell -> default).
+    /// Returns a concise human-readable name for the active provider/model.
     pub async fn current_model(&self) -> String {
-        let chosen = self.chosen();
-        if let Some(model) = chosen.model {
-            return model;
+        let Some(provider) = self.resolve_effective_provider().await else {
+            return "AI".into();
+        };
+        let model = self.effective_model_for(provider).await;
+        match provider {
+            ProviderId::ClaudeCli => format!("Claude ({model})"),
+            ProviderId::CodexCli => {
+                if model == "default" || model.is_empty() {
+                    "Codex".into()
+                } else {
+                    format!("Codex ({model})")
+                }
+            }
+            _ => {
+                if model.is_empty() {
+                    provider.display_name().into()
+                } else {
+                    model
+                }
+            }
         }
-        let creds = Arc::clone(&self.credentials);
-        tokio::task::spawn_blocking(move || creds.model().unwrap_or_else(|| DEFAULT_MODEL.into()))
-            .await
-            .unwrap_or_else(|_| DEFAULT_MODEL.into())
     }
 
-    /// Lists usable models from the active service's `/models` endpoint.
+    /// Lists available models for the given (or currently selected) provider.
+    pub async fn list_models_for(&self, provider: ProviderId) -> Vec<ModelOption> {
+        let target = if provider == ProviderId::Auto {
+            match self.resolve_effective_provider().await {
+                Some(p) => p,
+                None => return Vec::new(),
+            }
+        } else {
+            provider
+        };
+
+        match target {
+            ProviderId::ClaudeCli | ProviderId::CodexCli => target.curated_models(),
+            ProviderId::Ollama => self
+                .probe_ollama()
+                .await
+                .models
+                .into_iter()
+                .map(|m| ModelOption::new(m.clone(), m))
+                .collect(),
+            ProviderId::Lmstudio => self
+                .probe_lmstudio()
+                .await
+                .models
+                .into_iter()
+                .map(|m| ModelOption::new(m.clone(), m))
+                .collect(),
+            _ => {
+                let mut options = target.curated_models();
+                let mut seen: HashSet<String> = options.iter().map(|m| m.id.clone()).collect();
+                if let Ok(access) = self.resolve_http_access(target).await {
+                    let url = access.wire.models_url(&access.endpoint);
+                    let headers = build_headers(
+                        access.provider,
+                        access.wire,
+                        access.key.as_ref().map(|k| k.value.as_str()),
+                        false,
+                    );
+                    if let Ok(resp) = self
+                        .http
+                        .get(url)
+                        .headers(headers)
+                        .timeout(Duration::from_secs(12))
+                        .send()
+                        .await
+                    {
+                        if resp.status().as_u16() == 200 {
+                            if let Ok(bytes) = resp.bytes().await {
+                                for id in usable_models(&bytes, access.wire) {
+                                    if seen.insert(id.clone()) {
+                                        options.push(ModelOption::new(id.clone(), id));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                options
+            }
+        }
+    }
+
+    /// Legacy flat list wrapper.
     pub async fn list_models(&self) -> Vec<String> {
-        let chosen = self.chosen();
-        let Ok(access) = self.resolve_access(chosen).await else {
-            return Vec::new();
-        };
-        let url = access.wire.models_url(&access.endpoint);
-        let headers = build_headers(access.wire, access.key.as_ref().map(|k| k.value.as_str()), false);
-        let Ok(resp) = self
-            .http
-            .get(url)
-            .headers(headers)
-            .timeout(Duration::from_secs(15))
-            .send()
+        self.list_models_for(self.settings.ai_provider())
             .await
-        else {
-            return Vec::new();
-        };
-        if resp.status().as_u16() != 200 {
-            return Vec::new();
-        }
-        let Ok(bytes) = resp.bytes().await else {
-            return Vec::new();
-        };
-        usable_models(&bytes, access.wire)
+            .into_iter()
+            .map(|m| m.id)
+            .collect()
     }
 
-    /// Sends a short test prompt and reports a one-line human-readable status.
+    /// Sends a short test prompt and reports a one-line status message.
     pub async fn test_connection(&self) -> String {
-        let chosen = self.chosen();
         let began = Instant::now();
         let asked = Asked {
             messages: vec![serde_json::json!({
@@ -287,12 +346,12 @@ impl AIClient {
         let said = Arc::new(Mutex::new(String::new()));
         let said_cb = Arc::clone(&said);
         match self
-            .ask(asked, chosen, move |text| {
+            .dispatch_ask(asked, move |text| {
                 said_cb.lock().unwrap().push_str(&text);
             })
             .await
         {
-            Ok(access) => {
+            Ok(summary) => {
                 let reply = said.lock().unwrap().trim().to_string();
                 if reply.is_empty() {
                     return format!(
@@ -300,42 +359,46 @@ impl AIClient {
                     );
                 }
                 let took = began.elapsed().as_secs_f64();
-                let key_desc = access
-                    .key
-                    .as_ref()
-                    .map(|k| format!("the key {}", describe_source(k.source)))
-                    .unwrap_or_else(|| "no key".to_string());
-                format!(
-                    "Connected: {} answered in {:.1} s, with {}.",
-                    access.model, took, key_desc
-                )
+                format!("Connected: {summary} answered in {took:.1} s.")
             }
             Err(err) => format_reason(&err),
         }
     }
 
-    /// Builds a snapshot of effective AI & sound settings for the Settings window.
+    /// Probes all providers in parallel and builds the Settings window snapshot.
     pub async fn settings_snapshot(&self) -> SettingsSnapshot {
-        let ai_address = self.settings.ai_address().unwrap_or_default();
-        let ai_model = self.settings.ai_model().unwrap_or_default();
-        let ai_format = self.settings.ai_format().unwrap_or_default();
+        let selected = self.settings.ai_provider();
         let sound = self.settings.sound_enabled();
-        let chosen_address = self.settings.ai_address();
-        let creds = Arc::clone(&self.credentials);
+        let custom_address = self.settings.ai_address().unwrap_or_default();
+        let custom_format = self.settings.ai_format().unwrap_or_default();
 
-        let (address_placeholder, model_placeholder, automatic_wire, key_info) =
+        let (claude_probe, codex_probe, ollama_probe, lmstudio_probe) = tokio::join!(
+            probe_claude(&self.credentials),
+            probe_codex(&self.credentials),
+            self.probe_ollama(),
+            self.probe_lmstudio()
+        );
+
+        let creds = Arc::clone(&self.credentials);
+        let chosen_custom_addr = self.settings.ai_address();
+        let (env_custom_addr, env_custom_model, auto_wire, openrouter_key, anthropic_key, openai_key, custom_key, custom_kept) =
             tokio::task::spawn_blocking(move || {
-                let env_address = creds.address().unwrap_or_else(|| DEFAULT_ADDRESS.into());
+                let env_addr = creds.address().unwrap_or_else(|| DEFAULT_ADDRESS.into());
                 let env_model = creds.model().unwrap_or_else(|| DEFAULT_MODEL.into());
-                let effective_address = chosen_address.as_deref().unwrap_or(&env_address);
-                let wire = resolve_wire(effective_address, None, &creds);
-                let key_info = AIWire::web(effective_address).map(|url| {
-                    let luna = is_lunaroute(&url, creds.lunaroute_address().as_deref());
-                    let key = creds.key(luna);
-                    let kept = key.is_none() && !luna && creds.key(true).is_some();
-                    (key, kept)
-                });
-                (env_address, env_model, wire, key_info)
+                let eff_addr = chosen_custom_addr.as_deref().unwrap_or(&env_addr);
+                let wire = resolve_wire(eff_addr, None, &creds);
+                let or_key = creds.key_for_provider(ProviderId::Openrouter, false);
+                let ant_key = creds.key_for_provider(ProviderId::Anthropic, false);
+                let oai_key = creds.key_for_provider(ProviderId::Openai, false);
+                let (c_key, c_kept) = AIWire::web(eff_addr)
+                    .map(|url| {
+                        let luna = is_lunaroute(&url, creds.lunaroute_address().as_deref());
+                        let k = creds.key(luna);
+                        let kept = k.is_none() && !luna && creds.key(true).is_some();
+                        (k, kept)
+                    })
+                    .unwrap_or((None, false));
+                (env_addr, env_model, wire, or_key, ant_key, oai_key, c_key, c_kept)
             })
             .await
             .unwrap_or_else(|_| {
@@ -344,75 +407,503 @@ impl AIClient {
                     DEFAULT_MODEL.into(),
                     AIWire::OpenAI,
                     None,
+                    None,
+                    None,
+                    None,
+                    false,
                 )
             });
 
-        let (key_note, has_saved_key, using_fallback_store) = match key_info {
-            Some((Some(found), _)) => {
-                let saved = matches!(
-                    found.source,
-                    KeySource::Settings | KeySource::SettingsFallback
-                );
-                let fallback = found.source == KeySource::SettingsFallback;
-                let note = format!("Using the key {}.", describe_source(found.source));
-                (note, saved, fallback)
+        let mut providers = Vec::new();
+
+        // 1. CLI Subscription providers
+        providers.push(self.cli_provider_status(ProviderId::ClaudeCli, claude_probe));
+        providers.push(self.cli_provider_status(ProviderId::CodexCli, codex_probe));
+
+        // 2. 1-click OpenRouter & direct API presets
+        providers.push(self.keyed_provider_status(
+            ProviderId::Openrouter,
+            "browser",
+            openrouter_key,
+            false,
+            true,
+            None,
+        ));
+        providers.push(self.keyed_provider_status(
+            ProviderId::Anthropic,
+            "api",
+            anthropic_key,
+            false,
+            false,
+            None,
+        ));
+        providers.push(self.keyed_provider_status(
+            ProviderId::Openai,
+            "api",
+            openai_key,
+            false,
+            false,
+            None,
+        ));
+
+        // 3. Local models
+        providers.push(self.local_provider_status(ProviderId::Ollama, ollama_probe));
+        providers.push(self.local_provider_status(ProviderId::Lmstudio, lmstudio_probe));
+
+        // 4. Custom gateway
+        providers.push(self.keyed_provider_status(
+            ProviderId::Custom,
+            "custom",
+            custom_key,
+            custom_kept,
+            false,
+            Some(env_custom_model),
+        ));
+
+        let effective = if selected == ProviderId::Auto {
+            pick_auto_provider(&providers)
+        } else {
+            Some(selected)
+        };
+
+        let (effective_label, effective_model, effective_ready) = match effective {
+            Some(id) => {
+                if let Some(p) = providers.iter().find(|p| p.id == id) {
+                    (p.name.clone(), p.selected_model.clone(), p.ready)
+                } else {
+                    (id.display_name().into(), String::new(), false)
+                }
             }
-            Some((None, true)) => (
-                format!(
-                    "The key in {} is LunaRoute's, and is not sent to this address. Paste one here, or set {}.",
-                    KEY_NAMES[1], KEY_NAMES[0]
-                ),
-                false,
-                false,
-            ),
-            _ => (
-                format!("No key yet. Paste one here, or set {}.", KEY_NAMES[0]),
-                false,
-                false,
-            ),
+            None => ("Not connected".into(), String::new(), false),
         };
 
         SettingsSnapshot {
-            ai_address,
-            ai_model,
-            ai_format,
-            address_placeholder,
-            model_placeholder,
-            automatic_format_title: format!("Automatic: {}", automatic_wire.title()),
-            key_note,
-            has_saved_key,
-            using_fallback_store,
+            selected_provider: selected,
+            effective_provider: effective,
+            effective_label,
+            effective_model,
+            effective_ready,
+            providers,
+            custom_address,
+            custom_format,
+            custom_address_placeholder: env_custom_addr,
+            custom_automatic_format_title: format!("Automatic: {}", auto_wire.title()),
             sound,
             shortcut_hint: SETTINGS_SHORTCUT.to_string(),
         }
     }
 
-    async fn resolve_access(&self, chosen: Chosen) -> Result<Access, Failure> {
+    fn cli_provider_status(&self, id: ProviderId, probe: CliProbe) -> ProviderStatus {
+        let selected_model = self
+            .settings
+            .ai_model_for(id)
+            .unwrap_or_else(|| id.default_model().to_string());
+        ProviderStatus {
+            id,
+            name: id.display_name().into(),
+            subtitle: id.subtitle().into(),
+            group: "subscription".into(),
+            ready: probe.ready,
+            installed: probe.installed,
+            status_text: probe.status_text,
+            detail: probe.detail,
+            has_saved_key: false,
+            supports_oauth: false,
+            key_help_url: None,
+            models: id.curated_models(),
+            selected_model,
+        }
+    }
+
+    fn keyed_provider_status(
+        &self,
+        id: ProviderId,
+        group: &str,
+        key: Option<FoundKey>,
+        lunaroute_kept: bool,
+        supports_oauth: bool,
+        custom_env_model: Option<String>,
+    ) -> ProviderStatus {
+        let has_saved_key = key
+            .as_ref()
+            .is_some_and(|k| matches!(k.source, KeySource::Settings | KeySource::SettingsFallback));
+        let custom_addr_local = id == ProviderId::Custom
+            && self
+                .settings
+                .ai_address()
+                .and_then(|a| AIWire::web(&a))
+                .is_some_and(|u| is_nearby(&u));
+
+        let ready = key.is_some() || custom_addr_local;
+        let status_text = if key.is_some() {
+            "Connected".into()
+        } else if custom_addr_local {
+            "Local endpoint".into()
+        } else {
+            "Not connected".into()
+        };
+
+        let detail = if let Some(found) = &key {
+            format!("Using key {}.", describe_source(found.source))
+        } else if lunaroute_kept {
+            format!(
+                "The key in {} is LunaRoute's and is not sent to this address. Paste one here or set {}.",
+                KEY_NAMES[1], KEY_NAMES[0]
+            )
+        } else if custom_addr_local {
+            "Local network endpoint — no API key required.".into()
+        } else if supports_oauth {
+            "Click Connect with OpenRouter to sign in via your browser, or paste an API key.".into()
+        } else if let Some(env_name) = id.key_env_vars().first() {
+            format!("Paste an API key below, or set {env_name}.")
+        } else {
+            "Configure an endpoint and optional key below.".into()
+        };
+
+        let selected_model = self
+            .settings
+            .ai_model_for(id)
+            .or(custom_env_model)
+            .unwrap_or_else(|| id.default_model().to_string());
+
+        ProviderStatus {
+            id,
+            name: id.display_name().into(),
+            subtitle: id.subtitle().into(),
+            group: group.into(),
+            ready,
+            installed: true,
+            status_text,
+            detail,
+            has_saved_key,
+            supports_oauth,
+            key_help_url: id.key_help_url().map(String::from),
+            models: id.curated_models(),
+            selected_model,
+        }
+    }
+
+    fn local_provider_status(&self, id: ProviderId, probe: LocalProbe) -> ProviderStatus {
+        let models: Vec<ModelOption> = probe
+            .models
+            .iter()
+            .map(|m| ModelOption::new(m.clone(), m.clone()))
+            .collect();
+        let selected_model = self
+            .settings
+            .ai_model_for(id)
+            .filter(|m| !m.is_empty())
+            .or_else(|| probe.models.first().cloned())
+            .unwrap_or_default();
+
+        let ready = probe.running && !probe.models.is_empty();
+        let (status_text, detail) = if ready {
+            let count = probe.models.len();
+            (
+                format!("Running · {count} model{}", if count == 1 { "" } else { "s" }),
+                format!(
+                    "Detected locally at {}.",
+                    id.default_base_url().unwrap_or("")
+                ),
+            )
+        } else if probe.running {
+            (
+                "No models loaded".into(),
+                format!(
+                    "{} is running, but no models are installed/loaded yet.",
+                    id.display_name()
+                ),
+            )
+        } else {
+            (
+                "Not running".into(),
+                format!("Start {} locally to use private offline models.", id.display_name()),
+            )
+        };
+
+        let help_url = match id {
+            ProviderId::Ollama => Some("https://ollama.com/download".into()),
+            ProviderId::Lmstudio => Some("https://lmstudio.ai".into()),
+            _ => None,
+        };
+
+        ProviderStatus {
+            id,
+            name: id.display_name().into(),
+            subtitle: id.subtitle().into(),
+            group: "local".into(),
+            ready,
+            installed: probe.running,
+            status_text,
+            detail,
+            has_saved_key: false,
+            supports_oauth: false,
+            key_help_url: help_url,
+            models,
+            selected_model,
+        }
+    }
+
+    async fn probe_ollama(&self) -> LocalProbe {
+        let Ok(resp) = self
+            .local_probe_http
+            .get("http://127.0.0.1:11434/api/tags")
+            .send()
+            .await
+        else {
+            return LocalProbe {
+                running: false,
+                models: Vec::new(),
+            };
+        };
+        if !resp.status().is_success() {
+            return LocalProbe {
+                running: false,
+                models: Vec::new(),
+            };
+        }
+        let models = resp
+            .json::<Value>()
+            .await
+            .ok()
+            .and_then(|v| {
+                v.get("models")
+                    .and_then(|m| m.as_array())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|item| item.get("name").and_then(|n| n.as_str()).map(String::from))
+                            .collect::<Vec<_>>()
+                    })
+            })
+            .unwrap_or_default();
+        LocalProbe {
+            running: true,
+            models,
+        }
+    }
+
+    async fn probe_lmstudio(&self) -> LocalProbe {
+        let Ok(resp) = self
+            .local_probe_http
+            .get("http://127.0.0.1:1234/v1/models")
+            .send()
+            .await
+        else {
+            return LocalProbe {
+                running: false,
+                models: Vec::new(),
+            };
+        };
+        if !resp.status().is_success() {
+            return LocalProbe {
+                running: false,
+                models: Vec::new(),
+            };
+        }
+        let models = resp
+            .bytes()
+            .await
+            .ok()
+            .map(|b| usable_models(&b, AIWire::OpenAI))
+            .unwrap_or_default();
+        LocalProbe {
+            running: true,
+            models,
+        }
+    }
+
+    async fn resolve_effective_provider(&self) -> Option<ProviderId> {
+        let selected = self.settings.ai_provider();
+        if selected != ProviderId::Auto {
+            return Some(selected);
+        }
+
+        // Fast priority probe for Auto mode.
+        if probe_claude(&self.credentials).await.ready {
+            return Some(ProviderId::ClaudeCli);
+        }
+        if probe_codex(&self.credentials).await.ready {
+            return Some(ProviderId::CodexCli);
+        }
+
         let creds = Arc::clone(&self.credentials);
+        let has_custom_addr = self.settings.ai_address().is_some();
+        let keyed = tokio::task::spawn_blocking(move || {
+            if creds.key_for_provider(ProviderId::Openrouter, false).is_some() {
+                return Some(ProviderId::Openrouter);
+            }
+            if creds.key_for_provider(ProviderId::Anthropic, false).is_some() {
+                return Some(ProviderId::Anthropic);
+            }
+            if creds.key_for_provider(ProviderId::Openai, false).is_some() {
+                return Some(ProviderId::Openai);
+            }
+            if has_custom_addr
+                || creds.address().is_some()
+                || creds.key(true).is_some()
+                || creds.key(false).is_some()
+            {
+                return Some(ProviderId::Custom);
+            }
+            None
+        })
+        .await
+        .ok()
+        .flatten();
+
+        if keyed.is_some() {
+            return keyed;
+        }
+
+        let (ollama, lmstudio) = tokio::join!(self.probe_ollama(), self.probe_lmstudio());
+        if ollama.running && !ollama.models.is_empty() {
+            return Some(ProviderId::Ollama);
+        }
+        if lmstudio.running && !lmstudio.models.is_empty() {
+            return Some(ProviderId::Lmstudio);
+        }
+
+        None
+    }
+
+    async fn effective_model_for(&self, provider: ProviderId) -> String {
+        if let Some(m) = self.settings.ai_model_for(provider) {
+            return m;
+        }
+        match provider {
+            ProviderId::Ollama => self
+                .probe_ollama()
+                .await
+                .models
+                .into_iter()
+                .next()
+                .unwrap_or_default(),
+            ProviderId::Lmstudio => self
+                .probe_lmstudio()
+                .await
+                .models
+                .into_iter()
+                .next()
+                .unwrap_or_default(),
+            ProviderId::Custom => {
+                let creds = Arc::clone(&self.credentials);
+                tokio::task::spawn_blocking(move || {
+                    creds.model().unwrap_or_else(|| DEFAULT_MODEL.to_string())
+                })
+                .await
+                .unwrap_or_else(|_| DEFAULT_MODEL.to_string())
+            }
+            _ => provider.default_model().to_string(),
+        }
+    }
+
+    async fn dispatch_ask<F>(&self, asked: Asked, on_text: F) -> Result<String, Failure>
+    where
+        F: Fn(String) + Send + Sync,
+    {
+        let provider = self
+            .resolve_effective_provider()
+            .await
+            .ok_or(Failure::NoProvider)?;
+
+        match provider {
+            ProviderId::ClaudeCli => {
+                let model = self.effective_model_for(ProviderId::ClaudeCli).await;
+                run_claude_cli(&self.credentials, &asked, &model, on_text)
+                    .await
+                    .map_err(Failure::Failed)?;
+                Ok(format!("Claude ({model}) via Claude CLI"))
+            }
+            ProviderId::CodexCli => {
+                let model = self.effective_model_for(ProviderId::CodexCli).await;
+                run_codex_cli(&self.credentials, &asked, &model, on_text)
+                    .await
+                    .map_err(Failure::Failed)?;
+                if model.is_empty() || model == "default" {
+                    Ok("Codex via ChatGPT subscription".into())
+                } else {
+                    Ok(format!("Codex ({model}) via ChatGPT subscription"))
+                }
+            }
+            _ => {
+                let access = self.ask_http(provider, asked, on_text).await?;
+                let key_desc = access
+                    .key
+                    .as_ref()
+                    .map(|k| format!("with the key {}", describe_source(k.source)))
+                    .unwrap_or_else(|| "with no key".to_string());
+                Ok(format!("{}, {key_desc}", access.model))
+            }
+        }
+    }
+
+    async fn resolve_http_access(&self, provider: ProviderId) -> Result<Access, Failure> {
+        let model = self.effective_model_for(provider).await;
+        if model.is_empty() && provider.is_local() {
+            return Err(Failure::NoModel(provider));
+        }
+
+        let creds = Arc::clone(&self.credentials);
+        let custom_addr = self.settings.ai_address();
+        let custom_fmt = AIWire::from_name(self.settings.ai_format().as_deref());
+
         tokio::task::spawn_blocking(move || {
-            let address = chosen
-                .address
-                .or_else(|| creds.address())
-                .unwrap_or_else(|| DEFAULT_ADDRESS.to_string());
-            let wire = resolve_wire(&address, chosen.wire, &creds);
+            let (address, wire) = match provider {
+                ProviderId::Openrouter => (
+                    provider.default_base_url().unwrap().to_string(),
+                    AIWire::OpenAI,
+                ),
+                ProviderId::Anthropic => (
+                    provider.default_base_url().unwrap().to_string(),
+                    AIWire::Anthropic,
+                ),
+                ProviderId::Openai => (
+                    provider.default_base_url().unwrap().to_string(),
+                    AIWire::OpenAI,
+                ),
+                ProviderId::Ollama | ProviderId::Lmstudio => (
+                    provider.default_base_url().unwrap().to_string(),
+                    AIWire::OpenAI,
+                ),
+                ProviderId::Custom | ProviderId::Auto => {
+                    let addr = custom_addr
+                        .or_else(|| creds.address())
+                        .unwrap_or_else(|| DEFAULT_ADDRESS.to_string());
+                    let w = resolve_wire(&addr, custom_fmt, &creds);
+                    (addr, w)
+                }
+                ProviderId::ClaudeCli | ProviderId::CodexCli => unreachable!(),
+            };
+
             let endpoint = wire.endpoint(&address).ok_or(Failure::NotAnAddress)?;
             if endpoint.scheme().eq_ignore_ascii_case("http") && !is_nearby(&endpoint) {
                 return Err(Failure::InTheClear);
             }
-            let luna_routes = is_lunaroute(&endpoint, creds.lunaroute_address().as_deref());
-            let key = creds.key(luna_routes);
-            if key.is_none() && is_usual(&endpoint) {
-                return Err(Failure::NoKey);
+            let luna_routes = provider == ProviderId::Custom
+                && is_lunaroute(&endpoint, creds.lunaroute_address().as_deref());
+            let key = creds.key_for_provider(provider, luna_routes);
+
+            let requires_key = matches!(
+                provider,
+                ProviderId::Openrouter | ProviderId::Anthropic | ProviderId::Openai
+            ) || (provider == ProviderId::Custom && is_usual(&endpoint));
+
+            if key.is_none() && requires_key {
+                return Err(Failure::NoKey(provider));
             }
-            let model = chosen
-                .model
-                .or_else(|| creds.model())
-                .unwrap_or_else(|| DEFAULT_MODEL.to_string());
+
+            let final_model = if model.is_empty() {
+                DEFAULT_MODEL.to_string()
+            } else {
+                model
+            };
+
             Ok(Access {
+                provider,
                 key,
                 wire,
                 endpoint,
-                model,
+                model: final_model,
                 luna_routes,
             })
         })
@@ -420,11 +911,16 @@ impl AIClient {
         .map_err(|_| Failure::Failed("internal task failed".into()))?
     }
 
-    async fn ask<F>(&self, asked: Asked, chosen: Chosen, on_text: F) -> Result<Access, Failure>
+    async fn ask_http<F>(
+        &self,
+        provider: ProviderId,
+        asked: Asked,
+        on_text: F,
+    ) -> Result<Access, Failure>
     where
         F: Fn(String) + Send + Sync,
     {
-        let access = self.resolve_access(chosen).await?;
+        let access = self.resolve_http_access(provider).await?;
         let wire = access.wire;
         let service = access.service_key();
         let mut known = self.ways.known(&service);
@@ -514,7 +1010,12 @@ impl AIClient {
     where
         F: FnMut(String),
     {
-        let headers = build_headers(access.wire, access.key.as_ref().map(|k| k.value.as_str()), true);
+        let headers = build_headers(
+            access.provider,
+            access.wire,
+            access.key.as_ref().map(|k| k.value.as_str()),
+            true,
+        );
         let resp = self
             .http
             .post(access.endpoint.clone())
@@ -628,13 +1129,44 @@ impl AIClient {
     }
 }
 
-fn build_headers(wire: AIWire, key: Option<&str>, streaming: bool) -> HeaderMap {
+fn pick_auto_provider(providers: &[ProviderStatus]) -> Option<ProviderId> {
+    let order = [
+        ProviderId::ClaudeCli,
+        ProviderId::CodexCli,
+        ProviderId::Openrouter,
+        ProviderId::Anthropic,
+        ProviderId::Openai,
+        ProviderId::Ollama,
+        ProviderId::Lmstudio,
+        ProviderId::Custom,
+    ];
+    for id in order {
+        if providers.iter().any(|p| p.id == id && p.ready) {
+            return Some(id);
+        }
+    }
+    None
+}
+
+fn build_headers(
+    provider: ProviderId,
+    wire: AIWire,
+    key: Option<&str>,
+    streaming: bool,
+) -> HeaderMap {
     let mut headers = HeaderMap::new();
     if streaming {
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
         headers.insert(ACCEPT, HeaderValue::from_static("text/event-stream"));
     } else {
         headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
+    }
+    if provider == ProviderId::Openrouter {
+        headers.insert("X-Title", HeaderValue::from_static("Write On"));
+        headers.insert(
+            "HTTP-Referer",
+            HeaderValue::from_static("https://github.com/presssedkey/write-on"),
+        );
     }
     match wire {
         AIWire::OpenAI => {
@@ -726,7 +1258,18 @@ pub fn is_nearby(endpoint: &Url) -> bool {
 
 fn format_reason(error: &Failure) -> String {
     match error {
-        Failure::NoKey => format!("No API key — add one in Settings ({SETTINGS_SHORTCUT})"),
+        Failure::NoProvider => format!(
+            "No AI provider connected yet — open Settings ({SETTINGS_SHORTCUT}) to connect."
+        ),
+        Failure::NoKey(provider) => format!(
+            "{} needs a key — connect it in Settings ({SETTINGS_SHORTCUT}).",
+            provider.display_name()
+        ),
+        Failure::NoModel(provider) => format!(
+            "No {} model is loaded yet — check {} or pick another provider in Settings ({SETTINGS_SHORTCUT}).",
+            provider.display_name(),
+            provider.display_name()
+        ),
         Failure::NotAnAddress => {
             format!("The address in Settings ({SETTINGS_SHORTCUT}) is not a web address.")
         }
@@ -771,7 +1314,7 @@ fn format_reason(error: &Failure) -> String {
                 "The AI took too long to answer.".into()
             } else if err.is_connect() {
                 format!(
-                    "Could not reach the AI service. Check the network, and the address in Settings ({SETTINGS_SHORTCUT})."
+                    "Could not reach the AI service. Check the network, or pick another provider in Settings ({SETTINGS_SHORTCUT})."
                 )
             } else if err.is_body() || err.is_decode() {
                 "The connection was lost before the answer was complete.".into()
@@ -882,6 +1425,7 @@ mod tests {
             creds.save(Some(k)).unwrap();
         }
         let settings = Arc::new(AppSettings::in_memory());
+        settings.set_ai_provider(ProviderId::Custom);
         settings.set_ai_address(Some(address));
         settings.set_ai_model(Some("test-model"));
         settings.set_ai_format(format);
@@ -941,16 +1485,12 @@ mod tests {
         })
         .await;
 
-        // No key — exercises local LLM (Ollama / LM Studio) path too!
         let client = make_client(&url, None, Some("openai"));
         let report = client.test_connection().await;
-        assert!(report.starts_with("Connected: test-model answered in "), "got: {report}");
-        assert!(report.contains("with no key."), "got: {report}");
+        assert!(report.starts_with("Connected: test-model, with no key answered in "), "got: {report}");
 
-        // First call took 3 attempts (refuse max_tokens, refuse reasoning_effort, succeed).
         assert_eq!(seen_bodies.lock().unwrap().len(), 3);
 
-        // Second call should remember learned parameters and succeed in 1 attempt.
         let report2 = client.test_connection().await;
         assert!(report2.starts_with("Connected: "), "got: {report2}");
         assert_eq!(seen_bodies.lock().unwrap().len(), 4);
@@ -968,7 +1508,6 @@ mod tests {
                 let max_t = parsed["max_tokens"].as_u64().unwrap_or(0);
                 attempts_clone.lock().unwrap().push(max_t);
                 if max_t < 2000 {
-                    // Cut short with no visible text (simulates thinking eating budget).
                     let sse = concat!(
                         "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}}\n\n",
                         "data: {\"type\":\"message_stop\"}\n\n"
@@ -1035,5 +1574,39 @@ mod tests {
         let client = make_client("http://api.openai.com/v1", Some("sk-test"), Some("openai"));
         let report = client.test_connection().await;
         assert!(report.contains("Use https."), "got: {report}");
+    }
+
+    #[test]
+    fn auto_provider_prefers_cli_then_openrouter_then_api_then_local() {
+        let make = |id: ProviderId, ready: bool| ProviderStatus {
+            id,
+            name: id.display_name().into(),
+            subtitle: String::new(),
+            group: String::new(),
+            ready,
+            installed: true,
+            status_text: String::new(),
+            detail: String::new(),
+            has_saved_key: false,
+            supports_oauth: false,
+            key_help_url: None,
+            models: Vec::new(),
+            selected_model: String::new(),
+        };
+
+        let list = vec![
+            make(ProviderId::ClaudeCli, false),
+            make(ProviderId::CodexCli, true),
+            make(ProviderId::Openrouter, true),
+        ];
+        assert_eq!(pick_auto_provider(&list), Some(ProviderId::CodexCli));
+
+        let list2 = vec![
+            make(ProviderId::ClaudeCli, false),
+            make(ProviderId::CodexCli, false),
+            make(ProviderId::Ollama, true),
+            make(ProviderId::Openrouter, true),
+        ];
+        assert_eq!(pick_auto_provider(&list2), Some(ProviderId::Openrouter));
     }
 }
