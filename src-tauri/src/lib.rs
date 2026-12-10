@@ -286,13 +286,6 @@ fn open_document_window(app: &AppHandle, start: DocumentStart) -> tauri::Result<
         .visible(true)
         .focused(true);
 
-    #[cfg(target_os = "macos")]
-    {
-        builder = builder
-            .title_bar_style(tauri::TitleBarStyle::Transparent)
-            .hidden_title(true);
-    }
-
     if let Some((x, y)) = existing_pos {
         builder = builder.position(x, y);
     } else {
