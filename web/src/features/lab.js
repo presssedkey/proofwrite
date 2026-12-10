@@ -98,7 +98,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
   // --- the popover ----------------------------------------------------------------------------
 
   const guide = el('div', 'row guide');
-  guide.append(el('span', 'label', 'The Lab guide…'), el('span', 'note', 'what each idea does'));
+  guide.append(el('span', 'label', 'Proof guide…'), el('span', 'note', 'what each idea does'));
   const ideas = IDEAS.map(({ kind, label }) => {
     const row = el('div', 'row idea');
     row.append(el('span', 'label', label));
@@ -152,7 +152,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
       return made;
     };
     const trims = `${TRIM_LEVELS[0].label} to ${TRIM_LEVELS[TRIM_LEVELS.length - 1].label}`;
-    return [el('h2', 'title', 'The Lab'), ...IDEAS.map(({ label, about }) => entry(label, about)), entry(trims, TRIMS_ABOUT), el('p', 'note', GUIDE_NOTE)];
+    return [el('h2', 'title', 'Proof'), ...IDEAS.map(({ label, about }) => entry(label, about)), entry(trims, TRIMS_ABOUT), el('p', 'note', GUIDE_NOTE)];
   });
 
   button.addEventListener('click', () => (ui.get('lab') ? closeMenu() : openMenu()));

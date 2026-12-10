@@ -121,12 +121,12 @@ body.is-read .chrome {
   bottom: clamp(8px, calc(var(--up, 32px) - 10px), calc(100vh - 28px));
 }
 
-/* --- the Lab button --------------------------------------------------------------------- */
+/* --- the Proof button ------------------------------------------------------------------- */
 
 #lab {
-  left: calc(50% - 23px);
+  left: calc(50% - 31px);
   bottom: 19px;
-  width: 46px;
+  width: 62px;
   height: 26px;
   color: var(--lab-label);
   font: 400 10px/26px var(--mono);
@@ -140,9 +140,8 @@ body.is-read .chrome {
   color: var(--lab-dash);
   stroke-width: 1;
   stroke-linecap: butt;
-  /* Three on, two off, as a 1px dashed border comes out in the original; the gap is
-     adjusted so twenty-six dashes close the loop exactly. */
-  stroke-dasharray: 3 2.035;
+  /* Three on, ~two off; gap adjusted so thirty-two dashes close the loop cleanly. */
+  stroke-dasharray: 3 2.091;
   stroke-dashoffset: 0.16;
   transition: color 150ms ease;
 }

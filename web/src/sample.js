@@ -21,7 +21,7 @@ const BLOCKS = [
   '<p><br></p>',
   `<p data-vid="gh0stpa">${GHOST_A}</p>`,
   '<p><br></p>',
-  '<p>When a draft runs long, open the Lab. It reads the page and dims what could go. <span data-ghost>You decide what actually goes.</span> <span data-vid="n3v3rrw">It never rewrites.</span></p>',
+  '<p>When a draft runs long, open Proof. It reads the page and dims what could go. <span data-ghost>You decide what actually goes.</span> <span data-vid="n3v3rrw">It never rewrites.</span></p>',
   '<p><br></p>',
   '<p>Everything, alternatives included, is saved in one plain Markdown file.</p>',
 ];

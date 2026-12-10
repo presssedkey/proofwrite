@@ -139,7 +139,7 @@ pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Men
         MenuItem::with_id(app, "cmd:ghost", "Ghost or Revive", true, None::<&str>)?;
     let tools_stash =
         MenuItem::with_id(app, "cmd:stash", "Stash in Overflow", true, None::<&str>)?;
-    let tools_lab = MenuItem::with_id(app, "cmd:lab", "The Lab", true, None::<&str>)?;
+    let tools_lab = MenuItem::with_id(app, "cmd:lab", "Proof", true, None::<&str>)?;
 
     let tools_menu = Submenu::with_items(
         app,
