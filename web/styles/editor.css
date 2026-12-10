@@ -1,0 +1,141 @@
+/* The scrolling page. Text dissolves near the top and bottom edges instead of running
+   into the chrome: invisible within 53px of an edge, full strength from 96px. */
+#scroll {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  /* When the page scrolls to keep the caret in view, it keeps it on lines that can be read:
+     a line clear of the fade at the top, two at the bottom. */
+  scroll-padding-block: 132px 168px;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 53px,
+    #000 96px,
+    #000 calc(100% - 96px),
+    transparent calc(100% - 53px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 53px,
+    #000 96px,
+    #000 calc(100% - 96px),
+    transparent calc(100% - 53px),
+    transparent 100%
+  );
+}
+#scroll::-webkit-scrollbar {
+  display: none;
+}
+
+#page {
+  position: relative;
+  /* As wide as in the clips wherever there is room, and narrower in a window that has none. */
+  width: min(var(--column), calc(100% - 2 * var(--gutter)));
+  margin: 0 auto;
+  /* 18vh, plus the fraction that puts the first text baseline where the clips have it. */
+  padding: calc(18vh + 0.85px) 0 45vh;
+}
+
+/* What is painted behind the text: the tint under the group the pointer is on. A word or
+   sentence is tinted line by line, the ends of the run fading out; a paragraph as a block. */
+#underlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#underlay .tint {
+  position: absolute;
+  background: linear-gradient(to right, transparent 0, var(--hover) var(--lead, 0px), var(--hover) calc(100% - var(--trail, 0px)), transparent 100%);
+}
+#underlay .tint.paragraph {
+  background: var(--hover);
+  border-radius: 4px;
+}
+
+/* The marks under and beside text that has alternatives; drawn by editor/decor.js. */
+#decor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  /* Above the text, so a selection does not paint over the marks. */
+  z-index: 1;
+}
+/* The marks come and go with the tools, at once, as the controls do. */
+body.is-booting #decor,
+body.is-read #decor,
+body:not(.is-alternates) #decor {
+  visibility: hidden;
+}
+
+#decor .mark.word {
+  color: var(--word-line);
+  --dot: var(--accent);
+}
+#decor .mark.sentence {
+  color: var(--sentence-line);
+  --dot: var(--sentence-dot);
+}
+#decor .mark.paragraph {
+  color: var(--paragraph-bar);
+  --dot: var(--paragraph-dot);
+}
+#decor .line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#decor .word .line {
+  stroke-width: 1.3;
+}
+#decor .sentence .line {
+  stroke-width: 1.2;
+}
+#decor .paragraph .line {
+  stroke-width: 2;
+}
+/* One dot per variant: a ring, filled for the one that is showing. The ring's line is one
+   pixel of the display, which editor/decor.js works out. */
+#decor .dot {
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: var(--ring-line, 0.5);
+}
+#decor .dot.active {
+  fill: var(--dot);
+  stroke: none;
+}
+
+#editor {
+  position: relative;
+  outline: none;
+  font: 400 20px / var(--line) var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  caret-color: var(--text);
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#editor p {
+  margin: 0;
+  min-height: var(--line);
+}
+
+#editor p[data-h] {
+  font-weight: 700;
+}
+
+/* Ghosted text: still there, still readable, easy to ignore. A selection over it is dimmed
+   along with it. */
+#editor [data-ghost] {
+  opacity: 0.11;
+}

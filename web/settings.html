@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings</title>
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/settings.css" />
+  </head>
+  <body>
+    <main class="settings">
+      <div class="field-row">
+        <label for="api-key">API key</label>
+        <div class="field-control">
+          <input
+            id="api-key"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Paste a key to save it in your keyring"
+          />
+          <div class="note-row">
+            <p id="key-note" class="note">Loading…</p>
+            <button id="forget-key" class="link-btn" type="button" hidden>Remove saved key</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <label for="ai-address">Address</label>
+        <div class="field-control">
+          <input
+            id="ai-address"
+            type="url"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="https://gw.lunaroute.com/v1"
+          />
+          <p class="note">OpenAI-compatible, Anthropic, or local (e.g. http://localhost:11434/v1).</p>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <label for="ai-format">Format</label>
+        <div class="field-control">
+          <select id="ai-format">
+            <option value="">Automatic: OpenAI-style</option>
+            <option value="openai">OpenAI-style</option>
+            <option value="anthropic">Anthropic-style</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <label for="ai-model">Model</label>
+        <div class="field-control">
+          <input
+            id="ai-model"
+            type="text"
+            list="model-options"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="glm-5.3"
+          />
+          <datalist id="model-options"></datalist>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <span class="spacer"></span>
+        <div class="field-control">
+          <div class="actions">
+            <button id="test-btn" class="btn" type="button">Test connection</button>
+            <button id="refresh-models-btn" class="btn subtle" type="button">Refresh models</button>
+          </div>
+          <p id="test-note" class="note" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <div class="field-row">
+        <span class="spacer"></span>
+        <div class="field-control">
+          <label class="checkbox-label">
+            <input id="sound-toggle" type="checkbox" checked />
+            <span>Play sounds</span>
+          </label>
+        </div>
+      </div>
+    </main>
+
+    <script type="module" src="src/settings.js"></script>
+  </body>
+</html>

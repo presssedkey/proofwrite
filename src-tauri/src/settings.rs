@@ -1,0 +1,222 @@
+use crate::files::atomic_write_bytes;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+const MAX_RECENTS: usize = 12;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct SettingsData {
+    #[serde(default)]
+    interface: HashMap<String, Value>,
+    #[serde(default)]
+    welcomed: bool,
+    #[serde(default)]
+    ai_address: Option<String>,
+    #[serde(default)]
+    ai_model: Option<String>,
+    #[serde(default)]
+    ai_format: Option<String>,
+    #[serde(default)]
+    recents: Vec<String>,
+}
+
+/// Persistent non-secret application settings stored locally as JSON.
+pub struct AppSettings {
+    path: Option<PathBuf>,
+    data: Mutex<SettingsData>,
+}
+
+impl AppSettings {
+    pub fn load(path: PathBuf) -> Self {
+        let data = fs::read(&path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<SettingsData>(&bytes).ok())
+            .unwrap_or_default();
+        Self {
+            path: Some(path),
+            data: Mutex::new(data),
+        }
+    }
+
+    pub fn default_settings() -> Self {
+        let base = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
+        Self::load(base.join("write-on").join("settings.json"))
+    }
+
+    /// In-memory store for isolated tests.
+    pub fn in_memory() -> Self {
+        Self {
+            path: None,
+            data: Mutex::new(SettingsData::default()),
+        }
+    }
+
+    fn persist(&self, data: &SettingsData) {
+        let Some(path) = &self.path else { return };
+        if let Ok(bytes) = serde_json::to_vec_pretty(data) {
+            if let Err(err) = atomic_write_bytes(path, &bytes, None) {
+                eprintln!("[shell] could not save settings: {err}");
+            }
+        }
+    }
+
+    pub fn interface(&self) -> HashMap<String, Value> {
+        self.data.lock().unwrap().interface.clone()
+    }
+
+    /// Merges `changes` into the interface settings, keeping only booleans, numbers, and strings.
+    pub fn update_interface(&self, changes: HashMap<String, Value>) {
+        let mut data = self.data.lock().unwrap();
+        for (k, v) in changes {
+            if v.is_boolean() || v.is_number() || v.is_string() {
+                data.interface.insert(k, v);
+            }
+        }
+        self.persist(&data);
+    }
+
+    pub fn sound_enabled(&self) -> bool {
+        self.data
+            .lock()
+            .unwrap()
+            .interface
+            .get("sound")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true)
+    }
+
+    pub fn welcomed(&self) -> bool {
+        self.data.lock().unwrap().welcomed
+    }
+
+    pub fn set_welcomed(&self, value: bool) {
+        let mut data = self.data.lock().unwrap();
+        data.welcomed = value;
+        self.persist(&data);
+    }
+
+    pub fn ai_address(&self) -> Option<String> {
+        self.data.lock().unwrap().ai_address.clone()
+    }
+
+    pub fn set_ai_address(&self, value: Option<&str>) {
+        let mut data = self.data.lock().unwrap();
+        data.ai_address = clean_text(value);
+        self.persist(&data);
+    }
+
+    pub fn ai_model(&self) -> Option<String> {
+        self.data.lock().unwrap().ai_model.clone()
+    }
+
+    pub fn set_ai_model(&self, value: Option<&str>) {
+        let mut data = self.data.lock().unwrap();
+        data.ai_model = clean_text(value);
+        self.persist(&data);
+    }
+
+    pub fn ai_format(&self) -> Option<String> {
+        self.data.lock().unwrap().ai_format.clone()
+    }
+
+    pub fn set_ai_format(&self, value: Option<&str>) {
+        let mut data = self.data.lock().unwrap();
+        data.ai_format = clean_text(value);
+        self.persist(&data);
+    }
+
+    pub fn recents(&self) -> Vec<PathBuf> {
+        self.data
+            .lock()
+            .unwrap()
+            .recents
+            .iter()
+            .map(PathBuf::from)
+            .collect()
+    }
+
+    pub fn note_recent(&self, path: &Path) {
+        let text = path.to_string_lossy().to_string();
+        if text.is_empty() {
+            return;
+        }
+        let mut data = self.data.lock().unwrap();
+        data.recents.retain(|item| item != &text);
+        data.recents.insert(0, text);
+        data.recents.truncate(MAX_RECENTS);
+        self.persist(&data);
+    }
+
+    pub fn clear_recents(&self) {
+        let mut data = self.data.lock().unwrap();
+        data.recents.clear();
+        self.persist(&data);
+    }
+}
+
+fn clean_text(value: Option<&str>) -> Option<String> {
+    let trimmed = value?.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use tempfile::TempDir;
+
+    #[test]
+    fn persists_settings_and_filters_interface_values() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("settings.json");
+
+        let s = AppSettings::load(file.clone());
+        s.set_welcomed(true);
+        s.set_ai_address(Some("  https://api.example.com/v1  "));
+        s.set_ai_model(Some("   "));
+        s.set_ai_format(Some("anthropic"));
+
+        let mut patch = HashMap::new();
+        patch.insert("read".into(), json!(true));
+        patch.insert("sound".into(), json!(false));
+        patch.insert("nested".into(), json!({"ignored": 1}));
+        s.update_interface(patch);
+
+        let reloaded = AppSettings::load(file);
+        assert!(reloaded.welcomed());
+        assert_eq!(
+            reloaded.ai_address().as_deref(),
+            Some("https://api.example.com/v1")
+        );
+        assert_eq!(reloaded.ai_model(), None);
+        assert_eq!(reloaded.ai_format().as_deref(), Some("anthropic"));
+        assert!(!reloaded.sound_enabled());
+        assert_eq!(reloaded.interface().get("read"), Some(&json!(true)));
+        assert!(!reloaded.interface().contains_key("nested"));
+    }
+
+    #[test]
+    fn manages_recent_files_with_dedup_and_limit() {
+        let s = AppSettings::in_memory();
+        for i in 0..15 {
+            s.note_recent(Path::new(&format!("/tmp/file-{i}.md")));
+        }
+        assert_eq!(s.recents().len(), MAX_RECENTS);
+        assert_eq!(s.recents()[0], PathBuf::from("/tmp/file-14.md"));
+
+        s.note_recent(Path::new("/tmp/file-10.md"));
+        assert_eq!(s.recents()[0], PathBuf::from("/tmp/file-10.md"));
+        assert_eq!(s.recents().len(), MAX_RECENTS);
+
+        s.clear_recents();
+        assert!(s.recents().is_empty());
+    }
+}

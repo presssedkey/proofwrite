@@ -1,0 +1,7 @@
+# Dependencies & build outputs
+node_modules/
+src-tauri/target/
+
+# OS files
+.DS_Store
+Thumbs.db

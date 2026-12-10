@@ -1,0 +1,103 @@
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../fonts/IBMPlexMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../fonts/IBMPlexMono-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../fonts/IBMPlexMono-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../fonts/IBMPlexMono-BoldItalic.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Caveat";
+  src: url("../fonts/Caveat-Variable.ttf") format("truetype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: block;
+}
+
+/* Values measured from the source clips; see the design spec, section 4. */
+:root {
+  --bg: #050a1c;
+  --text-rgb: 245, 209, 192;
+  --accent-rgb: 129, 124, 212;
+  --text: rgb(var(--text-rgb));
+  --accent: rgb(var(--accent-rgb));
+  --panel: #0a0f1f;
+  --popover: #121522;
+  --popover-edge: #232735;
+  --dim-icon: #635b62;
+  --lit-icon: rgba(var(--text-rgb), 0.56);
+  --dim-text: #857b82;
+  --edge: #1f2334;
+  --faint: #26293c;
+  --faint-lit: #575763;
+  --tip: #5a5b6a;
+  --lab-label: #847c83;
+  --lab-dash: #605f69;
+  --selection: rgba(var(--accent-rgb), 0.28);
+  --hover: rgba(152, 168, 226, 0.1);
+  --word-line: rgba(var(--accent-rgb), 0.5);
+  --sentence-line: rgba(194, 154, 190, 0.45);
+  --sentence-dot: #c29abe;
+  --paragraph-bar: #805448;
+  --paragraph-dot: #c88d6c;
+  --ring: #6c6879;
+  --lab: #c81042;
+
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  --hand: "Caveat", "Bradley Hand", cursive;
+  /* The handwritten labels: panel tabs, "Overflow", card titles. */
+  --label: 400 20.2px/28px var(--hand);
+
+  --column: 780px;
+  /* The least there is between the column and the window's edge, when the window is too
+     narrow for the column: room for the marks that stand beside the text. */
+  --gutter: 44px;
+  /* The clips average 36.4px between lines. WebKit places line boxes on whole pixels,
+     so the nearest crisp value is used. */
+  --line: 36px;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--mono);
+  /* Matches the stroke weight in the clips; WebKit's default smoothing runs about a
+     quarter heavier. */
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+::selection {
+  background: var(--selection);
+}

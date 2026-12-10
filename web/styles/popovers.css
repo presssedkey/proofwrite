@@ -1,0 +1,214 @@
+/* Things that float over the page: the context menu and cards. Measurements of the menu
+   are from the clips (design spec 6.9). */
+
+#menu {
+  position: fixed;
+  z-index: 40;
+  left: 0;
+  top: 0;
+  width: 376px;
+  box-sizing: border-box;
+  padding: 5px;
+  border: 1px solid var(--popover-edge);
+  border-radius: 12px;
+  background: var(--popover);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  visibility: hidden;
+}
+#menu.is-open {
+  visibility: visible;
+}
+#menu .item {
+  display: flex;
+  justify-content: space-between;
+  height: 31px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--text);
+  font: 400 13px/31px var(--mono);
+  white-space: pre;
+  cursor: pointer;
+}
+#menu .item .keys {
+  color: var(--dim-text);
+}
+#menu .item.is-current {
+  background: rgba(var(--text-rgb), 0.09);
+}
+#menu .item[aria-disabled="true"] {
+  color: rgba(var(--text-rgb), 0.3);
+  cursor: default;
+}
+#menu .item[aria-disabled="true"] .keys {
+  color: rgba(var(--text-rgb), 0.18);
+}
+
+/* --- cards -------------------------------------------------------------------------------- */
+
+/* A card stands over the page as the clip's source view does: the page behind is not
+   dimmed, and a click anywhere off the card puts it away. Under the source view the page
+   still answers to the pointer, as it does in the clip; the cards that are this app's own
+   (the shortcuts, the Lab's guide) have a scrim to take that click. Edge, corners and
+   shadow are measured from the clip. */
+#scrim {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  visibility: hidden;
+}
+body.is-card #scrim {
+  visibility: visible;
+}
+#card,
+#source {
+  position: fixed;
+  z-index: 51;
+  box-sizing: border-box;
+  border: 1px solid var(--popover-edge);
+  border-radius: 7px;
+  background: var(--popover);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.4);
+  visibility: hidden;
+}
+body.is-card #card,
+body.is-source #source {
+  visibility: visible;
+}
+
+#card {
+  left: 50%;
+  top: 50%;
+  width: 500px;
+  max-height: calc(100% - 96px);
+  padding: 22px 26px 24px;
+  color: var(--text);
+  font: 400 13px/22px var(--mono);
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
+}
+#card .title {
+  margin: 0 0 10px;
+  color: var(--accent);
+  font: var(--label);
+}
+#card .shortcut {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  height: 31px;
+  line-height: 31px;
+  white-space: pre;
+}
+#card .shortcut .keys {
+  color: var(--dim-text);
+}
+#card .note {
+  margin: 14px 0 0;
+  color: var(--dim-text);
+}
+/* An entry of the Lab's guide: what an idea is called, and what it does. */
+#card .entry {
+  margin: 0 0 9px;
+}
+#card .entry .label,
+#card .entry .about {
+  display: block;
+}
+#card .entry .about {
+  color: var(--dim-text);
+  font-size: 12px;
+  line-height: 19px;
+}
+
+/* --- the source view ---------------------------------------------------------------------- */
+
+/* The piece as Markdown and the file as saved, in a card 70px clear of the top and bottom of
+   the window (design spec 6.11). Measurements are from the clip of it. */
+#source {
+  left: 0;
+  right: 0;
+  top: 70px;
+  bottom: 70px;
+  width: min(900px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 0 0 16px;
+  display: flex;
+  flex-direction: column;
+}
+#source header {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 15.6px 22px 0;
+}
+#source .tabs {
+  display: flex;
+  gap: 16.5px;
+}
+#source .tab,
+#source .copy {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim-text);
+  font: var(--label);
+  cursor: pointer;
+}
+#source .tab:hover,
+#source .tab.active,
+#source .copy:hover {
+  color: var(--accent);
+}
+#source .bytes {
+  margin-left: auto;
+  color: var(--dim-text);
+  font: 400 13px/28px var(--mono);
+}
+#source .copy {
+  margin-left: 15.5px;
+}
+/* The text keeps its line breaks and wraps at the card. In the readable layout a line that
+   is set in keeps to its indent when it wraps.
+   The clip's lines are 20.8px apart (13px at 1.6). This engine sets lines of text a whole
+   number of pixels apart, so the text is set at 21px and features/sourceview.js makes each
+   line of the file as tall as it would be at 20.8px; nothing then drifts down the card. */
+#source .body {
+  --pitch: 20.8px;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 0 22px;
+  overflow-y: auto;
+  outline: none;
+  color: var(--text);
+  font: 400 13px/21px var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
+}
+#source .line {
+  min-height: var(--pitch);
+}
+/* Half a pixel up, and each line rounds to the same device pixel as the clip's. */
+#source .line:first-child {
+  margin-top: -0.5px;
+}
+#source .line.dim {
+  color: var(--dim-text);
+}
+
+/* --- explosions --------------------------------------------------------------------------- */
+
+#fx {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

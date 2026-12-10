@@ -1,5 +1,87 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/icon.svg" width="64" height="64" alt="Write On icon">
 
-# write_on
+# Write On
 
-Created in [T3 Code](https://t3.codes).
+Cross-platform desktop writing studio for **macOS** and **Linux**, built with **Tauri v2** (Rust backend + vanilla HTML/CSS/ES-module editor frontend) as a direct desktop port of [`joeysim/write-on-replica`](https://github.com/joeysim/write-on-replica).
+
+## Features
+
+- **Distraction-free Markdown editor** with inline word/sentence/paragraph alternatives, ghosted drafts, overflow scratchpad, read mode, source view, and canvas particle/audio effects.
+- **Native desktop files (macOS & Linux)**:
+  - Native Open / Save / Save As dialogs (`tauri-plugin-dialog`) with atomic local file reads/writes preserving symlinks and Unix permissions.
+  - Opens `.md`, `.markdown`, and `.txt` files via OS file associations (double-click, CLI arguments, and macOS open-file events).
+  - External-modification conflict detection, unsaved-changes close/quit prompts, recent documents menu, and crash-recovery drafts.
+- **Rust AI client over Tauri IPC (`reqwest` + `tauri::ipc::Channel`)**:
+  - Supports OpenAI-compatible gateways, Anthropic Messages API, and local LLMs (Ollama, LM Studio, LAN endpoints over private HTTP).
+  - Automatic parameter fallback learning (`max_tokens` → `max_completion_tokens`, `reasoning_effort`, Anthropic `output_config`), thinking-budget room doubling, `/models` discovery, and connection testing.
+  - Stores API keys in the OS keyring (macOS Keychain / Linux Secret Service via `keyring`), with an automatic `0600`-permissioned local file fallback if no Secret Service daemon is running on Linux, plus `WRITEON_API_KEY` / `LUNAROUTE_API_KEY` environment and login-shell lookup.
+
+## Project Layout
+
+```text
+├── web/                  # Vanilla HTML/CSS/ES modules frontend (Tauri frontendDist)
+│   ├── index.html        # Editor window
+│   ├── settings.html     # Native Settings window (Cmd+, on macOS / Ctrl+, on Linux)
+│   ├── fonts/            # Bundled IBM Plex Mono & Caveat fonts
+│   ├── styles/           # Editor, chrome, panels, popovers, lab, and settings CSS
+│   └── src/              # Editor model, features, FX, and Tauri v2 IPC bridge (native.js)
+├── src-tauri/            # Tauri v2 Rust shell
+│   ├── tauri.conf.json   # App config, file associations, macOS & Linux bundle targets
+│   ├── capabilities/     # Tauri v2 ACL permissions
+│   ├── icons/            # macOS (.icns) and Linux (.png) icon assets
+│   └── src/
+│       ├── lib.rs        # Window lifecycle, OS open-file/CLI handling, IPC commands
+│       ├── menu.rs       # Native menu bar & platform shortcuts
+│       ├── files.rs      # Atomic file I/O, encoding fallbacks, crash-recovery drafts
+│       ├── settings.rs   # Persistent JSON settings & recent documents
+│       ├── credentials.rs# OS keyring + Linux 0600 fallback + env/login-shell resolution
+│       ├── ai_wire.rs    # OpenAI & Anthropic wire formats, SSE & JSON parsing
+│       └── ai_client.rs  # Streaming reqwest client, parameter fallback, model listing
+└── tests/unit/           # Frontend unit tests (node --test)
+```
+
+## Development & Building
+
+### Prerequisites
+
+- **Rust** (`rustc` / `cargo`, 1.85+)
+- **Node.js** (for local `@tauri-apps/cli` and JS unit tests)
+
+#### macOS
+
+- Xcode Command Line Tools (`xcode-select --install`)
+
+#### Linux (Debian / Ubuntu)
+
+```bash
+sudo apt update
+sudo apt install -y \
+  libwebkit2gtk-4.1-dev \
+  libgtk-3-dev \
+  libayatana-appindicator3-dev \
+  librsvg2-dev \
+  patchelf \
+  build-essential \
+  pkg-config \
+  libssl-dev
+```
+
+*(Fedora equivalent: `webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel librsvg2-devel patchelf`)*
+
+### Commands
+
+```bash
+npm install
+npm test          # Runs both JS unit tests (node --test) and Rust unit tests (cargo test)
+npm run dev       # Launches the desktop app in development mode
+npm run build     # Builds native bundles (macOS: .app + .dmg; Linux: AppImage + .deb + .rpm)
+# Note: in non-interactive macOS shells / CI without Finder Automation permission, use:
+# CI=true npm run build
+```
+
+## Linux & WebKitGTK Notes
+
+- **Keyring fallback**: On Linux desktops running GNOME Keyring or KWallet, API keys are stored via D-Bus Secret Service (`keyring` with pure-Rust `zbus` + `crypto-rust`, requiring no `libdbus-1-dev`). On minimal window managers or headless setups without a Secret Service daemon, Write On automatically falls back to `~/.config/write-on/credentials.secret` with `0600` permissions and indicates this in Settings.
+- **Wayland / NVIDIA GPU compositing**: Some Linux drivers with WebKitGTK 4.1 exhibit blank frames or canvas flicker under Wayland DMABUF. If encountered, launch with `WEBKIT_DISABLE_DMABUF_RENDERER=1 write-on`.
+- **Web Audio**: Synthesized tick/boom/thump effects require GStreamer plugins (`gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`) for WebKitGTK WebAudio; if unavailable, the audio engine degrades silently without affecting editing.
+- **Shortcuts**: Document shortcuts (`Ctrl+Shift+R`, `Ctrl+Shift+A`, `Ctrl+Shift+G`, `Ctrl+/`, `Ctrl+B`, `Ctrl+I`, `Ctrl+U`, `Ctrl+Shift+D`, `Ctrl+Shift+X`, `Ctrl+Shift+P`) work identically on macOS and Linux. App-level shortcuts adapt per OS (`Cmd+N/O/S/W/Q/,` on macOS, `Ctrl+N/O/S/W/Q/,` on Linux).

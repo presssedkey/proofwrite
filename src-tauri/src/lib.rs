@@ -1,0 +1,1355 @@
+pub mod ai_client;
+pub mod ai_wire;
+pub mod credentials;
+pub mod files;
+pub mod menu;
+pub mod settings;
+
+use crate::ai_client::{AIClient, AiStreamEvent, SettingsSnapshot};
+use crate::ai_wire::Asked;
+use crate::credentials::{Credentials, OsSecretStore};
+use crate::files::{is_openable_extension, normalize_path, Draft, FileStore, DEFAULT_EXTENSION, OPENABLE_EXTENSIONS};
+use crate::menu::{active_document_label, build_menu, populate_recents_submenu, sync_menu_state, MenuHandles};
+use crate::settings::AppSettings;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use tauri::ipc::Channel;
+use tauri::window::Color;
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
+use tauri_plugin_opener::OpenerExt;
+use tokio::sync::oneshot;
+use url::Url;
+use uuid::Uuid;
+
+const PAGE_BG: Color = Color(5, 10, 28, 255);
+const DEFAULT_WIDTH: f64 = 1280.0;
+const DEFAULT_HEIGHT: f64 = 840.0;
+const MIN_WIDTH: f64 = 720.0;
+const MIN_HEIGHT: f64 = 480.0;
+
+#[derive(Debug, Clone)]
+pub enum DocumentStart {
+    Welcome,
+    Blank,
+    File { path: PathBuf, text: String },
+    Recovered(Draft),
+}
+
+struct DocumentState {
+    id: String,
+    file_path: Option<PathBuf>,
+    former_path: Option<PathBuf>,
+    known_text: Option<String>,
+    dirty: bool,
+    heading: String,
+    flags: HashMap<String, bool>,
+    can: HashMap<String, bool>,
+    start: DocumentStart,
+    start_taken: bool,
+    allow_close: bool,
+    is_asking: bool,
+    page_ready: bool,
+}
+
+impl DocumentState {
+    fn new(start: DocumentStart) -> Self {
+        match &start {
+            DocumentStart::File { path, text } => Self {
+                id: Uuid::new_v4().to_string(),
+                file_path: Some(normalize_path(path)),
+                former_path: None,
+                known_text: Some(text.clone()),
+                dirty: false,
+                heading: String::new(),
+                flags: HashMap::new(),
+                can: HashMap::new(),
+                start,
+                start_taken: false,
+                allow_close: false,
+                is_asking: false,
+                page_ready: false,
+            },
+            DocumentStart::Recovered(draft) => Self {
+                id: draft.id.clone(),
+                file_path: None,
+                former_path: draft.path.as_ref().map(PathBuf::from),
+                known_text: None,
+                dirty: true,
+                heading: draft.name.clone(),
+                flags: HashMap::new(),
+                can: HashMap::new(),
+                start,
+                start_taken: false,
+                allow_close: false,
+                is_asking: false,
+                page_ready: false,
+            },
+            DocumentStart::Welcome | DocumentStart::Blank => Self {
+                id: Uuid::new_v4().to_string(),
+                file_path: None,
+                former_path: None,
+                known_text: None,
+                dirty: false,
+                heading: String::new(),
+                flags: HashMap::new(),
+                can: HashMap::new(),
+                start,
+                start_taken: false,
+                allow_close: false,
+                is_asking: false,
+                page_ready: false,
+            },
+        }
+    }
+
+    fn display_name(&self) -> String {
+        if let Some(path) = &self.file_path {
+            if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+                return stem.to_string();
+            }
+        }
+        if self.heading.is_empty() {
+            "Untitled".to_string()
+        } else {
+            self.heading.clone()
+        }
+    }
+
+    fn window_title(&self) -> String {
+        let name = self.display_name();
+        if self.dirty {
+            format!("• {name}")
+        } else {
+            name
+        }
+    }
+
+    fn is_pristine(&self) -> bool {
+        self.file_path.is_none() && !self.dirty
+    }
+}
+
+pub struct AppState {
+    store: FileStore,
+    settings: Arc<AppSettings>,
+    credentials: Arc<Credentials>,
+    ai: Arc<AIClient>,
+    documents: Mutex<HashMap<String, DocumentState>>,
+    pending_saves: Mutex<HashMap<String, oneshot::Sender<bool>>>,
+    menu_handles: Mutex<Option<MenuHandles>>,
+    next_window_id: AtomicU64,
+    choosing_open: AtomicBool,
+    quitting: AtomicBool,
+    allow_exit: AtomicBool,
+    launched: AtomicBool,
+    queued_opens: Mutex<Vec<PathBuf>>,
+}
+
+impl AppState {
+    fn new() -> Self {
+        let store = FileStore::default_store();
+        let settings = Arc::new(AppSettings::default_settings());
+        let credentials = Arc::new(Credentials::new(Arc::new(OsSecretStore::new())));
+        let ai = Arc::new(AIClient::new(Arc::clone(&credentials), Arc::clone(&settings)));
+        Self {
+            store,
+            settings,
+            credentials,
+            ai,
+            documents: Mutex::new(HashMap::new()),
+            pending_saves: Mutex::new(HashMap::new()),
+            menu_handles: Mutex::new(None),
+            next_window_id: AtomicU64::new(1),
+            choosing_open: AtomicBool::new(false),
+            quitting: AtomicBool::new(false),
+            allow_exit: AtomicBool::new(false),
+            launched: AtomicBool::new(false),
+            queued_opens: Mutex::new(Vec::new()),
+        }
+    }
+
+    fn untitled_start(&self) -> DocumentStart {
+        if self.settings.welcomed() {
+            DocumentStart::Blank
+        } else {
+            self.settings.set_welcomed(true);
+            DocumentStart::Welcome
+        }
+    }
+
+    fn refresh_recents_menu(&self, app: &AppHandle) {
+        let recents = self.settings.recents();
+        let guard = self.menu_handles.lock().unwrap();
+        if let Some(handles) = guard.as_ref() {
+            let _ = populate_recents_submenu(app, &handles.recents_submenu, &recents);
+        }
+    }
+
+    fn sync_menu_for_window(&self, label: &str) {
+        let docs = self.documents.lock().unwrap();
+        let Some(doc) = docs.get(label) else {
+            return;
+        };
+        let flags = doc.flags.clone();
+        let can = doc.can.clone();
+        drop(docs);
+        let guard = self.menu_handles.lock().unwrap();
+        if let Some(handles) = guard.as_ref() {
+            sync_menu_state(handles, &flags, &can);
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AppInfo {
+    in_app: bool,
+    version: String,
+    platform: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DocStartPayload {
+    kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DocStatePayload {
+    dirty: Option<bool>,
+    name: Option<String>,
+    flags: Option<HashMap<String, bool>>,
+    can: Option<HashMap<String, bool>>,
+}
+
+#[derive(Serialize)]
+struct SaveOutcome {
+    saved: bool,
+}
+
+#[derive(Serialize)]
+struct ModelReply {
+    model: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AiStartRequest {
+    id: String,
+    messages: Vec<Value>,
+    max_tokens: Option<u32>,
+    effort: Option<String>,
+    schema: Option<Value>,
+}
+
+// MARK: - Window & Document Helpers
+
+fn open_document_window(app: &AppHandle, start: DocumentStart) -> tauri::Result<WebviewWindow> {
+    let state = app.state::<AppState>();
+    let n = state.next_window_id.fetch_add(1, Ordering::Relaxed);
+    let label = format!("doc-{n}");
+    let doc_state = DocumentState::new(start);
+    let title = doc_state.window_title();
+
+    // Cascade slightly from the most recent open document window.
+    let existing_pos = app
+        .webview_windows()
+        .into_iter()
+        .filter(|(l, _)| l.starts_with("doc-"))
+        .last()
+        .and_then(|(_, w)| {
+            let scale = w.scale_factor().ok().unwrap_or(1.0);
+            w.outer_position()
+                .ok()
+                .map(|p| (p.x as f64 / scale + 26.0, p.y as f64 / scale + 26.0))
+        });
+
+    state.documents.lock().unwrap().insert(label.clone(), doc_state);
+
+    let mut builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
+        .title(&title)
+        .inner_size(DEFAULT_WIDTH, DEFAULT_HEIGHT)
+        .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
+        .background_color(PAGE_BG)
+        .theme(Some(Theme::Dark))
+        .visible(true)
+        .focused(true);
+
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .title_bar_style(tauri::TitleBarStyle::Transparent)
+            .hidden_title(true);
+    }
+
+    if let Some((x, y)) = existing_pos {
+        builder = builder.position(x, y);
+    } else {
+        builder = builder.center();
+    }
+
+    let window = builder.build()?;
+    let _ = window.set_focus();
+
+    Ok(window)
+}
+
+fn open_file_path(app: &AppHandle, path: PathBuf, preferred_label: Option<&str>) {
+    let state = app.state::<AppState>();
+    let normalized = normalize_path(&path);
+
+    // If a window already has this file open, bring it to front.
+    let existing_label = {
+        let docs = state.documents.lock().unwrap();
+        docs.iter()
+            .find(|(_, d)| d.file_path.as_ref() == Some(&normalized))
+            .map(|(l, _)| l.clone())
+    };
+    if let Some(label) = existing_label {
+        if let Some(win) = app.get_webview_window(&label) {
+            let _ = win.unminimize();
+            let _ = win.show();
+            let _ = win.set_focus();
+        }
+        return;
+    }
+
+    let text = match state.store.read(&normalized) {
+        Ok(text) => text,
+        Err(err) => {
+            let name = normalized
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("document");
+            app.dialog()
+                .message(format!(
+                    "The document \"{name}\" could not be opened.\n\n{err}"
+                ))
+                .title("Unable to Open Document")
+                .kind(MessageDialogKind::Error)
+                .show(|_| {});
+            return;
+        }
+    };
+
+    state.settings.note_recent(&normalized);
+    state.refresh_recents_menu(app);
+
+    // Reuse a pristine (untitled, unmodified) window if one exists, preferring the requester.
+    let pristine_label = {
+        let docs = state.documents.lock().unwrap();
+        preferred_label
+            .and_then(|l| docs.get(l).filter(|d| d.is_pristine()).map(|_| l.to_string()))
+            .or_else(|| {
+                docs.iter()
+                    .find(|(_, d)| d.is_pristine())
+                    .map(|(l, _)| l.clone())
+            })
+    };
+
+    if let Some(label) = pristine_label {
+        let file_name = normalized
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("Untitled")
+            .to_string();
+        let (title, should_emit) = {
+            let mut docs = state.documents.lock().unwrap();
+            if let Some(doc) = docs.get_mut(&label) {
+                doc.file_path = Some(normalized.clone());
+                doc.known_text = Some(text.clone());
+                doc.former_path = None;
+                doc.dirty = false;
+                let taken = doc.start_taken;
+                if !taken {
+                    doc.start = DocumentStart::File {
+                        path: normalized,
+                        text: text.clone(),
+                    };
+                }
+                (doc.window_title(), taken)
+            } else {
+                return;
+            }
+        };
+        if let Some(win) = app.get_webview_window(&label) {
+            let _ = win.set_title(&title);
+            if should_emit {
+                let _ = win.emit(
+                    "writeon://file-opened",
+                    json!({ "text": text, "name": file_name }),
+                );
+            }
+            let _ = win.show();
+            let _ = win.set_focus();
+        }
+    } else {
+        let _ = open_document_window(
+            app,
+            DocumentStart::File {
+                path: normalized,
+                text,
+            },
+        );
+    }
+}
+
+fn choose_and_open(app: AppHandle, preferred_label: Option<String>) {
+    let state = app.state::<AppState>();
+    if state
+        .choosing_open
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+
+    let app_for_cb = app.clone();
+    let mut builder = app
+        .dialog()
+        .file()
+        .add_filter("Markdown & Text", OPENABLE_EXTENSIONS);
+    if let Some(label) = &preferred_label {
+        if let Some(win) = app.get_webview_window(label) {
+            builder = builder.set_parent(&win);
+        }
+    }
+    builder.pick_files(move |selection| {
+        app_for_cb
+            .state::<AppState>()
+            .choosing_open
+            .store(false, Ordering::SeqCst);
+        if let Some(files) = selection {
+            for file in files {
+                if let Ok(path) = file.into_path() {
+                    open_file_path(&app_for_cb, path, preferred_label.as_deref());
+                }
+            }
+        }
+    });
+}
+
+fn open_settings_window(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(existing) = app.get_webview_window("settings") {
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+
+    let mut builder =
+        WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
+            .title("Settings")
+            .inner_size(520.0, 440.0)
+            .resizable(false)
+            .minimizable(false)
+            .maximizable(false)
+            .background_color(PAGE_BG)
+            .theme(Some(Theme::Dark))
+            .center();
+
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent);
+    }
+
+    let window = builder.build()?;
+    let _ = window.set_focus();
+    Ok(())
+}
+
+async fn save_document(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    text: String,
+    save_as: bool,
+) -> Result<bool, String> {
+    let state = app.state::<AppState>();
+    let label = window.label().to_string();
+
+    let (file_path, former_path, known_text, display_name) = {
+        let mut docs = state.documents.lock().unwrap();
+        let Some(doc) = docs.get_mut(&label) else {
+            return Ok(false);
+        };
+        if doc.is_asking {
+            return Ok(false);
+        }
+        (
+            doc.file_path.clone(),
+            doc.former_path.clone(),
+            doc.known_text.clone(),
+            doc.display_name(),
+        )
+    };
+
+    if let (Some(path), false) = (file_path.clone(), save_as) {
+        // Detect external changes on disk before overwriting.
+        if let Some(known) = known_text {
+            if let Ok(on_disk) = state.store.read(&path) {
+                if on_disk != known {
+                    set_asking(&state, &label, true);
+                    let file_name = path
+                        .file_name()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("This file")
+                        .to_string();
+                    let replace = ask_yes_no(
+                        app,
+                        Some(window),
+                        "File Changed Externally",
+                        &format!(
+                            "\"{file_name}\" has been changed by another application.\n\nIf you save, external changes will be replaced by what is in this window."
+                        ),
+                        "Save Anyway",
+                        "Cancel",
+                    )
+                    .await;
+                    set_asking(&state, &label, false);
+                    if !replace {
+                        return Ok(false);
+                    }
+                }
+            }
+        }
+        return Ok(write_document(app, window, &path, &text));
+    }
+
+    let reference = file_path.or(former_path);
+    let suggested = reference
+        .as_ref()
+        .and_then(|p| p.file_name().and_then(|s| s.to_str()).map(String::from))
+        .unwrap_or_else(|| format!("{display_name}.{DEFAULT_EXTENSION}"));
+    let start_dir = reference
+        .as_ref()
+        .and_then(|p| p.parent())
+        .map(Path::to_path_buf);
+
+    set_asking(&state, &label, true);
+    let chosen = pick_save_path(app, window, &suggested, start_dir.as_deref()).await;
+    set_asking(&state, &label, false);
+
+    let Some(target) = chosen else {
+        return Ok(false);
+    };
+    Ok(write_document(app, window, &target, &text))
+}
+
+fn write_document(app: &AppHandle, window: &WebviewWindow, path: &Path, text: &str) -> bool {
+    let state = app.state::<AppState>();
+    let label = window.label();
+
+    if let Err(err) = state.store.write(path, text) {
+        let name = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("file");
+        app.dialog()
+            .message(format!("Could not save \"{name}\".\n\n{err}"))
+            .title("Save Failed")
+            .kind(MessageDialogKind::Error)
+            .parent(window)
+            .show(|_| {});
+        return false;
+    }
+
+    let normalized = normalize_path(path);
+    let (doc_id, title) = {
+        let mut docs = state.documents.lock().unwrap();
+        let Some(doc) = docs.get_mut(label) else {
+            return false;
+        };
+        doc.file_path = Some(normalized.clone());
+        doc.known_text = Some(text.to_string());
+        doc.former_path = None;
+        doc.dirty = false;
+        (doc.id.clone(), doc.window_title())
+    };
+
+    state.store.discard_draft(&doc_id);
+    state.settings.note_recent(&normalized);
+    state.refresh_recents_menu(app);
+    let _ = window.set_title(&title);
+    true
+}
+
+fn set_asking(state: &AppState, label: &str, value: bool) {
+    if let Some(doc) = state.documents.lock().unwrap().get_mut(label) {
+        doc.is_asking = value;
+    }
+}
+
+async fn pick_save_path(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    suggested: &str,
+    directory: Option<&Path>,
+) -> Option<PathBuf> {
+    let (tx, rx) = oneshot::channel();
+    let mut builder = app
+        .dialog()
+        .file()
+        .set_parent(window)
+        .set_file_name(suggested)
+        .add_filter("Markdown", &["md", "markdown"])
+        .add_filter("Plain Text", &["txt"]);
+    if let Some(dir) = directory {
+        if dir.is_dir() {
+            builder = builder.set_directory(dir);
+        }
+    }
+    builder.save_file(move |selected| {
+        let path = selected.and_then(|fp| fp.into_path().ok());
+        let _ = tx.send(path);
+    });
+    rx.await.ok().flatten()
+}
+
+async fn ask_yes_no(
+    app: &AppHandle,
+    window: Option<&WebviewWindow>,
+    title: &str,
+    message: &str,
+    ok_label: &str,
+    cancel_label: &str,
+) -> bool {
+    let (tx, rx) = oneshot::channel();
+    let mut builder = app
+        .dialog()
+        .message(message)
+        .title(title)
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            ok_label.to_string(),
+            cancel_label.to_string(),
+        ));
+    if let Some(w) = window {
+        builder = builder.parent(w);
+    }
+    builder.show(move |confirmed| {
+        let _ = tx.send(confirmed);
+    });
+    rx.await.unwrap_or(false)
+}
+
+enum UnsavedChoice {
+    Save,
+    Discard,
+    Cancel,
+}
+
+async fn ask_unsaved_changes(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    name: &str,
+) -> UnsavedChoice {
+    let (tx, rx) = oneshot::channel();
+    let save_label = "Save".to_string();
+    let discard_label = "Don't Save".to_string();
+    let cancel_label = "Cancel".to_string();
+    let save_cmp = save_label.clone();
+    let discard_cmp = discard_label.clone();
+
+    app.dialog()
+        .message(format!(
+            "Do you want to save the changes made to \"{name}\"?\n\nYour changes will be lost if you don't save them."
+        ))
+        .title("Unsaved Changes")
+        .kind(MessageDialogKind::Warning)
+        .parent(window)
+        .buttons(MessageDialogButtons::YesNoCancelCustom(
+            save_label,
+            discard_label,
+            cancel_label,
+        ))
+        .show_with_result(move |result| {
+            let choice = match result {
+                MessageDialogResult::Yes => UnsavedChoice::Save,
+                MessageDialogResult::No => UnsavedChoice::Discard,
+                MessageDialogResult::Custom(ref s) if s == &save_cmp => UnsavedChoice::Save,
+                MessageDialogResult::Custom(ref s) if s == &discard_cmp => UnsavedChoice::Discard,
+                _ => UnsavedChoice::Cancel,
+            };
+            let _ = tx.send(choice);
+        });
+
+    rx.await.unwrap_or(UnsavedChoice::Cancel)
+}
+
+/// Prompts to save/discard/cancel a single dirty window. Returns `true` if the window may close.
+async fn confirm_close_window(app: &AppHandle, label: &str) -> bool {
+    let state = app.state::<AppState>();
+    let (dirty, is_asking, display_name, doc_id) = {
+        let mut docs = state.documents.lock().unwrap();
+        let Some(doc) = docs.get_mut(label) else {
+            return true;
+        };
+        if !doc.dirty {
+            return true;
+        }
+        if doc.is_asking {
+            return false;
+        }
+        doc.is_asking = true;
+        (doc.dirty, doc.is_asking, doc.display_name(), doc.id.clone())
+    };
+    let _ = (dirty, is_asking);
+
+    let Some(window) = app.get_webview_window(label) else {
+        set_asking(&state, label, false);
+        return true;
+    };
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
+
+    let choice = ask_unsaved_changes(app, &window, &display_name).await;
+    set_asking(&state, label, false);
+
+    match choice {
+        UnsavedChoice::Cancel => false,
+        UnsavedChoice::Discard => {
+            state.store.discard_draft(&doc_id);
+            if let Some(doc) = state.documents.lock().unwrap().get_mut(label) {
+                doc.dirty = false;
+                doc.allow_close = true;
+            }
+            true
+        }
+        UnsavedChoice::Save => {
+            let req_id = Uuid::new_v4().to_string();
+            let (tx, rx) = oneshot::channel();
+            state
+                .pending_saves
+                .lock()
+                .unwrap()
+                .insert(req_id.clone(), tx);
+
+            if window
+                .emit("writeon://ask-save", json!({ "requestId": req_id }))
+                .is_err()
+            {
+                state.pending_saves.lock().unwrap().remove(&req_id);
+                return false;
+            }
+
+            let saved = rx.await.unwrap_or(false);
+            if saved {
+                if let Some(doc) = state.documents.lock().unwrap().get_mut(label) {
+                    doc.allow_close = true;
+                }
+            }
+            saved
+        }
+    }
+}
+
+fn request_app_quit(app: AppHandle) {
+    let state = app.state::<AppState>();
+    if state
+        .quitting
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+
+    tauri::async_runtime::spawn(async move {
+        let dirty_labels: Vec<String> = {
+            let state = app.state::<AppState>();
+            let docs = state.documents.lock().unwrap();
+            docs.iter()
+                .filter(|(_, d)| d.dirty)
+                .map(|(l, _)| l.clone())
+                .collect()
+        };
+
+        for label in dirty_labels {
+            if !confirm_close_window(&app, &label).await {
+                app.state::<AppState>()
+                    .quitting
+                    .store(false, Ordering::SeqCst);
+                return;
+            }
+        }
+
+        let state = app.state::<AppState>();
+        {
+            let mut docs = state.documents.lock().unwrap();
+            for doc in docs.values_mut() {
+                doc.allow_close = true;
+            }
+        }
+        state.allow_exit.store(true, Ordering::SeqCst);
+        app.exit(0);
+    });
+}
+
+// MARK: - Tauri IPC Commands
+
+#[tauri::command]
+fn app_info(app: AppHandle) -> AppInfo {
+    AppInfo {
+        in_app: true,
+        version: app.package_info().version.to_string(),
+        platform: std::env::consts::OS.to_string(),
+    }
+}
+
+#[tauri::command]
+fn app_ready(window: WebviewWindow, state: State<'_, AppState>) {
+    let label = window.label();
+    if let Some(doc) = state.documents.lock().unwrap().get_mut(label) {
+        if doc.page_ready {
+            return;
+        }
+        doc.page_ready = true;
+    }
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
+#[tauri::command]
+fn settings_get(state: State<'_, AppState>) -> HashMap<String, Value> {
+    state.settings.interface()
+}
+
+#[tauri::command]
+fn settings_set(app: AppHandle, state: State<'_, AppState>, changes: HashMap<String, Value>) {
+    let sound_change = changes.get("sound").and_then(|v| v.as_bool());
+    state.settings.update_interface(changes);
+    if let Some(sound) = sound_change {
+        let _ = app.emit("writeon://settings-changed", json!({ "sound": sound }));
+    }
+}
+
+#[tauri::command]
+fn clipboard_write(app: AppHandle, text: String) -> Result<(), String> {
+    app.clipboard()
+        .write_text(text)
+        .map_err(|e| format!("the text could not be copied: {e}"))
+}
+
+#[tauri::command]
+fn browser_open(app: AppHandle, url: String) -> Result<(), String> {
+    let parsed = Url::parse(&url).map_err(|_| "only X's compose window can be opened".to_string())?;
+    if parsed.scheme() != "https"
+        || parsed.host_str() != Some("x.com")
+        || parsed.path() != "/intent/post"
+    {
+        return Err("only X's compose window can be opened".to_string());
+    }
+    app.opener()
+        .open_url(parsed.as_str(), None::<&str>)
+        .map_err(|e| format!("the browser could not be opened: {e}"))
+}
+
+#[tauri::command]
+fn doc_start(window: WebviewWindow, state: State<'_, AppState>) -> DocStartPayload {
+    let label = window.label();
+    let mut docs = state.documents.lock().unwrap();
+    let Some(doc) = docs.get_mut(label) else {
+        return DocStartPayload {
+            kind: "blank".into(),
+            text: None,
+            name: None,
+        };
+    };
+
+    if doc.start_taken {
+        if let Some(draft) = state.store.draft(&doc.id) {
+            let name = doc
+                .file_path
+                .as_ref()
+                .and_then(|p| p.file_name().and_then(|s| s.to_str()).map(String::from))
+                .unwrap_or(draft.name);
+            return DocStartPayload {
+                kind: "recovered".into(),
+                text: Some(draft.text),
+                name: Some(name),
+            };
+        }
+        if let Some(path) = &doc.file_path {
+            if let Ok(text) = state.store.read(path) {
+                doc.known_text = Some(text.clone());
+                let name = path
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .map(String::from);
+                return DocStartPayload {
+                    kind: "file".into(),
+                    text: Some(text),
+                    name,
+                };
+            }
+        }
+    }
+
+    doc.start_taken = true;
+    match &doc.start {
+        DocumentStart::Welcome => DocStartPayload {
+            kind: "welcome".into(),
+            text: None,
+            name: None,
+        },
+        DocumentStart::Blank => DocStartPayload {
+            kind: "blank".into(),
+            text: None,
+            name: None,
+        },
+        DocumentStart::File { path, text } => DocStartPayload {
+            kind: "file".into(),
+            text: Some(text.clone()),
+            name: path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .map(String::from),
+        },
+        DocumentStart::Recovered(draft) => DocStartPayload {
+            kind: "recovered".into(),
+            text: Some(draft.text.clone()),
+            name: Some(draft.name.clone()),
+        },
+    }
+}
+
+#[tauri::command]
+fn doc_state(window: WebviewWindow, state: State<'_, AppState>, payload: DocStatePayload) {
+    let label = window.label();
+    let (title, discard_id) = {
+        let mut docs = state.documents.lock().unwrap();
+        let Some(doc) = docs.get_mut(label) else {
+            return;
+        };
+        if let Some(dirty) = payload.dirty {
+            doc.dirty = dirty;
+        }
+        if let Some(name) = payload.name {
+            doc.heading = name;
+        }
+        if let Some(flags) = payload.flags {
+            doc.flags = flags;
+        }
+        if let Some(can) = payload.can {
+            doc.can = can;
+        }
+        let discard = if !doc.dirty {
+            Some(doc.id.clone())
+        } else {
+            None
+        };
+        (doc.window_title(), discard)
+    };
+
+    if let Some(id) = discard_id {
+        state.store.discard_draft(&id);
+    }
+    let _ = window.set_title(&title);
+    if window.is_focused().unwrap_or(false) {
+        state.sync_menu_for_window(label);
+    }
+}
+
+#[tauri::command]
+fn draft_write(window: WebviewWindow, state: State<'_, AppState>, text: String) {
+    let label = window.label();
+    let draft = {
+        let docs = state.documents.lock().unwrap();
+        let Some(doc) = docs.get(label) else {
+            return;
+        };
+        Draft {
+            id: doc.id.clone(),
+            text,
+            name: doc.display_name(),
+            path: doc
+                .file_path
+                .as_ref()
+                .or(doc.former_path.as_ref())
+                .map(|p| p.to_string_lossy().to_string()),
+        }
+    };
+    if let Err(err) = state.store.keep_draft(&draft) {
+        eprintln!("[shell] a draft could not be kept: {err}");
+    }
+}
+
+#[tauri::command]
+fn file_open(app: AppHandle, window: WebviewWindow) {
+    choose_and_open(app, Some(window.label().to_string()));
+}
+
+#[tauri::command]
+async fn file_save(
+    app: AppHandle,
+    window: WebviewWindow,
+    text: String,
+    save_as: bool,
+) -> Result<SaveOutcome, String> {
+    let saved = save_document(&app, &window, text, save_as).await?;
+    Ok(SaveOutcome { saved })
+}
+
+#[tauri::command]
+fn doc_save_reply(state: State<'_, AppState>, request_id: String, saved: bool) {
+    if let Some(tx) = state.pending_saves.lock().unwrap().remove(&request_id) {
+        let _ = tx.send(saved);
+    }
+}
+
+#[tauri::command]
+fn ai_start(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    request: AiStartRequest,
+    on_event: Channel<AiStreamEvent>,
+) -> Result<(), String> {
+    if request.id.is_empty() || request.messages.is_empty() {
+        return Err("ai.start needs an id and messages".into());
+    }
+    let asked = Asked {
+        messages: request.messages,
+        max_tokens: request.max_tokens,
+        effort: request.effort,
+        schema: request.schema,
+    };
+    state
+        .ai
+        .start(window.label().to_string(), request.id, asked, move |event| {
+            let _ = on_event.send(event);
+        });
+    Ok(())
+}
+
+#[tauri::command]
+fn ai_cancel(window: WebviewWindow, state: State<'_, AppState>, id: String) {
+    state.ai.cancel(window.label(), &id);
+}
+
+#[tauri::command]
+async fn ai_model(state: State<'_, AppState>) -> Result<ModelReply, String> {
+    Ok(ModelReply {
+        model: state.ai.current_model().await,
+    })
+}
+
+#[tauri::command]
+fn page_log(level: String, message: String) {
+    eprintln!("[page:{level}] {message}");
+}
+
+#[tauri::command]
+fn settings_window_open(app: AppHandle) -> Result<(), String> {
+    open_settings_window(&app).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn settings_snapshot(state: State<'_, AppState>) -> Result<SettingsSnapshot, String> {
+    Ok(state.ai.settings_snapshot().await)
+}
+
+#[tauri::command]
+async fn settings_save_key(
+    state: State<'_, AppState>,
+    key: Option<String>,
+) -> Result<SettingsSnapshot, String> {
+    let creds = Arc::clone(&state.credentials);
+    tokio::task::spawn_blocking(move || creds.save(key.as_deref()))
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok(state.ai.settings_snapshot().await)
+}
+
+#[tauri::command]
+async fn settings_save_ai(
+    state: State<'_, AppState>,
+    address: Option<String>,
+    model: Option<String>,
+    format: Option<String>,
+) -> Result<SettingsSnapshot, String> {
+    if let Some(addr) = address {
+        state.settings.set_ai_address(Some(&addr));
+    }
+    if let Some(m) = model {
+        state.settings.set_ai_model(Some(&m));
+    }
+    if let Some(fmt) = format {
+        state.settings.set_ai_format(Some(&fmt));
+    }
+    Ok(state.ai.settings_snapshot().await)
+}
+
+#[tauri::command]
+async fn settings_save_sound(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    sound: bool,
+) -> Result<SettingsSnapshot, String> {
+    let mut patch = HashMap::new();
+    patch.insert("sound".into(), json!(sound));
+    state.settings.update_interface(patch);
+    let _ = app.emit("writeon://settings-changed", json!({ "sound": sound }));
+    Ok(state.ai.settings_snapshot().await)
+}
+
+#[tauri::command]
+async fn ai_list_models(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    Ok(state.ai.list_models().await)
+}
+
+#[tauri::command]
+async fn ai_test_connection(state: State<'_, AppState>) -> Result<String, String> {
+    Ok(state.ai.test_connection().await)
+}
+
+// MARK: - CLI Argument Parsing
+
+fn cli_file_args() -> Vec<PathBuf> {
+    std::env::args_os()
+        .skip(1)
+        .filter_map(|arg| {
+            let s = arg.to_str()?;
+            if s.starts_with('-') || s.is_empty() {
+                return None;
+            }
+            let path = PathBuf::from(arg);
+            if path.is_file() || is_openable_extension(&path) {
+                Some(path)
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+// MARK: - App Bootstrap
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let state = AppState::new();
+
+    let app = tauri::Builder::default()
+        .manage(state)
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            app_ready,
+            settings_get,
+            settings_set,
+            clipboard_write,
+            browser_open,
+            doc_start,
+            doc_state,
+            draft_write,
+            file_open,
+            file_save,
+            doc_save_reply,
+            ai_start,
+            ai_cancel,
+            ai_model,
+            page_log,
+            settings_window_open,
+            settings_snapshot,
+            settings_save_key,
+            settings_save_ai,
+            settings_save_sound,
+            ai_list_models,
+            ai_test_connection,
+        ])
+        .setup(|app| {
+            let handle = app.handle();
+            let state = app.state::<AppState>();
+
+            let (app_menu, handles) = build_menu(handle, &state.settings)?;
+            app.set_menu(app_menu)?;
+            *state.menu_handles.lock().unwrap() = Some(handles);
+
+            app.on_menu_event(|app, event| {
+                let id = event.id().as_ref();
+                match id {
+                    "app:settings" => {
+                        let _ = open_settings_window(app);
+                    }
+                    "app:quit" => {
+                        request_app_quit(app.clone());
+                    }
+                    "file:new" => {
+                        let _ = open_document_window(app, DocumentStart::Blank);
+                    }
+                    "file:open" => {
+                        let front = active_document_label(app);
+                        choose_and_open(app.clone(), front);
+                    }
+                    "file:close" => {
+                        if let Some(label) = active_document_label(app) {
+                            if let Some(win) = app.get_webview_window(&label) {
+                                let _ = win.close();
+                            }
+                        } else if let Some(win) = app.get_webview_window("settings") {
+                            let _ = win.close();
+                        }
+                    }
+                    "file:save" => {
+                        if let Some(label) = active_document_label(app) {
+                            if let Some(win) = app.get_webview_window(&label) {
+                                let _ = win.emit("writeon://menu-command", json!({ "name": "save" }));
+                            }
+                        }
+                    }
+                    "file:save-as" => {
+                        if let Some(label) = active_document_label(app) {
+                            if let Some(win) = app.get_webview_window(&label) {
+                                let _ = win.emit("writeon://menu-command", json!({ "name": "save-as" }));
+                            }
+                        }
+                    }
+                    "help:welcome" => {
+                        let _ = open_document_window(app, DocumentStart::Welcome);
+                    }
+                    "recent:clear" => {
+                        let state = app.state::<AppState>();
+                        state.settings.clear_recents();
+                        state.refresh_recents_menu(app);
+                    }
+                    other if other.starts_with("recent:") => {
+                        if let Ok(index) = other["recent:".len()..].parse::<usize>() {
+                            let path = app.state::<AppState>().settings.recents().get(index).cloned();
+                            if let Some(path) = path {
+                                let front = active_document_label(app);
+                                open_file_path(app, path, front.as_deref());
+                            }
+                        }
+                    }
+                    other if other.starts_with("cmd:") => {
+                        let cmd_name = &other["cmd:".len()..];
+                        if let Some(label) = active_document_label(app) {
+                            if let Some(win) = app.get_webview_window(&label) {
+                                let _ = win.emit("writeon://menu-command", json!({ "name": cmd_name }));
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            });
+
+            // 1. Recover unsaved drafts from before a crash.
+            for draft in state.store.drafts() {
+                let _ = open_document_window(handle, DocumentStart::Recovered(draft));
+            }
+
+            // 2. Open any files passed on the command line or queued by macOS before launch.
+            let mut to_open = cli_file_args();
+            {
+                let mut queued = state.queued_opens.lock().unwrap();
+                to_open.append(&mut queued);
+            }
+            state.launched.store(true, Ordering::SeqCst);
+            for path in to_open {
+                open_file_path(handle, path, None);
+            }
+
+            // 3. If no document window opened yet, open the welcome piece (first run) or blank.
+            let has_docs = !state.documents.lock().unwrap().is_empty();
+            if !has_docs {
+                let start = state.untitled_start();
+                let _ = open_document_window(handle, start);
+            }
+
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            let label = window.label().to_string();
+            if !label.starts_with("doc-") {
+                return;
+            }
+            match event {
+                WindowEvent::Focused(true) => {
+                    window.app_handle().state::<AppState>().sync_menu_for_window(&label);
+                }
+                WindowEvent::CloseRequested { api, .. } => {
+                    let app = window.app_handle().clone();
+                    let state = app.state::<AppState>();
+                    let should_prompt = {
+                        let docs = state.documents.lock().unwrap();
+                        docs.get(&label)
+                            .map(|d| d.dirty && !d.allow_close)
+                            .unwrap_or(false)
+                    };
+                    if should_prompt {
+                        api.prevent_close();
+                        tauri::async_runtime::spawn(async move {
+                            if confirm_close_window(&app, &label).await {
+                                if let Some(win) = app.get_webview_window(&label) {
+                                    let _ = win.close();
+                                }
+                            }
+                        });
+                    }
+                }
+                WindowEvent::Destroyed => {
+                    let app = window.app_handle();
+                    let state = app.state::<AppState>();
+                    state.ai.cancel_all(&label);
+                    state.documents.lock().unwrap().remove(&label);
+                }
+                _ => {}
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building Write On");
+
+    app.run(|app_handle, event| match event {
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        RunEvent::Opened { urls } => {
+            let state = app_handle.state::<AppState>();
+            let launched = state.launched.load(Ordering::SeqCst);
+            for url in urls {
+                if let Ok(path) = url.to_file_path() {
+                    if launched {
+                        open_file_path(app_handle, path, None);
+                    } else {
+                        state.queued_opens.lock().unwrap().push(path);
+                    }
+                }
+            }
+        }
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen {
+            has_visible_windows: false,
+            ..
+        } => {
+            let start = app_handle.state::<AppState>().untitled_start();
+            let _ = open_document_window(app_handle, start);
+        }
+        RunEvent::ExitRequested { api, .. } => {
+            let state = app_handle.state::<AppState>();
+            if state.allow_exit.load(Ordering::SeqCst) {
+                return;
+            }
+            let has_dirty = state
+                .documents
+                .lock()
+                .unwrap()
+                .values()
+                .any(|d| d.dirty);
+            if has_dirty {
+                api.prevent_exit();
+                request_app_quit(app_handle.clone());
+            }
+        }
+        _ => {}
+    });
+}

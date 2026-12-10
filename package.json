@@ -1,0 +1,19 @@
+{
+  "name": "write-on",
+  "version": "0.1.0",
+  "description": "Cross-platform macOS and Linux desktop writing app rebuilt with Tauri v2",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "test:web": "node --test \"tests/unit/*.test.js\"",
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "test": "npm run test:web && npm run test:rust"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}
