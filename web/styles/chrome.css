@@ -62,9 +62,12 @@ body.is-read .chrome {
 
 #wordcount {
   left: 16px;
-  top: 20px;
-  padding: 3.5px 8px 4.5px;
-  font: 400 10.72px/16px var(--mono);
+  top: 23px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  font: 400 10.72px/1 var(--mono);
   letter-spacing: 0.055em;
   color: var(--faint);
   white-space: pre;
