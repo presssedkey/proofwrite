@@ -21,9 +21,9 @@ const BLOCKS = [
   '<p><br></p>',
   `<p data-vid="gh0stpa">${GHOST_A}</p>`,
   '<p><br></p>',
-  '<p>When a draft runs long, open Proof. It reads the page and dims what could go. <span data-ghost>You decide what actually goes.</span> <span data-vid="n3v3rrw">It never rewrites.</span></p>',
+  '<p>Open Proof to trim a draft, catch typos, or mark weak spots. It dims what could go. <span data-ghost>You decide what actually goes.</span> <span data-vid="n3v3rrw">It never rewrites.</span></p>',
   '<p><br></p>',
-  '<p>Everything, alternatives included, is saved in one plain Markdown file.</p>',
+  '<p>Everything, alternatives included, is saved in one plain Markdown file. Click the keyboard icon in the top-right corner (or press Ctrl+?) for every shortcut.</p>',
 ];
 
 const OVERFLOW = [
