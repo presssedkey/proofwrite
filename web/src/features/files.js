@@ -18,6 +18,7 @@ export function createFiles({ editor, ui, commands, native, tooltips }) {
   const scroller = document.getElementById('scroll');
   let saved = null; // the file as it was last saved or opened; null when nothing on disk matches
   let dirty = false;
+  let sandbox = false; // the Welcome Piece: playable without dirty prompts or crash drafts until saved
   let told = null; // what the shell was last told
   let loading = false;
   let settling = 0;
@@ -49,13 +50,14 @@ export function createFiles({ editor, ui, commands, native, tooltips }) {
   // Whether the document still differs from the file: undoing a change back to what was
   // saved leaves nothing to save.
   function settle() {
-    dirty = asIs() !== saved;
+    dirty = !sandbox && asIs() !== saved;
     light();
     tell();
   }
 
   function copyAside() {
     drafting = 0;
+    if (sandbox) return;
     const text = asIs();
     dirty = text !== saved;
     tell();
@@ -65,7 +67,7 @@ export function createFiles({ editor, ui, commands, native, tooltips }) {
   }
 
   editor.on('change', ({ record }) => {
-    if (loading) return;
+    if (loading || sandbox) return;
     // Lit at once. The panel looking at a word is not the writer's change, and waits to be
     // compared like everything else.
     if (record !== false) dirty = true;
@@ -91,6 +93,7 @@ export function createFiles({ editor, ui, commands, native, tooltips }) {
     drafting = 0;
     drafted = null;
     // Recovered work is unsaved whatever it says: nothing on disk is known to match it.
+    sandbox = start.kind === 'welcome';
     saved = start.kind === 'recovered' ? null : asIs();
     dirty = start.kind === 'recovered';
     light();
@@ -103,6 +106,7 @@ export function createFiles({ editor, ui, commands, native, tooltips }) {
     const text = asIs();
     const outcome = await native.call('file.save', { text, as });
     if (!outcome?.saved) return { saved: false };
+    sandbox = false;
     saved = text;
     settle();
     return { saved: true };
