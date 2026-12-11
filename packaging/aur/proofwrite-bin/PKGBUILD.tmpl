@@ -1,0 +1,23 @@
+# Maintainer: Proofwrite Contributors <https://github.com/presssedkey/proofwrite>
+pkgname=proofwrite-bin
+pkgver={{VERSION}}
+pkgrel=1
+pkgdesc="A focused desktop writing studio with inline alternatives, ghosted drafts, and AI Proof passes"
+arch=('x86_64')
+url="https://proofwrite.app/"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'cairo' 'gdk-pixbuf2' 'glib2' 'hicolor-icon-theme')
+optdepends=(
+  'gst-plugins-base: subtle synthesized typing and action sounds'
+  'gst-plugins-good: subtle synthesized typing and action sounds'
+  'gnome-keyring: Secret Service API key storage (falls back to 0600 file if absent)'
+)
+provides=('proofwrite')
+conflicts=('proofwrite')
+options=('!strip' '!debug')
+source_x86_64=("https://github.com/presssedkey/proofwrite/releases/download/v${pkgver}/{{ARCH_ASSET}}")
+sha256sums_x86_64=('{{ARCH_SHA256}}')
+
+package() {
+  cp -a "${srcdir}/usr" "${pkgdir}/usr"
+}

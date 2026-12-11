@@ -1,0 +1,24 @@
+pkgbase = proofwrite-bin
+	pkgdesc = A focused desktop writing studio with inline alternatives, ghosted drafts, and AI Proof passes
+	pkgver = {{VERSION}}
+	pkgrel = 1
+	url = https://proofwrite.app/
+	arch = x86_64
+	license = MIT
+	depends = webkit2gtk-4.1
+	depends = gtk3
+	depends = cairo
+	depends = gdk-pixbuf2
+	depends = glib2
+	depends = hicolor-icon-theme
+	optdepends = gst-plugins-base: subtle synthesized typing and action sounds
+	optdepends = gst-plugins-good: subtle synthesized typing and action sounds
+	optdepends = gnome-keyring: Secret Service API key storage (falls back to 0600 file if absent)
+	provides = proofwrite
+	conflicts = proofwrite
+	options = !strip
+	options = !debug
+	source_x86_64 = https://github.com/presssedkey/proofwrite/releases/download/v{{VERSION}}/{{ARCH_ASSET}}
+	sha256sums_x86_64 = {{ARCH_SHA256}}
+
+pkgname = proofwrite-bin

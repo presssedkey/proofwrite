@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d142e" />
+      <stop offset="100%" stop-color="#050a1c" />
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)" />
+  <rect x="102" y="102" width="820" height="820" rx="184" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="4" />
+  <text
+    x="512"
+    y="594"
+    text-anchor="middle"
+    font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace"
+    font-size="470"
+    font-weight="700"
+    fill="#f5d1c0"
+  >P</text>
+  <path
+    d="M376 659 C496 647 598 664 648 654"
+    fill="none"
+    stroke="#817cd4"
+    stroke-width="20"
+    stroke-linecap="round"
+  />
+  <circle cx="420" cy="742" r="27" fill="#817cd4" />
+  <circle cx="512" cy="742" r="27" fill="none" stroke="#817cd4" stroke-width="11" />
+  <circle cx="604" cy="742" r="27" fill="none" stroke="#817cd4" stroke-width="11" />
+</svg>

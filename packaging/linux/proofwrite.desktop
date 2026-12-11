@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Proofwrite
+Comment=A focused desktop writing studio for macOS and Linux
+Exec=proofwrite %F
+Icon=proofwrite
+Terminal=false
+Type=Application
+Categories=Office;TextEditor;Utility;
+MimeType=text/markdown;text/plain;
+StartupWMClass=proofwrite
+Keywords=markdown;writing;editor;notes;

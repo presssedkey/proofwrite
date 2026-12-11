@@ -1,0 +1,27 @@
+# Maintainer: Proofwrite Contributors <https://github.com/presssedkey/proofwrite>
+pkgname=proofwrite
+pkgver={{VERSION}}
+pkgrel=1
+pkgdesc="A focused desktop writing studio with inline alternatives, ghosted drafts, and AI Proof passes"
+arch=('x86_64')
+url="https://proofwrite.app/"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'cairo' 'gdk-pixbuf2' 'glib2' 'hicolor-icon-theme')
+optdepends=(
+  'gst-plugins-base: subtle synthesized typing and action sounds'
+  'gst-plugins-good: subtle synthesized typing and action sounds'
+  'gnome-keyring: Secret Service API key storage (falls back to 0600 file if absent)'
+)
+provides=('proofwrite')
+conflicts=('proofwrite-bin')
+options=('!strip' '!debug')
+
+package() {
+  install -Dm755 "${startdir}/payload/proofwrite" "${pkgdir}/usr/bin/proofwrite"
+  install -Dm644 "${startdir}/payload/proofwrite.desktop" "${pkgdir}/usr/share/applications/proofwrite.desktop"
+  install -Dm644 "${startdir}/payload/icon-32.png" "${pkgdir}/usr/share/icons/hicolor/32x32/apps/proofwrite.png"
+  install -Dm644 "${startdir}/payload/icon-128.png" "${pkgdir}/usr/share/icons/hicolor/128x128/apps/proofwrite.png"
+  install -Dm644 "${startdir}/payload/icon-256.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/proofwrite.png"
+  install -Dm644 "${startdir}/payload/icon.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/proofwrite.svg"
+  install -Dm644 "${startdir}/payload/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

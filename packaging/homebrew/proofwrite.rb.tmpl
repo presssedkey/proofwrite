@@ -1,0 +1,21 @@
+cask "proofwrite" do
+  version "{{VERSION}}"
+  sha256 "{{MACOS_SHA256}}"
+
+  url "https://github.com/presssedkey/proofwrite/releases/download/v#{version}/{{MACOS_ASSET}}",
+      verified: "github.com/presssedkey/proofwrite/"
+  name "Proofwrite"
+  desc "Focused desktop writing studio with inline alternatives and AI Proof passes"
+  homepage "https://proofwrite.app/"
+
+  depends_on macos: ">= :big_sur"
+
+  app "Proofwrite.app"
+
+  zap trash: [
+    "~/Library/Application Support/app.proofwrite.desktop",
+    "~/Library/Caches/app.proofwrite.desktop",
+    "~/Library/Preferences/app.proofwrite.desktop.plist",
+    "~/Library/Saved Application State/app.proofwrite.desktop.savedState",
+  ]
+end

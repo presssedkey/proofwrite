@@ -6,6 +6,16 @@ Cross-platform desktop writing studio for **macOS** and **Linux** ([proofwrite.a
 
 > **Credits & Independence:** The ideas, craft, and interaction model behind Proofwrite—inline alternatives, ghosted drafts, the overflow scratchpad, and Proof passes—come straight from **Jason Fried's Write On**, and the editor foundation grew directly out of **Joey Simhon's** generous open-source work in [`joeysim/write-on-replica`](https://github.com/joeysim/write-on-replica). Proofwrite is an independent open-source desktop app (not affiliated with 37signals) with its own name so it never steps on Jason's. When Jason ships his official Write On release, we’ll link to it prominently right here.
 
+## Download & Website
+
+- **Website & Docs**: [proofwrite.app](https://proofwrite.app/) (source in `site/`)
+- **macOS**: Signed Universal `.dmg` from [GitHub Releases](https://github.com/presssedkey/proofwrite/releases/latest) or `brew install --cask presssedkey/tap/proofwrite`
+- **Omarchy / Arch & Linux**:
+  ```bash
+  curl -fsSL https://proofwrite.app/install.sh | sh
+  ```
+  *(Detects Omarchy/Arch `.pkg.tar.zst`, Debian/Ubuntu `.deb`, Fedora `.rpm`, or `.AppImage` and verifies SHA-256 checksums. See [`docs/RELEASING.md`](docs/RELEASING.md) for release & signing setup.)*
+
 ## Features
 
 - **Distraction-free Markdown editor** with inline word/sentence/paragraph alternatives, ghosted drafts, overflow scratchpad, Proof passes (trims, typos, marks), read mode, source view, persistent View text zoom (`Cmd+` / `Cmd-` / `Cmd+0`), and canvas particle/audio effects.
