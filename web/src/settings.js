@@ -677,7 +677,7 @@ function render() {
   if (!p) return;
 
   const showSetup = !p.ready || editingActive;
-  settingsTitle.textContent = showSetup ? 'Connect an AI' : 'Writing with';
+  settingsTitle.textContent = showSetup ? 'Connect an AI' : 'Proofwriting with';
 
   providerTriggerDot.className = `status-dot${p.ready ? ' is-ready' : ''}`;
   providerTriggerName.textContent = p.name;

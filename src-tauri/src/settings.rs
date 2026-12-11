@@ -51,7 +51,7 @@ impl AppSettings {
 
     pub fn default_settings() -> Self {
         let base = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
-        Self::load(base.join("write-on").join("settings.json"))
+        Self::load(base.join("proofwrite").join("settings.json"))
     }
 
     /// In-memory store for isolated tests.

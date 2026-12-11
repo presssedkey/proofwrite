@@ -407,7 +407,7 @@ fn open_file_path(app: &AppHandle, path: PathBuf, preferred_label: Option<&str>)
             let _ = win.set_title(&title);
             if should_emit {
                 let _ = win.emit(
-                    "writeon://file-opened",
+                    "proofwrite://file-opened",
                     json!({ "text": text, "name": file_name }),
                 );
             }
@@ -755,7 +755,7 @@ async fn confirm_close_window(app: &AppHandle, label: &str) -> bool {
                 .insert(req_id.clone(), tx);
 
             if window
-                .emit("writeon://ask-save", json!({ "requestId": req_id }))
+                .emit("proofwrite://ask-save", json!({ "requestId": req_id }))
                 .is_err()
             {
                 state.pending_saves.lock().unwrap().remove(&req_id);
@@ -850,14 +850,14 @@ fn settings_set(app: AppHandle, state: State<'_, AppState>, changes: HashMap<Str
     let text_size_change = changes.get("textSize").and_then(|v| v.as_f64());
     state.settings.update_interface(changes);
     if let Some(sound) = sound_change {
-        let _ = app.emit("writeon://settings-changed", json!({ "sound": sound }));
+        let _ = app.emit("proofwrite://settings-changed", json!({ "sound": sound }));
     }
     if let Some(text_size) = text_size_change {
         let clamped = text_size.clamp(14.0, 32.0);
         if let Some(handles) = state.menu_handles.lock().unwrap().as_ref() {
             sync_zoom_menu(handles, clamped);
         }
-        let _ = app.emit("writeon://settings-changed", json!({ "textSize": clamped }));
+        let _ = app.emit("proofwrite://settings-changed", json!({ "textSize": clamped }));
     }
 }
 
@@ -1074,7 +1074,7 @@ async fn ai_model(state: State<'_, AppState>) -> Result<ModelReply, String> {
 }
 
 fn emit_ai_ready(app: &AppHandle, ready: bool) {
-    let _ = app.emit("writeon://settings-changed", json!({ "aiReady": ready }));
+    let _ = app.emit("proofwrite://settings-changed", json!({ "aiReady": ready }));
 }
 
 #[tauri::command]
@@ -1252,7 +1252,7 @@ async fn settings_save_sound(
     let mut patch = HashMap::new();
     patch.insert("sound".into(), json!(sound));
     state.settings.update_interface(patch);
-    let _ = app.emit("writeon://settings-changed", json!({ "sound": sound }));
+    let _ = app.emit("proofwrite://settings-changed", json!({ "sound": sound }));
     Ok(state.ai.settings_snapshot().await)
 }
 
@@ -1382,14 +1382,14 @@ pub fn run() {
                     "file:save" => {
                         if let Some(label) = active_document_label(app) {
                             if let Some(win) = app.get_webview_window(&label) {
-                                let _ = win.emit("writeon://menu-command", json!({ "name": "save" }));
+                                let _ = win.emit("proofwrite://menu-command", json!({ "name": "save" }));
                             }
                         }
                     }
                     "file:save-as" => {
                         if let Some(label) = active_document_label(app) {
                             if let Some(win) = app.get_webview_window(&label) {
-                                let _ = win.emit("writeon://menu-command", json!({ "name": "save-as" }));
+                                let _ = win.emit("proofwrite://menu-command", json!({ "name": "save-as" }));
                             }
                         }
                     }
@@ -1414,7 +1414,7 @@ pub fn run() {
                         let cmd_name = &other["cmd:".len()..];
                         if let Some(label) = active_document_label(app) {
                             if let Some(win) = app.get_webview_window(&label) {
-                                let _ = win.emit("writeon://menu-command", json!({ "name": cmd_name }));
+                                let _ = win.emit("proofwrite://menu-command", json!({ "name": cmd_name }));
                             }
                         }
                     }
@@ -1509,7 +1509,7 @@ pub fn run() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error while building Write On");
+        .expect("error while building Proofwrite");
 
     app.run(|app_handle, event| match event {
         #[cfg(any(target_os = "macos", target_os = "ios"))]

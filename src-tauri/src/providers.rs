@@ -177,7 +177,7 @@ impl ProviderId {
             ProviderId::Deepseek => &["DEEPSEEK_API_KEY"],
             ProviderId::Moonshot => &["MOONSHOT_API_KEY", "KIMI_API_KEY"],
             ProviderId::Zai => &["ZAI_API_KEY", "ZHIPU_API_KEY"],
-            ProviderId::Custom => &["WRITEON_API_KEY", "LUNAROUTE_API_KEY"],
+            ProviderId::Custom => &["PROOFWRITE_API_KEY", "LUNAROUTE_API_KEY"],
             _ => &[],
         }
     }
@@ -317,7 +317,7 @@ impl ModelOption {
     }
 }
 
-/// Prioritized writing model names / families recommended for Write On based on
+/// Prioritized writing model names / families recommended for Proofwrite based on
 /// EQ-Bench Creative Writing v3 & Longform (`eqbench.com`) and The Slop Index
 /// (`theslopindex.com`).
 ///

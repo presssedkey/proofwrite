@@ -39,7 +39,7 @@ const FIXTURE_FILE = [
   '',
   'https://example.com/x',
   '',
-  '<!-- write_on {"version":1,"html":"<p><br></p><p># <span data-vid=\\"aaaaaa1\\">Title here</span></p><p><br></p><p>It is a <span data-vid=\\"bbbbbb2\\">test</span> of things.</p><p><br></p><p data-vid=\\"ccccccc\\">Whole paragraph. Two sentences.</p>","groups":{"aaaaaa1":{"scope":"sentence","variants":["Title here","Other title"],"active":0},"bbbbbb2":{"scope":"word","variants":["test","trial"],"active":0,"ai":["trial"]},"ccccccc":{"scope":"paragraph","variants":["Whole paragraph. Two sentences.","One."],"active":0}}} -->',
+  '<!-- proofwrite {"version":1,"html":"<p><br></p><p># <span data-vid=\\"aaaaaa1\\">Title here</span></p><p><br></p><p>It is a <span data-vid=\\"bbbbbb2\\">test</span> of things.</p><p><br></p><p data-vid=\\"ccccccc\\">Whole paragraph. Two sentences.</p>","groups":{"aaaaaa1":{"scope":"sentence","variants":["Title here","Other title"],"active":0},"bbbbbb2":{"scope":"word","variants":["test","trial"],"active":0,"ai":["trial"]},"ccccccc":{"scope":"paragraph","variants":["Whole paragraph. Two sentences.","One."],"active":0}}} -->',
   '',
 ].join('\n');
 
@@ -118,7 +118,7 @@ test('blank lines at the top of the document are written as they stand; those at
     overflow: '',
   };
   const file = serialize(state);
-  assert.ok(file.startsWith('\n\nA word.\n\n<!-- write_on '), JSON.stringify(file.slice(0, 40)));
+  assert.ok(file.startsWith('\n\nA word.\n\n<!-- proofwrite '), JSON.stringify(file.slice(0, 40)));
   assert.deepEqual(parse(file), { state, note: null });
 });
 
@@ -138,7 +138,7 @@ test('blank lines at the top are kept when the file has overflow but nothing els
 
 test('groups are written in document order with scope, variants, active, then ai', () => {
   const file = serialize(fixture());
-  const meta = JSON.parse(/<!-- write_on (.*) -->/.exec(file)[1]);
+  const meta = JSON.parse(/<!-- proofwrite (.*) -->/.exec(file)[1]);
   assert.deepEqual(Object.keys(meta), ['version', 'html', 'groups']);
   assert.deepEqual(Object.keys(meta.groups), ['aaaaaa1', 'bbbbbb2', 'ccccccc']);
   assert.deepEqual(Object.keys(meta.groups.bbbbbb2), ['scope', 'variants', 'active', 'ai']);
@@ -180,7 +180,7 @@ test('the metadata comment can never be closed by the text inside it', () => {
     overflow: '',
   };
   const file = serialize(state);
-  const body = file.slice(file.indexOf('<!-- write_on ') + 14, file.lastIndexOf(' -->'));
+  const body = file.slice(file.indexOf('<!-- proofwrite ') + 16, file.lastIndexOf(' -->'));
   assert.ok(!body.includes('-->') && !body.includes('--!>'));
   assert.equal(file.match(/-->/g).length, 2, 'only the markdown text and the real end of the comment');
 });
@@ -192,7 +192,7 @@ test('a document with nothing to remember is written as plain markdown', () => {
 
 test('overflow is omitted when empty and its own blank lines are trimmed', () => {
   assert.ok(!serialize({ ...fixture(), overflow: '  \n ' }).includes('<!-- overflow -->'));
-  assert.ok(serialize({ ...fixture(), overflow: '\n\nKept.\n\n' }).includes('<!-- overflow -->\n\nKept.\n\n<!-- write_on'));
+  assert.ok(serialize({ ...fixture(), overflow: '\n\nKept.\n\n' }).includes('<!-- overflow -->\n\nKept.\n\n<!-- proofwrite'));
 });
 
 test('groups that are not in the html are not written', () => {
@@ -223,11 +223,11 @@ test('readable shows the same text with the metadata laid out for reading', () =
   const text = readable(fixture());
   assert.ok(text.startsWith('\n# Title here\n\nIt is a test of things.\n'));
   assert.ok(text.includes('\n<!-- overflow -->\n\nSpare one.\n'));
-  const meta = text.slice(text.indexOf('<!-- write_on {'));
+  const meta = text.slice(text.indexOf('<!-- proofwrite {'));
   assert.equal(
     meta,
     [
-      '<!-- write_on {',
+      '<!-- proofwrite {',
       '  "version": 1,',
       '  "html": "',
       '    <p><br></p>',
@@ -283,7 +283,7 @@ test('the file can be had line by line, each marked as text or as something a Ma
   assert.equal(kinds(sourceLines(fixture())), 'text text text text text text text mark text text text text text text text meta');
   const pretty = sourceLines(fixture(), { readable: true });
   const first = pretty.findIndex((line) => line.kind === 'meta');
-  assert.equal(pretty[first].text, '<!-- write_on {');
+  assert.equal(pretty[first].text, '<!-- proofwrite {');
   assert.ok(pretty.slice(first).every((line) => line.kind === 'meta'), 'the recorded state runs to the end of the file');
   assert.equal(pretty[pretty.length - 1].text, '} -->');
   assert.equal(kinds(sourceLines({ html: '<p># Plain</p><p><br></p><p>Text.</p>', groups: {}, overflow: '' })), 'text text text');
@@ -459,7 +459,7 @@ test('a mark whose id is not an id is read as plain text, and the file says so',
   const html = `<p>say <span data-vid="${crafted.replace(/"/g, '&quot;')}">hello</span> now</p>`;
   assert.equal(blocksToHtml(htmlToBlocks(html)), '<p>say hello now</p>', 'html is read without it');
 
-  const file = `say hello now\n\n<!-- write_on ${JSON.stringify({ version: 1, html, groups: { [crafted]: { scope: 'word', variants: ['hello', 'hi'], active: 0 } } })} -->\n`;
+  const file = `say hello now\n\n<!-- proofwrite ${JSON.stringify({ version: 1, html, groups: { [crafted]: { scope: 'word', variants: ['hello', 'hi'], active: 0 } } })} -->\n`;
   const { state, note } = parse(file);
   assert.deepEqual(state, { html: '<p>say hello now</p>', groups: {}, overflow: '' });
   assert.equal(note, '1 of 1 alternatives in this file could not be read.');
@@ -469,7 +469,7 @@ test('ids that name what every object has cannot stand in for a group', () => {
   for (const id of ['__proto__', 'constructor']) {
     const html = `<p data-vid="${id}">A <span data-vid="${id}">word</span> and <span data-vid="g00dvid">another</span>.</p>`;
     const groups = JSON.parse(`{"${id}":{"scope":"word","variants":["word","term"],"active":0},"g00dvid":{"scope":"word","variants":["another","one more"],"active":0}}`);
-    const file = `A word and another.\n\n<!-- write_on ${JSON.stringify({ version: 1, html, groups })} -->\n`;
+    const file = `A word and another.\n\n<!-- proofwrite ${JSON.stringify({ version: 1, html, groups })} -->\n`;
     const { state, note } = parse(file);
     assert.equal(state.html, '<p>A word and <span data-vid="g00dvid">another</span>.</p>', id);
     assert.deepEqual(Object.keys(state.groups), ['g00dvid'], id);
@@ -533,7 +533,7 @@ test('a document with bold text and no alternatives is saved as plain Markdown',
 
 test('a 1.2.3 file with literal asterisks and alternatives opens with no note, asterisks and all', () => {
   const record = JSON.stringify({ version: 1, html: '<p>*word* <span data-vid="aaaaaa1">here</span></p>', groups: { aaaaaa1: { scope: 'word', variants: ['here', 'there'], active: 0 } } });
-  const { state, note } = parse(`*word* here\n\n<!-- write_on ${record} -->\n`);
+  const { state, note } = parse(`*word* here\n\n<!-- proofwrite ${record} -->\n`);
   assert.equal(note, null);
   assert.deepEqual(htmlToBlocks(state.html)[0].runs, [{ text: '*word* ' }, { text: 'here', vid: 'aaaaaa1' }]);
 });
@@ -548,7 +548,7 @@ test('Post to X and the file name see words only; the Source view Markdown keeps
 test('bold that ends in a backslash, which Markdown cannot hold, is kept by the record', () => {
   const state = { html: '<p>see <strong>C:\\</strong> now</p>', groups: {}, overflow: '' };
   const file = serialize(state);
-  assert.match(file, /<!-- write_on /);
+  assert.match(file, /<!-- proofwrite /);
   const back = parse(file);
   assert.equal(back.note, null);
   assert.deepEqual(htmlToBlocks(back.state.html)[0].runs, [{ text: 'see ' }, { text: 'C:\\', bold: true }, { text: ' now' }]);

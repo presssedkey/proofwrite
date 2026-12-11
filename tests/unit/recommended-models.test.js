@@ -147,7 +147,7 @@ gemini-2.5-flash,1134.1,11.74,7042,42.68,44.71,6.38
         conciseness: 2.7,
         humanElo: 1529,
         blendedPrice: 4.0,
-        writeOnScore: 75.3,
+        proofwriteScore: 75.3,
       },
     ];
     const updated = replaceRecommendedBlock(src, ranked);

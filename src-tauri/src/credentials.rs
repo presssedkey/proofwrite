@@ -8,10 +8,10 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-pub const KEY_NAMES: [&str; 2] = ["WRITEON_API_KEY", "LUNAROUTE_API_KEY"];
-pub const ADDRESS_NAMES: [&str; 2] = ["WRITEON_BASE_URL", "LUNAROUTE_BASE_URL"];
-pub const MODEL_NAMES: [&str; 1] = ["WRITEON_MODEL"];
-pub const FORMAT_NAMES: [&str; 1] = ["WRITEON_API_FORMAT"];
+pub const KEY_NAMES: [&str; 2] = ["PROOFWRITE_API_KEY", "LUNAROUTE_API_KEY"];
+pub const ADDRESS_NAMES: [&str; 2] = ["PROOFWRITE_BASE_URL", "LUNAROUTE_BASE_URL"];
+pub const MODEL_NAMES: [&str; 1] = ["PROOFWRITE_MODEL"];
+pub const FORMAT_NAMES: [&str; 1] = ["PROOFWRITE_API_FORMAT"];
 
 const EXTRA_SHELL_VARS: [&str; 13] = [
     "OPENROUTER_API_KEY",
@@ -29,7 +29,7 @@ const EXTRA_SHELL_VARS: [&str; 13] = [
     "PATH",
 ];
 
-const KEYRING_SERVICE: &str = "com.writeon.desktop";
+const KEYRING_SERVICE: &str = "app.proofwrite.desktop";
 const DEFAULT_SLOT: &str = "default";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,7 +70,7 @@ impl OsSecretStore {
         let base = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
         Self {
             service: KEYRING_SERVICE.to_string(),
-            fallback_dir: base.join("write-on"),
+            fallback_dir: base.join("proofwrite"),
         }
     }
 
@@ -577,7 +577,7 @@ mod tests {
         let mem = Arc::new(MemorySecretStore::default());
         let mut env = HashMap::new();
         env.insert("LUNAROUTE_API_KEY".into(), "lr-env-key".into());
-        env.insert("WRITEON_API_KEY".into(), "wo-env-key".into());
+        env.insert("PROOFWRITE_API_KEY".into(), "pw-env-key".into());
 
         let creds = Credentials::with_sources(mem.clone(), env, None);
 
@@ -586,7 +586,7 @@ mod tests {
         assert_eq!(lr.source, KeySource::Environment);
 
         let other = creds.key(false).unwrap();
-        assert_eq!(other.value, "wo-env-key");
+        assert_eq!(other.value, "pw-env-key");
         assert_eq!(other.source, KeySource::Environment);
 
         creds.save(Some("  saved-key  ")).unwrap();
@@ -595,7 +595,7 @@ mod tests {
         assert_eq!(saved.source, KeySource::Settings);
 
         creds.save(None).unwrap();
-        assert_eq!(creds.key(false).unwrap().value, "wo-env-key");
+        assert_eq!(creds.key(false).unwrap().value, "pw-env-key");
     }
 
     #[test]
@@ -650,8 +650,8 @@ mod tests {
             Some(Box::new(move || {
                 *calls_clone.lock().unwrap() += 1;
                 let mut map = HashMap::new();
-                map.insert("WRITEON_API_KEY".into(), "shell-key".into());
-                map.insert("WRITEON_MODEL".into(), "claude-sonnet-4".into());
+                map.insert("PROOFWRITE_API_KEY".into(), "shell-key".into());
+                map.insert("PROOFWRITE_MODEL".into(), "claude-sonnet-4".into());
                 map
             })),
         );
@@ -689,10 +689,10 @@ mod tests {
 
     #[test]
     fn parses_shell_output_ignoring_profile_noise() {
-        let noisy = "Welcome to zsh!\n\u{1e}WRITEON_API_KEY\u{1f}abc=123\u{1e}noise\u{1e}WRITEON_MODEL\u{1f}gpt-5\u{1e}OTHER\u{1f}ignored\u{1e}";
-        let parsed = parse_shell_records(noisy, &["WRITEON_API_KEY", "WRITEON_MODEL"]);
-        assert_eq!(parsed.get("WRITEON_API_KEY").map(String::as_str), Some("abc=123"));
-        assert_eq!(parsed.get("WRITEON_MODEL").map(String::as_str), Some("gpt-5"));
+        let noisy = "Welcome to zsh!\n\u{1e}PROOFWRITE_API_KEY\u{1f}abc=123\u{1e}noise\u{1e}PROOFWRITE_MODEL\u{1f}gpt-5\u{1e}OTHER\u{1f}ignored\u{1e}";
+        let parsed = parse_shell_records(noisy, &["PROOFWRITE_API_KEY", "PROOFWRITE_MODEL"]);
+        assert_eq!(parsed.get("PROOFWRITE_API_KEY").map(String::as_str), Some("abc=123"));
+        assert_eq!(parsed.get("PROOFWRITE_MODEL").map(String::as_str), Some("gpt-5"));
         assert!(!parsed.contains_key("OTHER"));
     }
 }

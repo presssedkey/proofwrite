@@ -1,15 +1,15 @@
-# Contributing to Write On
+# Contributing to Proofwrite
 
-Thanks for taking an interest in Write On.
+Thanks for taking an interest in Proofwrite.
 
 ## Scope and Philosophy
 
-Write On is inspired by [Jason Fried's original Write On post and thread on X](https://x.com/jasonfried/status/2105403067793584590) and built as a cross-platform desktop port of [`joeysim/write-on-replica`](https://github.com/joeysim/write-on-replica).
+Proofwrite is completely inspired by [Jason Fried's Write On posts on X](https://x.com/jasonfried/status/2105403067793584590) and built on top of [Joey Simhon's open-source `write-on-replica`](https://github.com/joeysim/write-on-replica).
 
-The goal of this project is to stay small, calm, and faithful to Jason's original idea:
+The goal of this project is to stay small, calm, and focused:
 
 - **Bug fixes and performance improvements are very welcome.**
-- **New features are unlikely to be accepted.** Write On is intentionally opinionated and minimal, not a general-purpose or extensible editor. If you have an idea that goes beyond fixing a bug or improving performance, please open an issue to discuss it before spending time on a pull request.
+- **New features are unlikely to be accepted.** Proofwrite is intentionally opinionated and minimal, not a general-purpose or extensible editor. If you have an idea that goes beyond fixing a bug or improving performance, please open an issue to discuss it before spending time on a pull request.
 
 ## Submitting Changes
 

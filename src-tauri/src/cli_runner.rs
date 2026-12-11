@@ -863,7 +863,7 @@ where
     let mut schema_file = None;
     if let Some(schema) = &asked.schema {
         if let Ok(mut tmp) = tempfile::Builder::new()
-            .prefix("writeon-schema-")
+            .prefix("proofwrite-schema-")
             .suffix(".json")
             .tempfile()
         {
@@ -1039,7 +1039,7 @@ where
     let mut schema_file = None;
     if let Some(schema) = &asked.schema {
         if let Ok(mut tmp) = tempfile::Builder::new()
-            .prefix("writeon-agy-schema-")
+            .prefix("proofwrite-agy-schema-")
             .suffix(".json")
             .tempfile()
         {

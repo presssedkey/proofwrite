@@ -11,7 +11,7 @@
 //
 //   Overflow text.
 //
-//   <!-- write_on {"version":1,"html":"<p># …</p>","groups":{…}} -->
+//   <!-- proofwrite {"version":1,"html":"<p># …</p>","groups":{…}} -->
 //
 // `html` is the editor's own record: one <p> per block, <p><br></p> for a blank line,
 // headings as "<p># …</p>", inline groups as <span data-vid="id">, paragraph groups as
@@ -25,7 +25,7 @@ import { isId } from './ids.js';
 import { readEmphasis, writeEmphasis, readingOf } from './emphasis.js';
 
 const OVERFLOW_MARK = '<!-- overflow -->';
-const META_OPEN = '<!-- write_on ';
+const META_OPEN = '<!-- proofwrite ';
 const META_CLOSE = ' -->';
 
 // --- html <-> blocks --------------------------------------------------------------------
@@ -449,7 +449,7 @@ function splitMeta(text) {
   const end = text.indexOf('-->', start + META_OPEN.length);
   if (end < 0 || text.slice(end + 3).trim() !== '') {
     // No end, or more text after it: if it does not even look like ours, leave it as text.
-    const looksLikeOurs = /^<!-- write_on \{\s*"version"/.test(text.slice(start));
+    const looksLikeOurs = /^<!-- proofwrite \{\s*"version"/.test(text.slice(start));
     return looksLikeOurs ? { rest, meta: null, damaged: true } : { rest: text, meta: null, damaged: false };
   }
   try {
@@ -576,7 +576,7 @@ export function parse(fileText) {
           keptCount += 1;
         }
       }
-      note = `The text was changed outside Write On, so it was read as it is now. ${keptCount} of ${total} alternatives were kept.`;
+      note = `The text was changed outside Proofwrite, so it was read as it is now. ${keptCount} of ${total} alternatives were kept.`;
     }
   }
 

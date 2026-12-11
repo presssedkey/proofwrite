@@ -60,7 +60,7 @@ function setTextSize(size) {
 }
 
 const editor = createEditor(document.getElementById('editor'));
-// Keep native red spellcheck squiggles out of the way of Write On's own underlines.
+// Keep native red spellcheck squiggles out of the way of Proofwrite's own underlines.
 document.documentElement.spellcheck = false;
 
 // Start as the app was left, with the document the shell has for this window. The controls
@@ -120,7 +120,7 @@ commands.register('settings', () => void native.call('settings.open').catch(() =
 document.getElementById('open-shortcuts').addEventListener('click', () => commands.run('shortcuts'));
 
 // One handle on the running app, for the console and for UI scenarios.
-window.writeOn = { editor, ui, native, commands, ai, decor, sound, explosions, alternatives, panel, menu, cards, overflow, source, lab, tooltips, files };
+window.proofwrite = { editor, ui, native, commands, ai, decor, sound, explosions, alternatives, panel, menu, cards, overflow, source, lab, tooltips, files };
 
 // Everything is listening: now the document.
 files.show(start);

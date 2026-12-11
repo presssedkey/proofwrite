@@ -101,10 +101,10 @@ async fn wait_for_callback(listener: TcpListener) -> Result<String, String> {
 
         if let Some(code) = extract_code_from_request(&req) {
             let html = concat!(
-                "<!doctype html><html><head><meta charset='utf-8'><title>Write On Connected</title>",
+                "<!doctype html><html><head><meta charset='utf-8'><title>Proofwrite Connected</title>",
                 "<style>body{margin:0;height:100vh;display:grid;place-items:center;background:#050a1c;color:#f5d1c0;",
                 "font:400 16px/1.6 ui-monospace,Menlo,monospace;text-align:center}p{color:#857b82;font-size:13px}</style>",
-                "</head><body><div><h2>Connected to Write On</h2><p>You can close this tab and return to Write On.</p></div></body></html>"
+                "</head><body><div><h2>Connected to Proofwrite</h2><p>You can close this tab and return to Proofwrite.</p></div></body></html>"
             );
             let resp = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",

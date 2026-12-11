@@ -1495,10 +1495,10 @@ fn build_headers(
         headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
     }
     if provider == ProviderId::Openrouter {
-        headers.insert("X-Title", HeaderValue::from_static("Write On"));
+        headers.insert("X-Title", HeaderValue::from_static("Proofwrite"));
         headers.insert(
             "HTTP-Referer",
-            HeaderValue::from_static("https://github.com/presssedkey/write-on"),
+            HeaderValue::from_static("https://proofwrite.app"),
         );
     }
     match wire {

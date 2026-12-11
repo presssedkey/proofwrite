@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Write On",
-  "mainBinaryName": "write-on",
+  "productName": "Proofwrite",
+  "mainBinaryName": "proofwrite",
   "version": "0.1.0",
-  "identifier": "com.writeon.desktop",
+  "identifier": "app.proofwrite.desktop",
   "build": {
     "frontendDist": "../web"
   },
@@ -19,7 +19,7 @@
     "targets": "all",
     "category": "Productivity",
     "shortDescription": "A focused desktop writing studio for macOS and Linux.",
-    "longDescription": "Write On is a distraction-free Markdown writing editor with inline alternatives, ghosted drafts, overflow scratchpad, and AI editorial tools.",
+    "longDescription": "Proofwrite is a distraction-free Markdown writing studio with inline alternatives, ghosted drafts, overflow scratchpad, and AI editorial tools — inspired by Jason Fried's Write On and built on Joey Simhon's write-on-replica.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

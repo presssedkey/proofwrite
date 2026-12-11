@@ -32,7 +32,7 @@ body {
   gap: 16px;
 }
 
-/* --- Write On's handwritten Caveat title --- */
+/* --- Proofwrite's handwritten Caveat title --- */
 
 .hand-title {
   margin: 0;
@@ -126,7 +126,7 @@ select:focus {
   border-color: var(--accent);
 }
 
-/* --- Custom Provider dropdown (matches 34px select + Write On popover menu) --- */
+/* --- Custom Provider dropdown (matches 34px select + Proofwrite popover menu) --- */
 
 .picker {
   position: relative;

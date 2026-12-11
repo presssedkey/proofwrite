@@ -1,10 +1,10 @@
-<img src="assets/icon.svg" width="64" height="64" alt="Write On icon">
+<img src="assets/icon.svg" width="64" height="64" alt="Proofwrite icon">
 
-# Write On
+# Proofwrite
 
-Cross-platform desktop writing studio for **macOS** and **Linux**, inspired by [Jason Fried's original Write On post and thread on X](https://x.com/jasonfried/status/2105403067793584590) and built with **Tauri v2** (Rust backend + vanilla HTML/CSS/ES-module editor frontend) as a direct desktop port of [`joeysim/write-on-replica`](https://github.com/joeysim/write-on-replica).
+Cross-platform desktop writing studio for **macOS** and **Linux** ([proofwrite.app](https://proofwrite.app)), completely inspired by [Jason Fried's Write On posts on X](https://x.com/jasonfried/status/2105403067793584590) and built with **Tauri v2** (Rust backend + vanilla HTML/CSS/ES-module editor frontend) on top of [Joey Simhon's `write-on-replica`](https://github.com/joeysim/write-on-replica).
 
-> **Note:** This is an independent desktop implementation, not an official 37signals project. Jason Fried has mentioned plans to open-source his own version of Write On; this repo exists so writers can use the concept on macOS and Linux in the meantime. When an official open-source release ships, we’ll link to it here.
+> **Credits & Independence:** The ideas, craft, and interaction model behind Proofwrite—inline alternatives, ghosted drafts, the overflow scratchpad, and Proof passes—come straight from **Jason Fried's Write On**, and the editor foundation grew directly out of **Joey Simhon's** generous open-source work in [`joeysim/write-on-replica`](https://github.com/joeysim/write-on-replica). Proofwrite is an independent open-source desktop app (not affiliated with 37signals) with its own name so it never steps on Jason's. When Jason ships his official Write On release, we’ll link to it prominently right here.
 
 ## Features
 
@@ -92,15 +92,20 @@ npm run build     # Builds native bundles (macOS: .app + .dmg; Linux: AppImage +
 
 ## Linux & WebKitGTK Notes
 
-- **Keyring fallback**: On Linux desktops running GNOME Keyring or KWallet, API keys are stored via D-Bus Secret Service (`keyring` with pure-Rust `zbus` + `crypto-rust`, requiring no `libdbus-1-dev`). On minimal window managers or headless setups without a Secret Service daemon, Write On automatically falls back to `~/.config/write-on/credentials.secret` with `0600` permissions and indicates this in Settings.
-- **Wayland / NVIDIA GPU compositing**: Some Linux drivers with WebKitGTK 4.1 exhibit blank frames or canvas flicker under Wayland DMABUF. If encountered, launch with `WEBKIT_DISABLE_DMABUF_RENDERER=1 write-on`.
-- **Hyprland / Omarchy**: Float the `450×410` Settings window so it doesn't tile full-height: `windowrulev2 = float, title:^(Settings)$, class:^(write-on)$`.
+- **Keyring fallback**: On Linux desktops running GNOME Keyring or KWallet, API keys are stored via D-Bus Secret Service (`keyring` with pure-Rust `zbus` + `crypto-rust`, requiring no `libdbus-1-dev`). On minimal window managers or headless setups without a Secret Service daemon, Proofwrite automatically falls back to `~/.config/proofwrite/credentials.secret` with `0600` permissions and indicates this in Settings.
+- **Wayland / NVIDIA GPU compositing**: Some Linux drivers with WebKitGTK 4.1 exhibit blank frames or canvas flicker under Wayland DMABUF. If encountered, launch with `WEBKIT_DISABLE_DMABUF_RENDERER=1 proofwrite`.
+- **Hyprland / Omarchy**: Float the `450×410` Settings window so it doesn't tile full-height: `windowrulev2 = float, title:^(Settings)$, class:^(proofwrite)$`.
 - **Web Audio**: Synthesized tick/boom/thump effects require GStreamer plugins (`gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`) for WebKitGTK WebAudio; if unavailable, the audio engine degrades silently without affecting editing.
 - **Shortcuts**: Document shortcuts (`Ctrl+Shift+R`, `Ctrl+Shift+A`, `Ctrl+Shift+G`, `Ctrl+/`, `Ctrl+B`, `Ctrl+I`, `Ctrl+U`, `Ctrl+Shift+D`, `Ctrl+Shift+X`, `Ctrl+Shift+L`, `Ctrl+Shift+P`, `Ctrl+?`) work identically on macOS and Linux. App-level shortcuts adapt per OS (`Cmd+N/O/S/W/Q/,` and `Cmd+`/`Cmd-`/`Cmd+0` on macOS, `Ctrl+N/O/S/W/Q/,` and `Ctrl+`/`Ctrl-`/`Ctrl+0` on Linux).
 
+## Credits
+
+- **[Jason Fried](https://x.com/jasonfried/status/2105403067793584590)** — for conceiving Write On, sharing the workflow and design details publicly, and inspiring the entire "alternative control" approach to drafting and revising prose.
+- **[Joey Simhon](https://github.com/joeysim/write-on-replica)** — for building `write-on-replica` in clean, dependency-free vanilla JS/HTML/CSS under the MIT license, which gave Proofwrite its editor core and made this cross-platform desktop app possible.
+
 ## Contributing
 
-Bug fixes and performance improvements are welcome. Because Write On is intentionally kept small and faithful to Jason Fried's original concept, new features are unlikely to be added. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+Bug fixes and performance improvements are welcome. Because Proofwrite is intentionally kept small and focused, new features are unlikely to be added. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
 ## License
 

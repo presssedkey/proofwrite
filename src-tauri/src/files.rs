@@ -42,7 +42,7 @@ impl FileStore {
         let base = dirs::data_local_dir()
             .or_else(dirs::config_dir)
             .unwrap_or_else(|| PathBuf::from("."));
-        Self::new(base.join("write-on").join("drafts"))
+        Self::new(base.join("proofwrite").join("drafts"))
     }
 
     /// Reads a document file as text.
@@ -191,7 +191,7 @@ pub fn atomic_write_bytes(
 
     let existing_perms = fs::metadata(target).ok().map(|m| m.permissions());
 
-    let tmp_name = format!(".write-on-{}.tmp", Uuid::new_v4());
+    let tmp_name = format!(".proofwrite-{}.tmp", Uuid::new_v4());
     let tmp_path = parent.join(tmp_name);
 
     let write_result = (|| -> io::Result<()> {
@@ -255,8 +255,8 @@ mod tests {
         let store = FileStore::new(dir.path().join("drafts"));
         let file = dir.path().join("note.md");
 
-        store.write(&file, "# Hello\n\nWrite On — café.\n").unwrap();
-        assert_eq!(store.read(&file).unwrap(), "# Hello\n\nWrite On — café.\n");
+        store.write(&file, "# Hello\n\nProofwrite — café.\n").unwrap();
+        assert_eq!(store.read(&file).unwrap(), "# Hello\n\nProofwrite — café.\n");
 
         store.write(&file, "Updated text").unwrap();
         assert_eq!(store.read(&file).unwrap(), "Updated text");
