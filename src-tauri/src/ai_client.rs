@@ -4,7 +4,7 @@ use crate::cli_runner::{
     run_claude_cli, run_codex_cli, run_gemini_cli, run_grok_cli, CliProbe,
 };
 use crate::credentials::{Credentials, FoundKey, KeySource, KEY_NAMES};
-use crate::providers::{ModelOption, ProviderId, ProviderStatus};
+use crate::providers::{annotate_models, ModelOption, ProviderId, ProviderStatus};
 use crate::settings::AppSettings;
 use futures_util::StreamExt;
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, CONTENT_TYPE};
@@ -304,7 +304,7 @@ impl AIClient {
             provider
         };
 
-        match target {
+        let options = match target {
             ProviderId::ClaudeCli | ProviderId::CodexCli => target.curated_models(),
             ProviderId::AntigravityCli => {
                 let probe = probe_antigravity(&self.credentials).await;
@@ -376,7 +376,8 @@ impl AIClient {
                 }
                 options
             }
-        }
+        };
+        annotate_models(target, options)
     }
 
     /// Legacy flat list wrapper.
@@ -689,11 +690,14 @@ impl AIClient {
     }
 
     fn cli_provider_status(&self, id: ProviderId, probe: CliProbe) -> ProviderStatus {
-        let models = if probe.models.is_empty() {
-            id.curated_models()
-        } else {
-            probe.models
-        };
+        let models = annotate_models(
+            id,
+            if probe.models.is_empty() {
+                id.curated_models()
+            } else {
+                probe.models
+            },
+        );
         let selected_model = self
             .settings
             .ai_model_for(id)
@@ -825,16 +829,19 @@ impl AIClient {
     }
 
     fn local_provider_status(&self, id: ProviderId, probe: LocalProbe) -> ProviderStatus {
-        let models: Vec<ModelOption> = probe
-            .models
-            .iter()
-            .map(|m| ModelOption::new(m.clone(), m.clone()))
-            .collect();
+        let models: Vec<ModelOption> = annotate_models(
+            id,
+            probe
+                .models
+                .iter()
+                .map(|m| ModelOption::new(m.clone(), m.clone()))
+                .collect(),
+        );
         let selected_model = self
             .settings
             .ai_model_for(id)
             .filter(|m| !m.is_empty())
-            .or_else(|| probe.models.first().cloned())
+            .or_else(|| models.first().map(|m| m.id.clone()))
             .unwrap_or_default();
 
         let ready = probe.running && !probe.models.is_empty();

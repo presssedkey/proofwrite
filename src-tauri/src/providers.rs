@@ -149,14 +149,14 @@ impl ProviderId {
         match self {
             ProviderId::ClaudeCli => "sonnet",
             ProviderId::CodexCli => "default",
-            ProviderId::AntigravityCli => "gemini-4-carbon-medium",
+            ProviderId::AntigravityCli => "gemini-4-neon-medium",
             ProviderId::GeminiCli => "auto",
             ProviderId::GrokCli => "default",
-            ProviderId::Openrouter => "anthropic/claude-sonnet-4.5",
-            ProviderId::Anthropic => "claude-sonnet-4-5",
-            ProviderId::Openai => "gpt-5-mini",
-            ProviderId::Gemini => "gemini-2.5-flash",
-            ProviderId::Grok => "grok-3-mini",
+            ProviderId::Openrouter => "openai/gpt-6-luna",
+            ProviderId::Anthropic => "claude-sonnet-5-5",
+            ProviderId::Openai => "gpt-6-luna",
+            ProviderId::Gemini => "gemini-4-neon",
+            ProviderId::Grok => "grok-4.7",
             ProviderId::Deepseek => "deepseek-v4",
             ProviderId::Moonshot => "kimi-k3.1-pro",
             ProviderId::Zai => "glm-5.3",
@@ -197,11 +197,11 @@ impl ProviderId {
     }
 
     pub fn curated_models(self) -> Vec<ModelOption> {
-        match self {
+        let raw = match self {
             ProviderId::ClaudeCli => vec![
-                ModelOption::new("sonnet", "Claude Sonnet (recommended)"),
                 ModelOption::new("haiku", "Claude Haiku (fastest)"),
                 ModelOption::new("opus", "Claude Opus (deepest)"),
+                ModelOption::new("sonnet", "Claude Sonnet"),
             ],
             ProviderId::CodexCli => vec![
                 ModelOption::new("default", "Account default"),
@@ -209,9 +209,10 @@ impl ProviderId {
                 ModelOption::new("gpt-5.4", "GPT-5.4"),
             ],
             ProviderId::AntigravityCli => vec![
-                ModelOption::new("gemini-4-carbon-medium", "Gemini 4 Carbon (Medium)"),
                 ModelOption::new("gemini-4-neon-medium", "Gemini 4 Neon (Medium)"),
-                ModelOption::new("gemini-4-neon-high", "Gemini 4 Neon (High)"),
+                ModelOption::new("gemini-4-neon-low", "Gemini 4 Neon (Low)"),
+                ModelOption::new("claude-opus-5-5-medium", "Claude Opus 5.5 (Medium)"),
+                ModelOption::new("gemini-4-carbon-medium", "Gemini 4 Carbon (Medium)"),
                 ModelOption::new("claude-sonnet-5-5-medium", "Claude Sonnet 5.5 (Medium)"),
             ],
             ProviderId::GeminiCli => vec![
@@ -226,30 +227,36 @@ impl ProviderId {
                 ModelOption::new("grok-4.6", "Grok 4.6"),
             ],
             ProviderId::Openrouter => vec![
-                ModelOption::new("anthropic/claude-sonnet-4.5", "Claude Sonnet 4.5"),
-                ModelOption::new("anthropic/claude-haiku-4.5", "Claude Haiku 4.5 (fast)"),
-                ModelOption::new("openai/gpt-5-mini", "GPT-5 Mini"),
-                ModelOption::new("google/gemini-2.5-flash", "Gemini 2.5 Flash"),
-                ModelOption::new("x-ai/grok-3-mini", "Grok 3 Mini"),
+                ModelOption::new("x-ai/grok-4.7", "Grok 4.7"),
+                ModelOption::new("z-ai/glm-5.3", "GLM-5.3"),
+                ModelOption::new("openai/gpt-6-luna", "GPT-6 Luna (fast)"),
+                ModelOption::new("openai/gpt-6.2-sol", "GPT-6.2 Sol"),
+                ModelOption::new("anthropic/claude-haiku-5.5", "Claude Haiku 5.5 (fast)"),
+                ModelOption::new("anthropic/claude-fable-5.2", "Claude Fable 5.2"),
+                ModelOption::new("moonshotai/kimi-k3.1-pro", "Kimi K3.1 Pro"),
+                ModelOption::new("google/gemini-4-neon", "Gemini 4 Neon"),
             ],
             ProviderId::Anthropic => vec![
-                ModelOption::new("claude-sonnet-4-5", "Claude Sonnet 4.5"),
-                ModelOption::new("claude-haiku-4-5", "Claude Haiku 4.5 (fast)"),
-                ModelOption::new("claude-opus-4-5", "Claude Opus 4.5"),
+                ModelOption::new("claude-haiku-5-5", "Claude Haiku 5.5 (fast)"),
+                ModelOption::new("claude-opus-5-5", "Claude Opus 5.5"),
+                ModelOption::new("claude-fable-5-2", "Claude Fable 5.2"),
+                ModelOption::new("claude-sonnet-4-6", "Claude Sonnet 4.6"),
+                ModelOption::new("claude-sonnet-5-5", "Claude Sonnet 5.5"),
             ],
             ProviderId::Openai => vec![
-                ModelOption::new("gpt-5-mini", "GPT-5 Mini (fast)"),
-                ModelOption::new("gpt-5", "GPT-5"),
-                ModelOption::new("gpt-4.1-mini", "GPT-4.1 Mini"),
+                ModelOption::new("gpt-6-luna", "GPT-6 Luna (fast)"),
+                ModelOption::new("gpt-6.2-sol", "GPT-6.2 Sol"),
+                ModelOption::new("gpt-6.2-astra", "GPT-6.2 Astra"),
+                ModelOption::new("gpt-5.4-mini", "GPT-5.4 Mini (fast)"),
             ],
             ProviderId::Gemini => vec![
-                ModelOption::new("gemini-2.5-flash", "Gemini 2.5 Flash (fast)"),
-                ModelOption::new("gemini-2.5-pro", "Gemini 2.5 Pro"),
-                ModelOption::new("gemini-2.5-flash-lite", "Gemini 2.5 Flash Lite"),
+                ModelOption::new("gemini-4-neon", "Gemini 4 Neon"),
+                ModelOption::new("gemini-3.8-flash", "Gemini 3.8 Flash (fast)"),
+                ModelOption::new("gemini-4-carbon", "Gemini 4 Carbon"),
             ],
             ProviderId::Grok => vec![
-                ModelOption::new("grok-3-mini", "Grok 3 Mini (fast)"),
-                ModelOption::new("grok-3", "Grok 3"),
+                ModelOption::new("grok-4.7", "Grok 4.7"),
+                ModelOption::new("grok-4.6", "Grok 4.6"),
             ],
             ProviderId::Deepseek => vec![
                 ModelOption::new("deepseek-v4", "DeepSeek V4"),
@@ -265,7 +272,8 @@ impl ProviderId {
                 ModelOption::new("glm-5.4", "GLM-5.4"),
             ],
             _ => Vec::new(),
-        }
+        };
+        annotate_models(self, raw)
     }
 
     pub fn selectable() -> &'static [ProviderId] {
@@ -295,6 +303,8 @@ impl ProviderId {
 pub struct ModelOption {
     pub id: String,
     pub label: String,
+    #[serde(default)]
+    pub recommended: bool,
 }
 
 impl ModelOption {
@@ -302,8 +312,141 @@ impl ModelOption {
         Self {
             id: id.into(),
             label: label.into(),
+            recommended: false,
         }
     }
+}
+
+/// Prioritized writing model names / families recommended for Write On based on
+/// EQ-Bench Creative Writing v3 & Longform (`eqbench.com`) and The Slop Index
+/// (`theslopindex.com`).
+///
+/// Updated via `npm run update-models -- --write`.
+/// Matched against normalized model IDs (vendor prefix stripped, `.` and `_`
+/// converted to `-`, lowercased) in priority order so recommended models appear
+/// at the top of Settings dropdowns with `(recommended)` whenever available.
+// BEGIN RECOMMENDED_WRITING_FAMILIES
+pub const RECOMMENDED_WRITING_FAMILIES: &[&str] = &[
+    "gpt-6-2-astra",    // Slop Index 22.1 essay slop, 2.2 conciseness, 1605 human Elo · $24.00/1M
+    "grok-4-7",         // EQ-Bench #10 (2017 Elo, 8.47 slop) · Longform #5 (83.0) · Slop Index 27.1 essay slop, 2.7 conciseness, 1529 human Elo · $4.00/1M
+    "gpt-6-luna",       // Slop Index 23.4 essay slop, 1.4 conciseness, 1562 human Elo · $0.30/1M
+    "gpt-6-1-terra",    // Slop Index 26.3 essay slop, 0.6 conciseness, 1528 human Elo · $3.00/1M
+    "gemini-4-neon",    // Slop Index 23.6 essay slop, 16.1 conciseness, 1531 human Elo · $9.00/1M
+];
+// END RECOMMENDED_WRITING_FAMILIES
+
+/// Variants that should never be flagged as recommended interactive writing models.
+const EXCLUDED_TAG_SUFFIXES: &[&str] = &["batch", "tee", "exacto"];
+const EXCLUDED_TOKENS: &[&str] = &[
+    "vision",
+    "orchestrator",
+    "legal",
+    "flashx",
+    "audio",
+    "image",
+    "embed",
+    "embedding",
+    "realtime",
+    "transcribe",
+    "tts",
+    "moderation",
+    "xhigh",
+    "high",
+];
+fn normalize_model_id(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let after_slash = trimmed.rsplit('/').next().unwrap_or(trimmed);
+    let (base, tag) = match after_slash.split_once(':') {
+        Some((b, t)) => (b, Some(t.to_ascii_lowercase())),
+        None => (after_slash, None),
+    };
+    if let Some(t) = tag.as_deref() {
+        if EXCLUDED_TAG_SUFFIXES.iter().any(|bad| bad == &t) {
+            return None;
+        }
+    }
+    let normalized: String = base
+        .chars()
+        .map(|c| match c {
+            '.' | '_' | ' ' => '-',
+            other => other.to_ascii_lowercase(),
+        })
+        .collect();
+    Some(normalized)
+}
+
+/// Returns the priority rank in `RECOMMENDED_WRITING_FAMILIES` if `model_id` matches
+/// a recommended writing model or family for `provider`.
+pub fn recommended_writing_rank(provider: ProviderId, model_id: &str) -> Option<usize> {
+    let normalized = normalize_model_id(model_id)?;
+
+    // Claude CLI exposes short family aliases (`haiku`, `opus`, `sonnet`) that resolve
+    // to Anthropic's current generation. Match dynamically so future model generations
+    // keep working without updating hardcoded version numbers here.
+    if provider == ProviderId::ClaudeCli {
+        let prefix = match normalized.as_str() {
+            "haiku" => "claude-haiku-",
+            "opus" => "claude-opus-",
+            "sonnet" => "claude-sonnet-",
+            _ => return None,
+        };
+        return RECOMMENDED_WRITING_FAMILIES
+            .iter()
+            .position(|family| family.starts_with(prefix));
+    }
+
+    let tokens: Vec<&str> = normalized.split('-').filter(|t| !t.is_empty()).collect();
+    if tokens.iter().any(|t| EXCLUDED_TOKENS.contains(t)) {
+        return None;
+    }
+
+    for (idx, &family) in RECOMMENDED_WRITING_FAMILIES.iter().enumerate() {
+        let exact = normalized == family;
+        let prefixed = normalized.len() > family.len()
+            && normalized.starts_with(family)
+            && normalized.as_bytes()[family.len()] == b'-';
+        if exact || prefixed {
+            if !family.contains("flash") && tokens.contains(&"flash") {
+                return None;
+            }
+            return Some(idx);
+        }
+    }
+    None
+}
+
+pub fn is_recommended_model(provider: ProviderId, model_id: &str) -> bool {
+    recommended_writing_rank(provider, model_id).is_some()
+}
+
+/// Tags matching models with `recommended = true` and floats recommended entries
+/// to the top (right after `default` / `auto` sentinels) in benchmark priority order.
+pub fn annotate_models(provider: ProviderId, models: Vec<ModelOption>) -> Vec<ModelOption> {
+    let mut indexed: Vec<(usize, Option<usize>, ModelOption)> = models
+        .into_iter()
+        .enumerate()
+        .map(|(orig_idx, mut opt)| {
+            let rank = recommended_writing_rank(provider, &opt.id);
+            opt.recommended = rank.is_some();
+            (orig_idx, rank, opt)
+        })
+        .collect();
+
+    indexed.sort_by_key(|(orig_idx, rank, opt)| {
+        let is_sentinel = matches!(opt.id.as_str(), "default" | "auto");
+        if is_sentinel {
+            (0u8, 0usize, *orig_idx)
+        } else if let Some(r) = rank {
+            (1u8, *r, *orig_idx)
+        } else {
+            (2u8, usize::MAX, *orig_idx)
+        }
+    });
+
+    indexed.into_iter().map(|(_, _, opt)| opt).collect()
 }
 
 /// Live status for one provider shown in the Settings window.
@@ -342,4 +485,84 @@ pub fn is_allowed_settings_url(url: &str) -> bool {
             | "https://lmstudio.ai"
             | "https://lmstudio.ai/models"
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn matches_recommended_families_across_providers() {
+        assert!(is_recommended_model(
+            ProviderId::Openrouter,
+            "openai/gpt-6.2-astra"
+        ));
+        assert!(is_recommended_model(
+            ProviderId::Openai,
+            "gpt-6.2-astra-pro"
+        ));
+        assert!(is_recommended_model(
+            ProviderId::Openrouter,
+            "openai/gpt-6-luna"
+        ));
+        assert!(is_recommended_model(
+            ProviderId::Openai,
+            "gpt-6.1-terra"
+        ));
+        assert!(is_recommended_model(ProviderId::Openrouter, "x-ai/grok-4.7"));
+        assert!(is_recommended_model(ProviderId::Grok, "grok-4.7"));
+        assert!(is_recommended_model(
+            ProviderId::AntigravityCli,
+            "gemini-4-neon-medium"
+        ));
+        assert!(is_recommended_model(
+            ProviderId::AntigravityCli,
+            "gemini-4-neon-low"
+        ));
+        assert!(is_recommended_model(ProviderId::Gemini, "gemini-4-neon"));
+    }
+
+    #[test]
+    fn excludes_non_writing_superseded_and_sloppy_variants() {
+        assert!(!is_recommended_model(
+            ProviderId::Openrouter,
+            "x-ai/grok-4.7:batch"
+        ));
+        assert!(!is_recommended_model(
+            ProviderId::AntigravityCli,
+            "gemini-4-neon-high"
+        ));
+        assert!(!is_recommended_model(
+            ProviderId::AntigravityCli,
+            "gemini-4-neon-xhigh"
+        ));
+        assert!(!is_recommended_model(
+            ProviderId::AntigravityCli,
+            "gemini-pro-orchestrator-neon"
+        ));
+        assert!(!is_recommended_model(
+            ProviderId::Gemini,
+            "gemini-2.5-flash"
+        ));
+        assert!(!is_recommended_model(ProviderId::Grok, "grok-3-mini"));
+        assert!(!is_recommended_model(ProviderId::CodexCli, "default"));
+        assert!(!is_recommended_model(ProviderId::ClaudeCli, "sonnet"));
+        assert!(!is_recommended_model(ProviderId::ClaudeCli, "opus"));
+    }
+
+    #[test]
+    fn annotate_models_preserves_sentinels_and_floats_recommended() {
+        let input = vec![
+            ModelOption::new("default", "Account default"),
+            ModelOption::new("grok-4.6", "Grok 4.6"),
+            ModelOption::new("grok-4.7", "Grok 4.7"),
+        ];
+        let out = annotate_models(ProviderId::GrokCli, input);
+        assert_eq!(out[0].id, "default");
+        assert!(!out[0].recommended);
+        assert_eq!(out[1].id, "grok-4.7");
+        assert!(out[1].recommended);
+        assert_eq!(out[2].id, "grok-4.6");
+        assert!(!out[2].recommended);
+    }
 }
