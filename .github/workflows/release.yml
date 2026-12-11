@@ -129,14 +129,18 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           tagName: ${{ inputs.tag || github.ref_name }}
-          releaseName: 'Write On ${{ inputs.tag || github.ref_name }}'
+          releaseName: 'Proofwrite ${{ inputs.tag || github.ref_name }}'
           releaseBody: |
             ## Downloads
 
-            - **macOS (Apple Silicon & Intel):** Download the `.dmg` file and drag **Write On** into Applications.
-              *(If macOS Gatekeeper warns on an unsigned build, run `xattr -cr "/Applications/Write On.app"` once in Terminal.)*
+            - **macOS (Apple Silicon & Intel):** Download the `.dmg` file and drag **Proofwrite** into Applications.
+              *(If macOS Gatekeeper warns on an unsigned build, run `xattr -cr "/Applications/Proofwrite.app"` once in Terminal.)*
             - **Linux (x86_64):** Download the `.AppImage` (works on Arch/Omarchy, Ubuntu, Fedora), `.deb`, or `.rpm`.
-              *(If Wayland/NVIDIA shows blank frames, launch with `WEBKIT_DISABLE_DMABUF_RENDERER=1 write-on`.)*
+              *(If Wayland/NVIDIA shows blank frames, launch with `WEBKIT_DISABLE_DMABUF_RENDERER=1 proofwrite`.)*
+
+            ---
+
+            *Proofwrite ([proofwrite.app](https://proofwrite.app)) is an independent open-source app inspired by [Jason Fried's Write On](https://x.com/jasonfried/status/2105403067793584590) and built on [Joey Simhon's `write-on-replica`](https://github.com/joeysim/write-on-replica).*
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}

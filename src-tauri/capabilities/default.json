@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Desktop capabilities for Write On document and settings windows",
+  "description": "Desktop capabilities for Proofwrite document and settings windows",
   "windows": ["doc-*", "settings"],
   "permissions": [
     "core:default",

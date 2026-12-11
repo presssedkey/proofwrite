@@ -26,10 +26,10 @@ const samePosition = (a, b) => a.block === b.block && a.offset === b.offset;
 const precedes = (a, b) => a.block < b.block || (a.block === b.block && a.offset < b.offset);
 const sameKeys = (a, b) => a.length === b.length && a.every((key, i) => key === b[i]);
 
-// What a copy puts on the clipboard beside the text, for a paste in Write On: the runs.
-const RUNS_TYPE = 'application/x-write-on';
+// What a copy puts on the clipboard beside the text, for a paste in Proofwrite: the runs.
+const RUNS_TYPE = 'application/x-proofwrite';
 
-/** The lines of runs in a copy from Write On, or null if they are not what it writes. */
+/** The lines of runs in a copy from Proofwrite, or null if they are not what it writes. */
 function readRuns(json, text) {
   try {
     const { lines } = JSON.parse(json);
@@ -342,7 +342,7 @@ export function createEditor(root) {
     const selection = readSelection(root);
     const text = event.clipboardData?.getData('text/plain') ?? '';
     if (!selection || !text) return;
-    // From Write On, bold and italic come too. From anywhere else, only the text.
+    // From Proofwrite, bold and italic come too. From anywhere else, only the text.
     const lines = readRuns(event.clipboardData.getData(RUNS_TYPE), text.replace(/\r\n?/g, '\n'));
     if (!lines) {
       replace(selection, text, null);

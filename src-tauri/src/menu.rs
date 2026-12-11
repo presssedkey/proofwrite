@@ -52,7 +52,7 @@ pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Men
     let file_menu = {
         let settings_item =
             MenuItem::with_id(app, "app:settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
-        let quit_item = MenuItem::with_id(app, "app:quit", "Quit Write On", true, Some("CmdOrCtrl+Q"))?;
+        let quit_item = MenuItem::with_id(app, "app:quit", "Quit Proofwrite", true, Some("CmdOrCtrl+Q"))?;
         Submenu::with_items(
             app,
             "File",
@@ -194,9 +194,18 @@ pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Men
         MenuItem::with_id(app, "help:welcome", "The Welcome Piece", true, None::<&str>)?;
 
     let about_meta = AboutMetadata {
-        name: Some("Write On".into()),
+        name: Some("Proofwrite".into()),
         version: Some(app.package_info().version.to_string()),
-        comments: Some("A focused desktop writing studio for macOS and Linux.".into()),
+        website: Some("https://proofwrite.app".into()),
+        website_label: Some("proofwrite.app".into()),
+        comments: Some(
+            "A focused desktop writing studio for macOS and Linux. Inspired by Jason Fried's Write On and built on Joey Simhon's write-on-replica."
+                .into(),
+        ),
+        credits: Some(
+            "Inspired by Jason Fried's Write On posts on X.\nBuilt on Joey Simhon's open-source write-on-replica."
+                .into(),
+        ),
         ..Default::default()
     };
 
@@ -217,7 +226,7 @@ pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Men
             &help_shortcuts,
             &help_welcome,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::about(app, Some("About Write On"), Some(about_meta.clone()))?,
+            &PredefinedMenuItem::about(app, Some("About Proofwrite"), Some(about_meta.clone()))?,
         ],
     )?;
 
@@ -225,13 +234,13 @@ pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Men
     let menu = {
         let settings_item =
             MenuItem::with_id(app, "app:settings", "Settings…", true, Some("Cmd+,"))?;
-        let quit_item = MenuItem::with_id(app, "app:quit", "Quit Write On", true, Some("Cmd+Q"))?;
+        let quit_item = MenuItem::with_id(app, "app:quit", "Quit Proofwrite", true, Some("Cmd+Q"))?;
         let app_menu = Submenu::with_items(
             app,
-            "Write On",
+            "Proofwrite",
             true,
             &[
-                &PredefinedMenuItem::about(app, Some("About Write On"), Some(about_meta))?,
+                &PredefinedMenuItem::about(app, Some("About Proofwrite"), Some(about_meta))?,
                 &PredefinedMenuItem::separator(app)?,
                 &settings_item,
                 &PredefinedMenuItem::separator(app)?,

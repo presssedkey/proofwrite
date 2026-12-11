@@ -11,7 +11,7 @@ const inTauri = typeof invoke === 'function';
 const listeners = new Map();
 const answers = new Map();
 
-const SETTINGS = 'write_on.settings';
+const SETTINGS = 'proofwrite.settings';
 const stored = () => {
   try {
     return JSON.parse(globalThis.localStorage?.getItem(SETTINGS) ?? 'null') ?? {};
@@ -112,15 +112,15 @@ async function invokeTauri(method, params = {}) {
 }
 
 if (inTauri && typeof listen === 'function') {
-  listen('writeon://menu-command', (event) => emitLocal('menu.command', event.payload));
-  listen('writeon://file-opened', (event) => emitLocal('file.opened', event.payload));
-  listen('writeon://settings-changed', (event) => emitLocal('settings.changed', event.payload));
-  listen('writeon://ask-save', async (event) => {
+  listen('proofwrite://menu-command', (event) => emitLocal('menu.command', event.payload));
+  listen('proofwrite://file-opened', (event) => emitLocal('file.opened', event.payload));
+  listen('proofwrite://settings-changed', (event) => emitLocal('settings.changed', event.payload));
+  listen('proofwrite://ask-save', async (event) => {
     const requestId = event.payload?.requestId;
     if (!requestId) return;
     let saved = false;
     try {
-      const outcome = await globalThis.__writeon.answer('save', {});
+      const outcome = await globalThis.__proofwrite.answer('save', {});
       saved = Boolean(outcome?.saved);
     } catch {
       saved = false;
@@ -176,7 +176,7 @@ export const native = {
   },
 };
 
-globalThis.__writeon = {
+globalThis.__proofwrite = {
   emit: emitLocal,
   async answer(question, params) {
     const reply = answers.get(question);

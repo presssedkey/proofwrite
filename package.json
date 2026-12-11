@@ -1,5 +1,5 @@
 {
-  "name": "write-on",
+  "name": "proofwrite",
   "version": "0.1.0",
   "description": "Cross-platform macOS and Linux desktop writing app rebuilt with Tauri v2",
   "private": true,

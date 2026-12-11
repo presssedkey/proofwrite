@@ -2,7 +2,7 @@
 /**
  * Fetches live writing benchmark data from EQ-Bench (Creative Writing v3 &
  * Longform) and The Slop Index (mechanical slop + blind human Elo), applies
- * strict high-precision filters suited to Write On, and optionally updates
+ * strict high-precision filters suited to Proofwrite, and optionally updates
  * `RECOMMENDED_WRITING_FAMILIES` in `src-tauri/src/providers.rs`.
  *
  * Philosophy: precision over recall — better to recommend fewer models (or none
@@ -44,7 +44,7 @@ export const MIN_SOURCE_ROWS = {
   slopCrowd: 25,
 };
 
-/** Recognized model family prefixes shipped or routed by Write On. */
+/** Recognized model family prefixes shipped or routed by Proofwrite. */
 const RECOGNIZED_PREFIXES = [
   'claude-',
   'gpt-',
@@ -153,7 +153,7 @@ export function parseEqBenchCsv(jsText, varName) {
 
 /**
  * Merges EQ-Bench CW v3, EQ-Bench Longform, and The Slop Index into strictly
- * vetted family records for Write On:
+ * vetted family records for Proofwrite:
  *  - Zero superseded models (no loopholes)
  *  - Zero cross-variant "Frankenstein" metric mixing
  *  - Hard anti-slop & conciseness vetoes on every benchmark a model appears on
@@ -325,11 +325,11 @@ export function rankWritingFamilies({ eqCwRows, eqLongformRows, slopModels, slop
       humanElo: cleanActiveSlop?.humanElo ?? null,
       humanRank: cleanActiveSlop?.humanRank ?? null,
       blendedPrice: cleanActiveSlop?.blendedPrice ?? null,
-      writeOnScore: Number(score.toFixed(1)),
+      proofwriteScore: Number(score.toFixed(1)),
     });
   }
 
-  qualified.sort((a, b) => b.writeOnScore - a.writeOnScore || a.family.localeCompare(b.family));
+  qualified.sort((a, b) => b.proofwriteScore - a.proofwriteScore || a.family.localeCompare(b.family));
   return qualified.slice(0, MAX_RECOMMENDED);
 }
 
@@ -423,7 +423,7 @@ async function fetchText(url, { retries = 3, timeoutMs = 15000 } = {}) {
   for (let attempt = 1; attempt <= retries; attempt += 1) {
     try {
       const res = await fetch(url, {
-        headers: { 'User-Agent': 'write-on-benchmark-sync/1.0 (+https://github.com/presssedkey/write-on)' },
+        headers: { 'User-Agent': 'proofwrite-benchmark-sync/1.0 (+https://proofwrite.app)' },
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) {
@@ -452,7 +452,7 @@ export function formatTable(ranked) {
     const conc = r.conciseness !== null ? r.conciseness.toFixed(1) : '—';
     const hElo = r.humanElo !== null ? Math.round(r.humanElo) : '—';
     const price = r.blendedPrice !== null ? `$${r.blendedPrice.toFixed(2)}` : '—';
-    return `| ${i + 1} | \`${r.family}\` | ${eqElo} | ${eqSlop} | ${essay} | ${conc} | ${hElo} | ${price} | ${r.writeOnScore} |`;
+    return `| ${i + 1} | \`${r.family}\` | ${eqElo} | ${eqSlop} | ${essay} | ${conc} | ${hElo} | ${price} | ${r.proofwriteScore} |`;
   });
   return [header, sep, ...rows].join('\n');
 }
