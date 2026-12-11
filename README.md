@@ -4,7 +4,7 @@
 
 Cross-platform desktop writing studio for **macOS** and **Linux** ([proofwrite.app](https://proofwrite.app)), completely inspired by [Jason Fried's Write On posts on X](https://x.com/jasonfried/status/2105403067793584590) and built with **Tauri v2** (Rust backend + vanilla HTML/CSS/ES-module editor frontend) on top of [Joey Simhon's `write-on-replica`](https://github.com/joeysim/write-on-replica).
 
-> **Credits & Independence:** The ideas, craft, and interaction model behind Proofwrite—inline alternatives, ghosted drafts, the overflow scratchpad, and Proof passes—come straight from **Jason Fried's Write On**, and the editor foundation grew directly out of **Joey Simhon's** generous open-source work in [`joeysim/write-on-replica`](https://github.com/joeysim/write-on-replica). Proofwrite is an independent open-source desktop app (not affiliated with 37signals) with its own name so it never steps on Jason's. When Jason ships his official Write On release, we’ll link to it prominently right here.
+> **Credits & Independence:** The visual design, craft, and interaction model behind Proofwrite—the midnight palette, typography, inline alternatives, ghosted drafts, overflow scratchpad, and Proof passes—come straight from **Jason Fried's Write On**, and the editor foundation grew directly out of **Joey Simhon's** generous open-source work in [`joeysim/write-on-replica`](https://github.com/joeysim/write-on-replica). Proofwrite is a free, MIT-licensed independent desktop app (not affiliated with 37signals) with its own name so it never steps on Jason's. When Jason ships his official Write On release, we’ll link to it prominently right here.
 
 ## Download & Website
 
@@ -110,7 +110,7 @@ npm run build     # Builds native bundles (macOS: .app + .dmg; Linux: AppImage +
 
 ## Credits
 
-- **[Jason Fried](https://x.com/jasonfried/status/2105403067793584590)** — for conceiving Write On, sharing the workflow and design details publicly, and inspiring the entire "alternative control" approach to drafting and revising prose.
+- **[Jason Fried](https://x.com/jasonfried/status/2105403067793584590)** — for conceiving Write On, designing its unmistakable visual aesthetic and calm writing workflow, sharing it publicly, and inspiring the entire "alternative control" approach to drafting and revising prose.
 - **[Joey Simhon](https://github.com/joeysim/write-on-replica)** — for building `write-on-replica` in clean, dependency-free vanilla JS/HTML/CSS under the MIT license, which gave Proofwrite its editor core and made this cross-platform desktop app possible.
 
 ## Contributing
