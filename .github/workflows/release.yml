@@ -64,8 +64,8 @@ jobs:
   build:
     name: Build (${{ matrix.label }})
     needs: test
-    fail-fast: false
     strategy:
+      fail-fast: false
       matrix:
         include:
           - label: macOS Universal
