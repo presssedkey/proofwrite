@@ -1,5 +1,5 @@
 {
-  "name": "write-on",
+  "name": "proofwrite",
   "version": "0.1.0",
   "description": "Cross-platform macOS and Linux desktop writing app rebuilt with Tauri v2",
   "private": true,
@@ -12,6 +12,7 @@
     "test:web": "node --test \"tests/unit/*.test.js\"",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "test": "npm run test:web && npm run test:rust",
+    "site:dev": "rustc -O scripts/serve-site.rs -o /tmp/proofwrite-serve-site && /tmp/proofwrite-serve-site",
     "update-models": "node scripts/update-recommended-models.mjs"
   },
   "devDependencies": {
