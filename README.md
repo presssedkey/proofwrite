@@ -73,6 +73,12 @@ sudo apt install -y \
 
 *(Fedora equivalent: `webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel librsvg2-devel patchelf`)*
 
+#### Linux (Arch / Omarchy)
+
+```bash
+sudo pacman -S --needed webkit2gtk-4.1 gtk3 librsvg patchelf base-devel
+```
+
 ### Commands
 
 ```bash
@@ -88,6 +94,7 @@ npm run build     # Builds native bundles (macOS: .app + .dmg; Linux: AppImage +
 
 - **Keyring fallback**: On Linux desktops running GNOME Keyring or KWallet, API keys are stored via D-Bus Secret Service (`keyring` with pure-Rust `zbus` + `crypto-rust`, requiring no `libdbus-1-dev`). On minimal window managers or headless setups without a Secret Service daemon, Write On automatically falls back to `~/.config/write-on/credentials.secret` with `0600` permissions and indicates this in Settings.
 - **Wayland / NVIDIA GPU compositing**: Some Linux drivers with WebKitGTK 4.1 exhibit blank frames or canvas flicker under Wayland DMABUF. If encountered, launch with `WEBKIT_DISABLE_DMABUF_RENDERER=1 write-on`.
+- **Hyprland / Omarchy**: Float the `450×410` Settings window so it doesn't tile full-height: `windowrulev2 = float, title:^(Settings)$, class:^(write-on)$`.
 - **Web Audio**: Synthesized tick/boom/thump effects require GStreamer plugins (`gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`) for WebKitGTK WebAudio; if unavailable, the audio engine degrades silently without affecting editing.
 - **Shortcuts**: Document shortcuts (`Ctrl+Shift+R`, `Ctrl+Shift+A`, `Ctrl+Shift+G`, `Ctrl+/`, `Ctrl+B`, `Ctrl+I`, `Ctrl+U`, `Ctrl+Shift+D`, `Ctrl+Shift+X`, `Ctrl+Shift+L`, `Ctrl+Shift+P`, `Ctrl+?`) work identically on macOS and Linux. App-level shortcuts adapt per OS (`Cmd+N/O/S/W/Q/,` and `Cmd+`/`Cmd-`/`Cmd+0` on macOS, `Ctrl+N/O/S/W/Q/,` and `Ctrl+`/`Ctrl-`/`Ctrl+0` on Linux).
 
