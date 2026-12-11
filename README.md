@@ -4,6 +4,8 @@
 
 Cross-platform desktop writing studio for **macOS** and **Linux**, inspired by [Jason Fried's original Write On post and thread on X](https://x.com/jasonfried/status/2105403067793584590) and built with **Tauri v2** (Rust backend + vanilla HTML/CSS/ES-module editor frontend) as a direct desktop port of [`joeysim/write-on-replica`](https://github.com/joeysim/write-on-replica).
 
+> **Note:** This is an independent desktop implementation, not an official 37signals project. Jason Fried has mentioned plans to open-source his own version of Write On; this repo exists so writers can use the concept on macOS and Linux in the meantime. When an official open-source release ships, we’ll link to it here.
+
 ## Features
 
 - **Distraction-free Markdown editor** with inline word/sentence/paragraph alternatives, ghosted drafts, overflow scratchpad, Proof passes (trims, typos, marks), read mode, source view, persistent View text zoom (`Cmd+` / `Cmd-` / `Cmd+0`), and canvas particle/audio effects.
