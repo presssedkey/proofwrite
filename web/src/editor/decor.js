@@ -315,6 +315,11 @@ export function createDecor({ svg, underlay, editor }) {
   return {
     draw,
     schedule,
+    /** Clears cached font metrics and redraws after text size changes. */
+    refresh() {
+      ascents.clear();
+      schedule();
+    },
     /**
      * The lines of a group's text in window coordinates, each { left, top, right, bottom,
      * font }, and for a group that sits on one line its `text`.

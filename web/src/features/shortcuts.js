@@ -50,6 +50,25 @@ export function initShortcuts({ ui, commands }) {
         return;
       }
 
+      // Text size: Cmd+ / Cmd- / Cmd+0 on macOS, Ctrl+ / Ctrl- / Ctrl+0 on Linux.
+      if (event.metaKey !== event.ctrlKey) {
+        if (event.key === '+' || (!event.shiftKey && (event.key === '=' || event.code === 'Equal' || event.code === 'NumpadAdd'))) {
+          event.preventDefault();
+          commands.run('zoom-in');
+          return;
+        }
+        if (!event.shiftKey && (event.key === '-' || event.code === 'Minus' || event.code === 'NumpadSubtract')) {
+          event.preventDefault();
+          commands.run('zoom-out');
+          return;
+        }
+        if (!event.shiftKey && (event.key === '0' || event.code === 'Digit0' || event.code === 'Numpad0')) {
+          event.preventDefault();
+          commands.run('zoom-reset');
+          return;
+        }
+      }
+
       // Undo and redo are the document's, with Command or Control, wherever the focus is,
       // except in a field that keeps a history of its own. (The Overflow text is not one:
       // it is part of the document.)

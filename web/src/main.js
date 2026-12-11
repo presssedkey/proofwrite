@@ -25,6 +25,39 @@ import { createExplosions } from './fx/explosion.js';
 
 // What the shell keeps between launches.
 const REMEMBERED = ['read', 'alternates', 'sound'];
+const TEXT_SIZE_DEFAULT = 20;
+const TEXT_SIZE_MIN = 14;
+const TEXT_SIZE_MAX = 32;
+const TEXT_SIZE_STEP = 2;
+
+let textSize = TEXT_SIZE_DEFAULT;
+let decor = null;
+
+function clampTextSize(size) {
+  if (typeof size !== 'number' || !Number.isFinite(size)) return TEXT_SIZE_DEFAULT;
+  return Math.max(TEXT_SIZE_MIN, Math.min(TEXT_SIZE_MAX, Math.round(size / TEXT_SIZE_STEP) * TEXT_SIZE_STEP));
+}
+
+function applyTextSize(size) {
+  const next = clampTextSize(size);
+  textSize = next;
+  const panelSize = next === TEXT_SIZE_DEFAULT ? 15 : Math.max(12, Math.min(20, Math.round(15 * (next / TEXT_SIZE_DEFAULT))));
+  const panelLine = next === TEXT_SIZE_DEFAULT ? 22 : Math.round(panelSize * 1.46);
+  const root = document.documentElement.style;
+  root.setProperty('--text-size', `${next}px`);
+  root.setProperty('--line', `${Math.round(next * 1.8)}px`);
+  root.setProperty('--column', `${Math.round(780 * (next / TEXT_SIZE_DEFAULT))}px`);
+  root.setProperty('--panel-text-size', `${panelSize}px`);
+  root.setProperty('--panel-line', `${panelLine}px`);
+  decor?.refresh();
+  return next;
+}
+
+function setTextSize(size) {
+  const prev = textSize;
+  const next = applyTextSize(size);
+  if (next !== prev) native.call('settings.set', { textSize: next }).catch(() => {});
+}
 
 const editor = createEditor(document.getElementById('editor'));
 // Keep native red spellcheck squiggles out of the way of Write On's own underlines.
@@ -38,6 +71,7 @@ const [saved, start] = await Promise.all([
   native.call('doc.start').catch(() => ({ kind: 'welcome' })),
 ]);
 ui.set(Object.fromEntries(REMEMBERED.filter((name) => typeof saved?.[name] === 'boolean').map((name) => [name, saved[name]])));
+if (typeof saved?.textSize === 'number') applyTextSize(saved.textSize);
 ui.paint();
 document.body.classList.remove('is-booting');
 ui.on((flags, patch) => {
@@ -45,7 +79,7 @@ ui.on((flags, patch) => {
   if (Object.keys(changed).length) native.call('settings.set', changed).catch(() => {});
 });
 
-const decor = createDecor({ svg: document.getElementById('decor'), underlay: document.getElementById('underlay'), editor });
+decor = createDecor({ svg: document.getElementById('decor'), underlay: document.getElementById('underlay'), editor });
 const sound = createSound({ enabled: () => ui.get('sound') });
 const explosions = createExplosions({ canvas: document.getElementById('fx') });
 const alternatives = createAlternatives({ editor, ui, decor, sound, explosions });
@@ -69,12 +103,18 @@ const files = createFiles({ editor, ui, commands, native, tooltips });
 const shortcuts = initShortcuts({ ui, commands });
 // The menu bar's items run the same commands as the keys.
 native.on('menu.command', ({ name }) => shortcuts.perform(name));
-// The sound is turned on and off in the Settings window, for every window at once.
-native.on('settings.changed', ({ sound }) => ui.set({ sound }));
+// Shared settings (sound, text size) stay in sync across all open windows.
+native.on('settings.changed', ({ sound, textSize: nextSize }) => {
+  if (typeof sound === 'boolean') ui.set({ sound });
+  if (typeof nextSize === 'number') applyTextSize(nextSize);
+});
 
 // Undo is the document's own: the browser's history knows nothing of groups.
 commands.register('undo', () => editor.undo());
 commands.register('redo', () => editor.redo());
+commands.register('zoom-in', () => setTextSize(textSize + TEXT_SIZE_STEP));
+commands.register('zoom-out', () => setTextSize(textSize - TEXT_SIZE_STEP));
+commands.register('zoom-reset', () => setTextSize(TEXT_SIZE_DEFAULT));
 commands.register('shortcuts', () => cards.toggle('shortcuts'));
 commands.register('settings', () => void native.call('settings.open').catch(() => {}));
 document.getElementById('open-shortcuts').addEventListener('click', () => commands.run('shortcuts'));

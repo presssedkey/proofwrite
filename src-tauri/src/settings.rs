@@ -94,6 +94,18 @@ impl AppSettings {
             .unwrap_or(true)
     }
 
+    pub fn text_size(&self) -> f64 {
+        self.data
+            .lock()
+            .unwrap()
+            .interface
+            .get("textSize")
+            .and_then(|v| v.as_f64())
+            .filter(|v| v.is_finite())
+            .map(|v| v.clamp(14.0, 32.0))
+            .unwrap_or(20.0)
+    }
+
     pub fn welcomed(&self) -> bool {
         self.data.lock().unwrap().welcomed
     }

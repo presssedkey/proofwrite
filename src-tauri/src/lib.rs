@@ -12,7 +12,10 @@ use crate::ai_client::{AIClient, AiStreamEvent, SettingsSnapshot};
 use crate::ai_wire::Asked;
 use crate::credentials::{Credentials, OsSecretStore};
 use crate::files::{is_openable_extension, normalize_path, Draft, FileStore, DEFAULT_EXTENSION, OPENABLE_EXTENSIONS};
-use crate::menu::{active_document_label, build_menu, populate_recents_submenu, sync_menu_state, MenuHandles};
+use crate::menu::{
+    active_document_label, build_menu, populate_recents_submenu, sync_menu_state, sync_zoom_menu,
+    MenuHandles,
+};
 use crate::providers::{is_allowed_settings_url, ModelOption, ProviderId};
 use crate::settings::AppSettings;
 use serde::{Deserialize, Serialize};
@@ -821,9 +824,17 @@ fn settings_get(state: State<'_, AppState>) -> HashMap<String, Value> {
 #[tauri::command]
 fn settings_set(app: AppHandle, state: State<'_, AppState>, changes: HashMap<String, Value>) {
     let sound_change = changes.get("sound").and_then(|v| v.as_bool());
+    let text_size_change = changes.get("textSize").and_then(|v| v.as_f64());
     state.settings.update_interface(changes);
     if let Some(sound) = sound_change {
         let _ = app.emit("writeon://settings-changed", json!({ "sound": sound }));
+    }
+    if let Some(text_size) = text_size_change {
+        let clamped = text_size.clamp(14.0, 32.0);
+        if let Some(handles) = state.menu_handles.lock().unwrap().as_ref() {
+            sync_zoom_menu(handles, clamped);
+        }
+        let _ = app.emit("writeon://settings-changed", json!({ "textSize": clamped }));
     }
 }
 

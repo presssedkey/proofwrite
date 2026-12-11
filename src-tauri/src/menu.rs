@@ -13,6 +13,9 @@ pub struct MenuHandles {
     pub read: CheckMenuItem<Wry>,
     pub alternates: CheckMenuItem<Wry>,
     pub overflow: CheckMenuItem<Wry>,
+    pub zoom_in: MenuItem<Wry>,
+    pub zoom_out: MenuItem<Wry>,
+    pub zoom_reset: MenuItem<Wry>,
 }
 
 pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Menu<Wry>, MenuHandles)> {
@@ -117,6 +120,21 @@ pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Men
         CheckMenuItem::with_id(app, "cmd:overflow", "Overflow", true, false, None::<&str>)?;
     let source = MenuItem::with_id(app, "cmd:source", "Source", true, None::<&str>)?;
 
+    #[cfg(target_os = "macos")]
+    let (zoom_in_accel, zoom_out_accel, zoom_reset_accel) =
+        (Some("Cmd+="), Some("Cmd+-"), Some("Cmd+0"));
+    #[cfg(not(target_os = "macos"))]
+    let (zoom_in_accel, zoom_out_accel, zoom_reset_accel): (
+        Option<&str>,
+        Option<&str>,
+        Option<&str>,
+    ) = (None, None, None);
+
+    let zoom_in = MenuItem::with_id(app, "cmd:zoom-in", "Zoom In", true, zoom_in_accel)?;
+    let zoom_out = MenuItem::with_id(app, "cmd:zoom-out", "Zoom Out", true, zoom_out_accel)?;
+    let zoom_reset =
+        MenuItem::with_id(app, "cmd:zoom-reset", "Actual Size", true, zoom_reset_accel)?;
+
     let view_menu = Submenu::with_items(
         app,
         "View",
@@ -127,6 +145,10 @@ pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Men
             &PredefinedMenuItem::separator(app)?,
             &overflow,
             &source,
+            &PredefinedMenuItem::separator(app)?,
+            &zoom_in,
+            &zoom_out,
+            &zoom_reset,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::fullscreen(app, None)?,
         ],
@@ -251,17 +273,19 @@ pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Men
         ],
     )?;
 
-    Ok((
-        menu,
-        MenuHandles {
-            recents_submenu,
-            undo,
-            redo,
-            read,
-            alternates,
-            overflow,
-        },
-    ))
+    let handles = MenuHandles {
+        recents_submenu,
+        undo,
+        redo,
+        read,
+        alternates,
+        overflow,
+        zoom_in,
+        zoom_out,
+        zoom_reset,
+    };
+    sync_zoom_menu(&handles, settings.text_size());
+    Ok((menu, handles))
 }
 
 pub fn populate_recents_submenu(
@@ -312,6 +336,12 @@ pub fn sync_menu_state(
     let _ = handles
         .overflow
         .set_checked(*flags.get("overflow").unwrap_or(&false));
+}
+
+pub fn sync_zoom_menu(handles: &MenuHandles, text_size: f64) {
+    let _ = handles.zoom_in.set_enabled(text_size < 32.0);
+    let _ = handles.zoom_out.set_enabled(text_size > 14.0);
+    let _ = handles.zoom_reset.set_enabled((text_size - 20.0).abs() > 0.5);
 }
 
 pub fn active_document_label(app: &AppHandle) -> Option<String> {

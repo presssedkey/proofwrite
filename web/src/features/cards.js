@@ -13,10 +13,12 @@ const el = (tag, className, text) => {
 function shortcutsCard() {
   const isMac = /mac/i.test(globalThis.navigator?.platform ?? globalThis.navigator?.userAgent ?? '');
   const settingsKey = isMac ? 'Cmd+,' : 'Ctrl+,';
+  const zoomKeys = isMac ? 'Cmd+ / Cmd- / Cmd+0' : 'Ctrl+ / Ctrl- / Ctrl+0';
   const list = el('div', 'list');
   for (const { keys, label } of [
     ...SHORTCUTS,
     { keys: 'Ctrl+Return', label: 'In Overflow: use it in the page' },
+    { keys: zoomKeys, label: 'Text size (bigger, smaller, reset)' },
     { keys: settingsKey, label: 'Settings (AI service, key, model, sounds)' },
   ]) {
     const row = el('div', 'shortcut');
