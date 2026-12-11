@@ -15,20 +15,22 @@ export const SHORTCUTS = [
   { keys: 'Ctrl+I', command: 'italic', label: 'Italic, or not', feature: true },
   { keys: 'Ctrl+Shift+X', command: 'stash', label: 'Stash in Overflow', feature: true },
   { keys: 'Ctrl+Shift+D', command: 'overflow', label: 'Overflow panel', feature: true },
+  { keys: 'Ctrl+Shift+L', command: 'lab', label: 'Proof (trim, typos, marks)', feature: true },
   { keys: 'Ctrl+U', command: 'source', label: 'The piece as Markdown, and its file', feature: true },
   { keys: 'Ctrl+S', command: 'save', label: 'Save' },
   { keys: 'Ctrl+O', command: 'open', label: 'Open' },
   { keys: 'Ctrl+Shift+P', command: 'post', label: 'Post to X' },
+  { keys: 'Ctrl+?', command: 'shortcuts', label: 'Keyboard shortcuts' },
 ];
 
 const FEATURES = new Set(SHORTCUTS.filter((shortcut) => shortcut.feature).map((shortcut) => shortcut.command));
 
-const CODES = { '/': 'Slash' };
+const CODES = { '/': 'Slash', '?': 'Slash' };
 
 function parse(keys) {
   const parts = keys.split('+');
   const key = parts[parts.length - 1].toLowerCase();
-  return { shift: parts.includes('Shift'), key, code: CODES[key] ?? `Key${key.toUpperCase()}` };
+  return { shift: parts.includes('Shift') || key === '?', key, code: CODES[key] ?? `Key${key.toUpperCase()}` };
 }
 
 export function initShortcuts({ ui, commands }) {

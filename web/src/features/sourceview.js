@@ -143,10 +143,31 @@ export function createSourceView({ editor, ui, commands, native, trimmed = () =>
   window.addEventListener(
     'keydown',
     (event) => {
-      if (!ui.get('source') || event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      close();
+      if (!ui.get('source')) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        close();
+        return;
+      }
+      if (!event.ctrlKey && !event.metaKey && !event.altKey && (event.key === 'Tab' || (!event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')))) {
+        const views = tabs.map((tab) => tab.dataset.view);
+        if (!views.length) return;
+        const delta = event.key === 'ArrowLeft' || (event.key === 'Tab' && event.shiftKey) ? -1 : 1;
+        const idx = views.indexOf(view);
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        show(views[(idx + delta + views.length) % views.length]);
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'c') {
+        const selection = getSelection();
+        if (!selection || selection.isCollapsed) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          copy.click();
+        }
+      }
     },
     true,
   );

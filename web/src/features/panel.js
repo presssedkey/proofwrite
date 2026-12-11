@@ -364,9 +364,20 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
     }
   });
   root.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    close();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+      return;
+    }
+    if (event.key === 'Tab' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      const model = group();
+      const scopes = tabs.map((tab) => tab.dataset.scope);
+      if (!model || !scopes.length) return;
+      event.preventDefault();
+      const idx = scopes.indexOf(model.scope);
+      const next = scopes[(idx + (event.shiftKey ? -1 : 1) + scopes.length) % scopes.length];
+      rescope(next);
+    }
   });
   for (const tab of tabs) {
     tab.addEventListener('mousedown', (event) => event.preventDefault());

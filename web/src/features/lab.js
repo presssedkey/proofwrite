@@ -119,8 +119,17 @@ export function createLab({ editor, ui, ai, commands, cards }) {
   for (const row of rows) row.setAttribute('role', 'menuitem');
   menu.append(guide, el('hr'), ...ideas, el('hr'), levelRow);
 
-  const light = (row) => {
-    for (const other of rows) other.classList.toggle('is-current', other === row);
+  let menuArea = 'rows'; // 'rows' or 'levels'
+  let menuRowIdx = 0;
+  let menuLevelIdx = 0;
+
+  const pendingLevelIndex = () => {
+    const id = pass?.kind === 'trim' && pass.mode !== 'failed' ? pass.level.id : 'original';
+    return Math.max(0, levelButtons.findIndex((level) => level.dataset.level === id));
+  };
+  const syncMenuHighlight = () => {
+    rows.forEach((row, i) => row.classList.toggle('is-current', menuArea === 'rows' && i === menuRowIdx));
+    levelButtons.forEach((level, i) => level.classList.toggle('is-hovered', menuArea === 'levels' && i === menuLevelIdx));
   };
   /** Outlines the level a trim is out for, or Original when none is. */
   const markPending = () => {
@@ -130,8 +139,11 @@ export function createLab({ editor, ui, ai, commands, cards }) {
 
   function openMenu() {
     if (ui.get('lab')) return;
-    light(guide);
+    menuArea = 'rows';
+    menuRowIdx = 0;
+    menuLevelIdx = pendingLevelIndex();
     markPending();
+    syncMenuHighlight();
     menu.classList.remove('is-closing');
     menu.classList.add('is-open');
     ui.set({ lab: true, read: false });
@@ -143,6 +155,19 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     menu.classList.remove('is-open');
     menu.classList.add('is-closing');
     setTimeout(() => menu.classList.remove('is-closing'), CLOSE_MS);
+  }
+
+  function activateMenuSelection() {
+    closeMenu();
+    if (menuArea === 'levels') {
+      const level = levelButtons[menuLevelIdx];
+      if (level) trim(TRIM_LEVELS.find((entry) => entry.id === level.dataset.level));
+      return;
+    }
+    const row = rows[menuRowIdx];
+    if (!row) return;
+    if (row === guide) cards.open('lab-guide');
+    else mark(IDEAS.find((idea) => idea.kind === row.dataset.kind));
   }
 
   cards.define('lab-guide', () => {
@@ -159,11 +184,16 @@ export function createLab({ editor, ui, ai, commands, cards }) {
   menu.addEventListener('mousedown', (event) => event.preventDefault()); // the caret stays where it is
   menu.addEventListener('mouseover', (event) => {
     const row = event.target.closest('.row');
-    if (row) light(row); // and it stays lit when the pointer moves on to the levels
-    for (const level of levelButtons) level.classList.toggle('is-hovered', level === event.target.closest('.level'));
-  });
-  menu.addEventListener('mouseleave', () => {
-    for (const level of levelButtons) level.classList.remove('is-hovered');
+    const level = event.target.closest('.level');
+    if (row) {
+      menuArea = 'rows';
+      menuRowIdx = rows.indexOf(row);
+      syncMenuHighlight();
+    } else if (level) {
+      menuArea = 'levels';
+      menuLevelIdx = levelButtons.indexOf(level);
+      syncMenuHighlight();
+    }
   });
   menu.addEventListener('click', (event) => {
     const level = event.target.closest('.level');
@@ -184,10 +214,80 @@ export function createLab({ editor, ui, ai, commands, cards }) {
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.key !== 'Escape') return;
-      if (ui.get('lab')) closeMenu();
-      else if (pass?.mode === 'walking') summarize();
-      else return;
+      if (ui.get('lab')) {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.key === 'Escape') {
+          closeMenu();
+        } else if (event.key === 'ArrowDown') {
+          if (menuArea === 'rows') {
+            if (menuRowIdx < rows.length - 1) menuRowIdx += 1;
+            else {
+              menuArea = 'levels';
+              menuLevelIdx = pendingLevelIndex();
+            }
+          } else {
+            menuArea = 'rows';
+            menuRowIdx = 0;
+          }
+          syncMenuHighlight();
+        } else if (event.key === 'ArrowUp') {
+          if (menuArea === 'rows') {
+            if (menuRowIdx > 0) menuRowIdx -= 1;
+            else {
+              menuArea = 'levels';
+              menuLevelIdx = pendingLevelIndex();
+            }
+          } else {
+            menuArea = 'rows';
+            menuRowIdx = rows.length - 1;
+          }
+          syncMenuHighlight();
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          if (menuArea === 'levels') {
+            const step = event.key === 'ArrowRight' ? 1 : -1;
+            menuLevelIdx = (menuLevelIdx + step + levelButtons.length) % levelButtons.length;
+            syncMenuHighlight();
+          }
+        } else if (event.key === 'Home') {
+          menuArea = 'rows';
+          menuRowIdx = 0;
+          syncMenuHighlight();
+        } else if (event.key === 'End') {
+          menuArea = 'levels';
+          menuLevelIdx = pendingLevelIndex();
+          syncMenuHighlight();
+        } else if (event.key === 'Enter' || event.key === ' ') {
+          activateMenuSelection();
+        } else {
+          return;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+
+      if (pass?.mode !== 'walking') return;
+      if (event.key === 'Escape') {
+        summarize();
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target.closest?.('textarea, input') || ui.get('source') || ui.get('panel') || cards.showing()) return;
+      const key = event.key.toLowerCase();
+      if (pass.kind === 'trim') {
+        if (event.key === 'Enter' || key === 'g') choose('ghost');
+        else if (key === 'r' || key === 'k') choose('revive');
+        else if (event.key === 'ArrowRight' || event.key === ' ' || key === 'n') choose('next');
+        else return;
+      } else if (pass.kind === 'typos') {
+        if (event.key === 'Enter' || key === 'f') decide(false);
+        else if (key === 'k' || event.key === 'ArrowRight' || event.key === ' ') decide(true);
+        else return;
+      } else {
+        return;
+      }
       event.preventDefault();
       event.stopImmediatePropagation();
     },
@@ -230,22 +330,26 @@ export function createLab({ editor, ui, ai, commands, cards }) {
       hint.textContent = pass.reason;
     } else if (sort === 'trim') {
       if (pass.partial) hint.textContent = pass.partial;
+      else if (walking) hint.textContent = 'Enter/G ghost · R revive · Space next · Esc stop';
       const { before, after } = counts(editor.blocks, pass.proposal, pass.kept);
       state.textContent = walking ? `${pass.step + 1} of ${pass.proposal.cuts.length}` : `${before} → ${after} words · ${String(percentChange(before, after)).replace('-', '−')}%`;
       buttons = walking
-        ? [['Ghost', () => choose('ghost')], ['Revive', () => choose('revive')], ['Next', () => choose('next')], ['Cancel', dismiss]]
+        ? [['Ghost', () => choose('ghost'), 'Ghost (Enter or G)'], ['Revive', () => choose('revive'), 'Revive (R or K)'], ['Next', () => choose('next'), 'Next (Space or →)'], ['Cancel', dismiss]]
         : [['Ghost all', makeCuts], ['Walk through', walk], ['Cancel', dismiss]];
     } else if (sort === 'typos') {
       state.textContent = walking ? `${pass.order.indexOf(pass.marks[pass.step].id) + 1} of ${pass.order.length}` : `${pass.marks.length} found`;
       if (walking) hint.textContent = fixLine(pass.marks[pass.step]);
-      buttons = walking ? [['Fix', () => decide(false)], ['Keep', () => decide(true)], ['Stop', summarize]] : [['Fix all', fixAll], ['Walk through', walk], ['Done', dismiss]];
+      buttons = walking
+        ? [['Fix', () => decide(false), 'Fix (Enter or F)'], ['Keep', () => decide(true), 'Keep (K or Space)'], ['Stop', summarize, 'Stop (Esc)']]
+        : [['Fix all', fixAll], ['Walk through', walk], ['Done', dismiss]];
     } else {
       state.textContent = `${pass.marks.length} marked`;
     }
     actions.replaceChildren(
-      ...buttons.map(([label, run]) => {
+      ...buttons.map(([label, run, shortcutTip]) => {
         const made = el('button', '', label);
         made.type = 'button';
+        if (shortcutTip) made.title = shortcutTip;
         made.addEventListener('click', run);
         return made;
       }),

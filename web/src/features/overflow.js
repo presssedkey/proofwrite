@@ -67,6 +67,7 @@ export function createOverflow({ editor, ui, commands }) {
     // Open but put away for read mode: asking for it brings it back.
     if (ui.get('overflow') && ui.get('read')) ui.set({ read: false });
     else ui.set({ overflow: !ui.get('overflow'), read: false });
+    if (inSight()) field.focus();
   });
   toggle.addEventListener('click', () => commands.run('overflow'));
 
@@ -116,6 +117,13 @@ export function createOverflow({ editor, ui, commands }) {
   }
 
   field.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      editor.focus();
+      if (caret) editor.select(caret);
+      return;
+    }
     if (event.key !== 'Enter' || !event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
     use(field.selectionStart, field.selectionEnd, caret);
