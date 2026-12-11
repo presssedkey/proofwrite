@@ -2,19 +2,19 @@
 
 # Write On
 
-Cross-platform desktop writing studio for **macOS** and **Linux**, built with **Tauri v2** (Rust backend + vanilla HTML/CSS/ES-module editor frontend) as a direct desktop port of [`joeysim/write-on-replica`](https://github.com/joeysim/write-on-replica).
+Cross-platform desktop writing studio for **macOS** and **Linux**, inspired by [Jason Fried's original Write On post and thread on X](https://x.com/jasonfried/status/2105403067793584590) and built with **Tauri v2** (Rust backend + vanilla HTML/CSS/ES-module editor frontend) as a direct desktop port of [`joeysim/write-on-replica`](https://github.com/joeysim/write-on-replica).
 
 ## Features
 
-- **Distraction-free Markdown editor** with inline word/sentence/paragraph alternatives, ghosted drafts, overflow scratchpad, read mode, source view, and canvas particle/audio effects.
+- **Distraction-free Markdown editor** with inline word/sentence/paragraph alternatives, ghosted drafts, overflow scratchpad, Proof passes (trims, typos, marks), read mode, source view, persistent View text zoom (`Cmd+` / `Cmd-` / `Cmd+0`), and canvas particle/audio effects.
 - **Native desktop files (macOS & Linux)**:
   - Native Open / Save / Save As dialogs (`tauri-plugin-dialog`) with atomic local file reads/writes preserving symlinks and Unix permissions.
   - Opens `.md`, `.markdown`, and `.txt` files via OS file associations (double-click, CLI arguments, and macOS open-file events).
   - External-modification conflict detection, unsaved-changes close/quit prompts, recent documents menu, and crash-recovery drafts.
 - **Rust AI client over Tauri IPC (`reqwest` + `tauri::ipc::Channel`)**:
-  - Supports OpenAI-compatible gateways, Anthropic Messages API, and local LLMs (Ollama, LM Studio, LAN endpoints over private HTTP).
-  - Automatic parameter fallback learning (`max_tokens` → `max_completion_tokens`, `reasoning_effort`, Anthropic `output_config`), thinking-budget room doubling, `/models` discovery, and connection testing.
-  - Stores API keys in the OS keyring (macOS Keychain / Linux Secret Service via `keyring`), with an automatic `0600`-permissioned local file fallback if no Secret Service daemon is running on Linux, plus `WRITEON_API_KEY` / `LUNAROUTE_API_KEY` environment and login-shell lookup.
+  - Supports signed-in CLI subscriptions (**Claude Code**, **ChatGPT / Codex**, **Antigravity**, **Gemini CLI**, **Grok CLI**), 1-click **OpenRouter** browser OAuth, direct API keys (**Anthropic**, **OpenAI**, **Google Gemini**, **xAI / Grok**, **DeepSeek**, **Moonshot / Kimi**, **Z.ai / GLM**), local servers (**Ollama**, **LM Studio**), and **Custom** OpenAI/Anthropic-compatible endpoints (including LAN endpoints over private HTTP).
+  - Preloads provider status at launch, shows curated writing models by default with a `Show all models` option, learns API parameter fallbacks (`max_tokens` → `max_completion_tokens`, `reasoning_effort`, Anthropic `output_config`), doubles thinking-budget room on cut-short responses, and supports live `/models` discovery and connection testing.
+  - Stores API keys in the OS keyring (macOS Keychain / Linux Secret Service via `keyring`), with an automatic `0600`-permissioned local file fallback if no Secret Service daemon is running on Linux, plus provider environment and login-shell lookup.
 
 ## Project Layout
 
@@ -35,8 +35,11 @@ Cross-platform desktop writing studio for **macOS** and **Linux**, built with **
 │       ├── files.rs      # Atomic file I/O, encoding fallbacks, crash-recovery drafts
 │       ├── settings.rs   # Persistent JSON settings & recent documents
 │       ├── credentials.rs# OS keyring + Linux 0600 fallback + env/login-shell resolution
+│       ├── providers.rs  # Provider metadata, curated writing models, and URL allowlists
+│       ├── oauth.rs      # OpenRouter PKCE OAuth browser sign-in flow
+│       ├── cli_runner.rs # Subprocess probes and streaming for local AI CLIs
 │       ├── ai_wire.rs    # OpenAI & Anthropic wire formats, SSE & JSON parsing
-│       └── ai_client.rs  # Streaming reqwest client, parameter fallback, model listing
+│       └── ai_client.rs  # Streaming reqwest client, probe cache, parameter fallback, model listing
 └── tests/unit/           # Frontend unit tests (node --test)
 ```
 
@@ -84,4 +87,12 @@ npm run build     # Builds native bundles (macOS: .app + .dmg; Linux: AppImage +
 - **Keyring fallback**: On Linux desktops running GNOME Keyring or KWallet, API keys are stored via D-Bus Secret Service (`keyring` with pure-Rust `zbus` + `crypto-rust`, requiring no `libdbus-1-dev`). On minimal window managers or headless setups without a Secret Service daemon, Write On automatically falls back to `~/.config/write-on/credentials.secret` with `0600` permissions and indicates this in Settings.
 - **Wayland / NVIDIA GPU compositing**: Some Linux drivers with WebKitGTK 4.1 exhibit blank frames or canvas flicker under Wayland DMABUF. If encountered, launch with `WEBKIT_DISABLE_DMABUF_RENDERER=1 write-on`.
 - **Web Audio**: Synthesized tick/boom/thump effects require GStreamer plugins (`gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`) for WebKitGTK WebAudio; if unavailable, the audio engine degrades silently without affecting editing.
-- **Shortcuts**: Document shortcuts (`Ctrl+Shift+R`, `Ctrl+Shift+A`, `Ctrl+Shift+G`, `Ctrl+/`, `Ctrl+B`, `Ctrl+I`, `Ctrl+U`, `Ctrl+Shift+D`, `Ctrl+Shift+X`, `Ctrl+Shift+P`) work identically on macOS and Linux. App-level shortcuts adapt per OS (`Cmd+N/O/S/W/Q/,` on macOS, `Ctrl+N/O/S/W/Q/,` on Linux).
+- **Shortcuts**: Document shortcuts (`Ctrl+Shift+R`, `Ctrl+Shift+A`, `Ctrl+Shift+G`, `Ctrl+/`, `Ctrl+B`, `Ctrl+I`, `Ctrl+U`, `Ctrl+Shift+D`, `Ctrl+Shift+X`, `Ctrl+Shift+L`, `Ctrl+Shift+P`, `Ctrl+?`) work identically on macOS and Linux. App-level shortcuts adapt per OS (`Cmd+N/O/S/W/Q/,` and `Cmd+`/`Cmd-`/`Cmd+0` on macOS, `Ctrl+N/O/S/W/Q/,` and `Ctrl+`/`Ctrl-`/`Ctrl+0` on Linux).
+
+## Contributing
+
+Bug fixes and performance improvements are welcome. Because Write On is intentionally kept small and faithful to Jason Fried's original concept, new features are unlikely to be added. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+
+## License
+
+[MIT](LICENSE)
