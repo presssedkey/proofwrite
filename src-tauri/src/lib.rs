@@ -448,8 +448,8 @@ fn open_settings_window(app: &AppHandle) -> tauri::Result<()> {
     let builder =
         WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
             .title("Settings")
-            .inner_size(580.0, 620.0)
-            .min_inner_size(500.0, 460.0)
+            .inner_size(450.0, 410.0)
+            .min_inner_size(400.0, 320.0)
             .resizable(true)
             .minimizable(false)
             .maximizable(false)
@@ -1053,6 +1053,13 @@ async fn settings_snapshot(state: State<'_, AppState>) -> Result<SettingsSnapsho
 }
 
 #[tauri::command]
+async fn settings_refresh_providers(
+    state: State<'_, AppState>,
+) -> Result<SettingsSnapshot, String> {
+    Ok(state.ai.settings_snapshot_fresh().await)
+}
+
+#[tauri::command]
 async fn settings_select_provider(
     state: State<'_, AppState>,
     provider: ProviderId,
@@ -1072,8 +1079,10 @@ async fn settings_save_provider_key(
     tokio::task::spawn_blocking(move || creds.save_for_provider(provider, key.as_deref()))
         .await
         .map_err(|e| e.to_string())??;
-    if has_key && state.settings.ai_provider() == ProviderId::Auto {
+    if has_key {
         state.settings.set_ai_provider(provider);
+    } else if state.settings.ai_provider() == provider {
+        state.settings.set_ai_provider(ProviderId::Auto);
     }
     Ok(state.ai.settings_snapshot().await)
 }
@@ -1255,6 +1264,7 @@ pub fn run() {
             page_log,
             settings_window_open,
             settings_snapshot,
+            settings_refresh_providers,
             settings_select_provider,
             settings_save_provider_key,
             settings_save_provider_model,
@@ -1275,6 +1285,12 @@ pub fn run() {
             let (app_menu, handles) = build_menu(handle, &state.settings)?;
             app.set_menu(app_menu)?;
             *state.menu_handles.lock().unwrap() = Some(handles);
+
+            // Pre-warm CLI and local provider probes on launch so Settings opens immediately.
+            let ai_preload = Arc::clone(&state.ai);
+            tauri::async_runtime::spawn(async move {
+                ai_preload.refresh_probes().await;
+            });
 
             app.on_menu_event(|app, event| {
                 let id = event.id().as_ref();

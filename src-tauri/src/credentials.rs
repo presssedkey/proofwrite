@@ -13,10 +13,19 @@ pub const ADDRESS_NAMES: [&str; 2] = ["WRITEON_BASE_URL", "LUNAROUTE_BASE_URL"];
 pub const MODEL_NAMES: [&str; 1] = ["WRITEON_MODEL"];
 pub const FORMAT_NAMES: [&str; 1] = ["WRITEON_API_FORMAT"];
 
-const EXTRA_SHELL_VARS: [&str; 4] = [
+const EXTRA_SHELL_VARS: [&str; 13] = [
     "OPENROUTER_API_KEY",
     "ANTHROPIC_API_KEY",
     "OPENAI_API_KEY",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "XAI_API_KEY",
+    "GROK_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "MOONSHOT_API_KEY",
+    "KIMI_API_KEY",
+    "ZAI_API_KEY",
+    "ZHIPU_API_KEY",
     "PATH",
 ];
 

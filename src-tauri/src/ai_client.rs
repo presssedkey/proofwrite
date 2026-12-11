@@ -1,5 +1,8 @@
 use crate::ai_wire::{usable_models, AIWire, Asked, Heard, Part, WireFailed};
-use crate::cli_runner::{probe_claude, probe_codex, run_claude_cli, run_codex_cli, CliProbe};
+use crate::cli_runner::{
+    probe_antigravity, probe_claude, probe_codex, probe_gemini, probe_grok, run_antigravity_cli,
+    run_claude_cli, run_codex_cli, run_gemini_cli, run_grok_cli, CliProbe,
+};
 use crate::credentials::{Credentials, FoundKey, KeySource, KEY_NAMES};
 use crate::providers::{ModelOption, ProviderId, ProviderStatus};
 use crate::settings::AppSettings;
@@ -65,6 +68,17 @@ pub struct SettingsSnapshot {
 struct LocalProbe {
     running: bool,
     models: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ProbeCache {
+    claude: CliProbe,
+    codex: CliProbe,
+    agy: CliProbe,
+    gemini: CliProbe,
+    grok: CliProbe,
+    ollama: LocalProbe,
+    lmstudio: LocalProbe,
 }
 
 struct Access {
@@ -136,6 +150,8 @@ pub struct AIClient {
     local_probe_http: reqwest::Client,
     ways: Ways,
     running: Mutex<HashMap<String, JoinHandle<()>>>,
+    probe_cache: Mutex<Option<ProbeCache>>,
+    probe_refresh_lock: tokio::sync::Mutex<()>,
 }
 
 impl AIClient {
@@ -166,6 +182,8 @@ impl AIClient {
             local_probe_http,
             ways: Ways::default(),
             running: Mutex::new(HashMap::new()),
+            probe_cache: Mutex::new(None),
+            probe_refresh_lock: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -250,6 +268,21 @@ impl AIClient {
                     format!("Codex ({model})")
                 }
             }
+            ProviderId::AntigravityCli => format!("Antigravity ({model})"),
+            ProviderId::GeminiCli => {
+                if model == "auto" || model.is_empty() {
+                    "Gemini CLI".into()
+                } else {
+                    format!("Gemini ({model})")
+                }
+            }
+            ProviderId::GrokCli => {
+                if model == "default" || model.is_empty() {
+                    "Grok CLI".into()
+                } else {
+                    format!("Grok ({model})")
+                }
+            }
             _ => {
                 if model.is_empty() {
                     provider.display_name().into()
@@ -273,6 +306,30 @@ impl AIClient {
 
         match target {
             ProviderId::ClaudeCli | ProviderId::CodexCli => target.curated_models(),
+            ProviderId::AntigravityCli => {
+                let probe = probe_antigravity(&self.credentials).await;
+                if probe.models.is_empty() {
+                    target.curated_models()
+                } else {
+                    probe.models
+                }
+            }
+            ProviderId::GeminiCli => {
+                let probe = probe_gemini(&self.credentials).await;
+                if probe.models.is_empty() {
+                    target.curated_models()
+                } else {
+                    probe.models
+                }
+            }
+            ProviderId::GrokCli => {
+                let probe = probe_grok(&self.credentials).await;
+                if probe.models.is_empty() {
+                    target.curated_models()
+                } else {
+                    probe.models
+                }
+            }
             ProviderId::Ollama => self
                 .probe_ollama()
                 .await
@@ -365,62 +422,160 @@ impl AIClient {
         }
     }
 
-    /// Probes all providers in parallel and builds the Settings window snapshot.
+    /// Runs all CLI and local server probes in parallel and stores the results in memory.
+    pub async fn refresh_probes(&self) -> ProbeCache {
+        let _guard = self.probe_refresh_lock.lock().await;
+        let (claude, codex, agy, gemini, grok, ollama, lmstudio) = tokio::join!(
+            probe_claude(&self.credentials),
+            probe_codex(&self.credentials),
+            probe_antigravity(&self.credentials),
+            probe_gemini(&self.credentials),
+            probe_grok(&self.credentials),
+            self.probe_ollama(),
+            self.probe_lmstudio()
+        );
+        let cache = ProbeCache {
+            claude,
+            codex,
+            agy,
+            gemini,
+            grok,
+            ollama,
+            lmstudio,
+        };
+        *self.probe_cache.lock().unwrap() = Some(cache.clone());
+        cache
+    }
+
+    async fn cached_or_fresh_probes(&self) -> ProbeCache {
+        if let Some(cached) = self.probe_cache.lock().unwrap().clone() {
+            return cached;
+        }
+        let _guard = self.probe_refresh_lock.lock().await;
+        if let Some(cached) = self.probe_cache.lock().unwrap().clone() {
+            return cached;
+        }
+        let (claude, codex, agy, gemini, grok, ollama, lmstudio) = tokio::join!(
+            probe_claude(&self.credentials),
+            probe_codex(&self.credentials),
+            probe_antigravity(&self.credentials),
+            probe_gemini(&self.credentials),
+            probe_grok(&self.credentials),
+            self.probe_ollama(),
+            self.probe_lmstudio()
+        );
+        let cache = ProbeCache {
+            claude,
+            codex,
+            agy,
+            gemini,
+            grok,
+            ollama,
+            lmstudio,
+        };
+        *self.probe_cache.lock().unwrap() = Some(cache.clone());
+        cache
+    }
+
+    /// Builds the Settings window snapshot using preloaded/cached probes (instant when warm).
     pub async fn settings_snapshot(&self) -> SettingsSnapshot {
+        let probes = self.cached_or_fresh_probes().await;
+        self.build_settings_snapshot(probes).await
+    }
+
+    /// Re-probes all CLIs and local servers fresh and returns the updated Settings snapshot.
+    pub async fn settings_snapshot_fresh(&self) -> SettingsSnapshot {
+        let probes = self.refresh_probes().await;
+        self.build_settings_snapshot(probes).await
+    }
+
+    async fn build_settings_snapshot(&self, probes: ProbeCache) -> SettingsSnapshot {
         let selected = self.settings.ai_provider();
         let sound = self.settings.sound_enabled();
         let custom_address = self.settings.ai_address().unwrap_or_default();
         let custom_format = self.settings.ai_format().unwrap_or_default();
 
-        let (claude_probe, codex_probe, ollama_probe, lmstudio_probe) = tokio::join!(
-            probe_claude(&self.credentials),
-            probe_codex(&self.credentials),
-            self.probe_ollama(),
-            self.probe_lmstudio()
-        );
+        let ProbeCache {
+            claude: claude_probe,
+            codex: codex_probe,
+            agy: agy_probe,
+            gemini: gemini_cli_probe,
+            grok: grok_cli_probe,
+            ollama: ollama_probe,
+            lmstudio: lmstudio_probe,
+        } = probes;
 
         let creds = Arc::clone(&self.credentials);
         let chosen_custom_addr = self.settings.ai_address();
-        let (env_custom_addr, env_custom_model, auto_wire, openrouter_key, anthropic_key, openai_key, custom_key, custom_kept) =
-            tokio::task::spawn_blocking(move || {
-                let env_addr = creds.address().unwrap_or_else(|| DEFAULT_ADDRESS.into());
-                let env_model = creds.model().unwrap_or_else(|| DEFAULT_MODEL.into());
-                let eff_addr = chosen_custom_addr.as_deref().unwrap_or(&env_addr);
-                let wire = resolve_wire(eff_addr, None, &creds);
-                let or_key = creds.key_for_provider(ProviderId::Openrouter, false);
-                let ant_key = creds.key_for_provider(ProviderId::Anthropic, false);
-                let oai_key = creds.key_for_provider(ProviderId::Openai, false);
-                let (c_key, c_kept) = AIWire::web(eff_addr)
-                    .map(|url| {
-                        let luna = is_lunaroute(&url, creds.lunaroute_address().as_deref());
-                        let k = creds.key(luna);
-                        let kept = k.is_none() && !luna && creds.key(true).is_some();
-                        (k, kept)
-                    })
-                    .unwrap_or((None, false));
-                (env_addr, env_model, wire, or_key, ant_key, oai_key, c_key, c_kept)
-            })
-            .await
-            .unwrap_or_else(|_| {
-                (
-                    DEFAULT_ADDRESS.into(),
-                    DEFAULT_MODEL.into(),
-                    AIWire::OpenAI,
-                    None,
-                    None,
-                    None,
-                    None,
-                    false,
-                )
-            });
+        let (
+            env_custom_addr,
+            env_custom_model,
+            auto_wire,
+            openrouter_key,
+            anthropic_key,
+            openai_key,
+            gemini_key,
+            grok_key,
+            deepseek_key,
+            moonshot_key,
+            zai_key,
+            custom_key,
+            custom_kept,
+        ) = tokio::task::spawn_blocking(move || {
+            let env_addr = creds.address().unwrap_or_else(|| DEFAULT_ADDRESS.into());
+            let env_model = creds.model().unwrap_or_else(|| DEFAULT_MODEL.into());
+            let eff_addr = chosen_custom_addr.as_deref().unwrap_or(&env_addr);
+            let wire = resolve_wire(eff_addr, None, &creds);
+            let or_key = creds.key_for_provider(ProviderId::Openrouter, false);
+            let ant_key = creds.key_for_provider(ProviderId::Anthropic, false);
+            let oai_key = creds.key_for_provider(ProviderId::Openai, false);
+            let gem_key = creds.key_for_provider(ProviderId::Gemini, false);
+            let xai_key = creds.key_for_provider(ProviderId::Grok, false);
+            let ds_key = creds.key_for_provider(ProviderId::Deepseek, false);
+            let ms_key = creds.key_for_provider(ProviderId::Moonshot, false);
+            let z_key = creds.key_for_provider(ProviderId::Zai, false);
+            let (c_key, c_kept) = AIWire::web(eff_addr)
+                .map(|url| {
+                    let luna = is_lunaroute(&url, creds.lunaroute_address().as_deref());
+                    let k = creds.key(luna);
+                    let kept = k.is_none() && !luna && creds.key(true).is_some();
+                    (k, kept)
+                })
+                .unwrap_or((None, false));
+            (
+                env_addr, env_model, wire, or_key, ant_key, oai_key, gem_key, xai_key, ds_key,
+                ms_key, z_key, c_key, c_kept,
+            )
+        })
+        .await
+        .unwrap_or_else(|_| {
+            (
+                DEFAULT_ADDRESS.into(),
+                DEFAULT_MODEL.into(),
+                AIWire::OpenAI,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                false,
+            )
+        });
 
         let mut providers = Vec::new();
 
         // 1. CLI Subscription providers
         providers.push(self.cli_provider_status(ProviderId::ClaudeCli, claude_probe));
         providers.push(self.cli_provider_status(ProviderId::CodexCli, codex_probe));
+        providers.push(self.cli_provider_status(ProviderId::AntigravityCli, agy_probe));
+        providers.push(self.cli_provider_status(ProviderId::GeminiCli, gemini_cli_probe));
+        providers.push(self.cli_provider_status(ProviderId::GrokCli, grok_cli_probe));
 
-        // 2. 1-click OpenRouter & direct API presets
+        // 2. 1-click browser sign-in
         providers.push(self.keyed_provider_status(
             ProviderId::Openrouter,
             "browser",
@@ -429,6 +584,8 @@ impl AIClient {
             true,
             None,
         ));
+
+        // 3. Direct API keys
         providers.push(self.keyed_provider_status(
             ProviderId::Anthropic,
             "api",
@@ -445,20 +602,58 @@ impl AIClient {
             false,
             None,
         ));
-
-        // 3. Local models
-        providers.push(self.local_provider_status(ProviderId::Ollama, ollama_probe));
-        providers.push(self.local_provider_status(ProviderId::Lmstudio, lmstudio_probe));
-
-        // 4. Custom gateway
+        providers.push(self.keyed_provider_status(
+            ProviderId::Gemini,
+            "api",
+            gemini_key,
+            false,
+            false,
+            None,
+        ));
+        providers.push(self.keyed_provider_status(
+            ProviderId::Grok,
+            "api",
+            grok_key,
+            false,
+            false,
+            None,
+        ));
+        providers.push(self.keyed_provider_status(
+            ProviderId::Deepseek,
+            "api",
+            deepseek_key,
+            false,
+            false,
+            None,
+        ));
+        providers.push(self.keyed_provider_status(
+            ProviderId::Moonshot,
+            "api",
+            moonshot_key,
+            false,
+            false,
+            None,
+        ));
+        providers.push(self.keyed_provider_status(
+            ProviderId::Zai,
+            "api",
+            zai_key,
+            false,
+            false,
+            None,
+        ));
         providers.push(self.keyed_provider_status(
             ProviderId::Custom,
-            "custom",
+            "api",
             custom_key,
             custom_kept,
             false,
             Some(env_custom_model),
         ));
+
+        // 4. Local models
+        providers.push(self.local_provider_status(ProviderId::Ollama, ollama_probe));
+        providers.push(self.local_provider_status(ProviderId::Lmstudio, lmstudio_probe));
 
         let effective = if selected == ProviderId::Auto {
             pick_auto_provider(&providers)
@@ -494,10 +689,25 @@ impl AIClient {
     }
 
     fn cli_provider_status(&self, id: ProviderId, probe: CliProbe) -> ProviderStatus {
+        let models = if probe.models.is_empty() {
+            id.curated_models()
+        } else {
+            probe.models
+        };
         let selected_model = self
             .settings
             .ai_model_for(id)
-            .unwrap_or_else(|| id.default_model().to_string());
+            .unwrap_or_else(|| {
+                let def = id.default_model();
+                if !def.is_empty() && models.iter().any(|m| m.id == def) {
+                    def.to_string()
+                } else {
+                    models
+                        .first()
+                        .map(|m| m.id.clone())
+                        .unwrap_or_else(|| def.to_string())
+                }
+            });
         ProviderStatus {
             id,
             name: id.display_name().into(),
@@ -510,7 +720,7 @@ impl AIClient {
             has_saved_key: false,
             supports_oauth: false,
             key_help_url: None,
-            models: id.curated_models(),
+            models,
             selected_model,
         }
     }
@@ -527,37 +737,68 @@ impl AIClient {
         let has_saved_key = key
             .as_ref()
             .is_some_and(|k| matches!(k.source, KeySource::Settings | KeySource::SettingsFallback));
-        let custom_addr_local = id == ProviderId::Custom
-            && self
-                .settings
-                .ai_address()
-                .and_then(|a| AIWire::web(&a))
-                .is_some_and(|u| is_nearby(&u));
+        let custom_addr = if id == ProviderId::Custom {
+            self.settings.ai_address()
+        } else {
+            None
+        };
+        let custom_addr_local = custom_addr
+            .as_deref()
+            .and_then(AIWire::web)
+            .is_some_and(|u| is_nearby(&u));
 
         let ready = key.is_some() || custom_addr_local;
         let status_text = if key.is_some() {
-            "Connected".into()
+            if supports_oauth {
+                "connected".into()
+            } else {
+                "ready".into()
+            }
         } else if custom_addr_local {
-            "Local endpoint".into()
+            "local".into()
         } else {
-            "Not connected".into()
+            String::new()
+        };
+
+        let key_detail = |source: KeySource| -> String {
+            match source {
+                KeySource::Settings => "Saved in your keyring.".into(),
+                KeySource::SettingsFallback => "Saved locally (no OS keyring daemon available).".into(),
+                KeySource::Environment => "Using key from your environment.".into(),
+                KeySource::LoginShell => "Using key from your login shell.".into(),
+            }
         };
 
         let detail = if let Some(found) = &key {
-            format!("Using key {}.", describe_source(found.source))
+            if id == ProviderId::Custom {
+                if let Some(addr) = custom_addr.as_deref().filter(|a| !a.is_empty()) {
+                    let host = AIWire::web(addr)
+                        .map(|u| AIWire::host(&u))
+                        .unwrap_or_else(|| addr.to_string());
+                    format!("{host} · {}", key_detail(found.source).to_ascii_lowercase())
+                } else {
+                    key_detail(found.source)
+                }
+            } else {
+                key_detail(found.source)
+            }
         } else if lunaroute_kept {
             format!(
-                "The key in {} is LunaRoute's and is not sent to this address. Paste one here or set {}.",
+                "The key in {} belongs to LunaRoute and won't be sent here. Paste a key below or set {}.",
                 KEY_NAMES[1], KEY_NAMES[0]
             )
         } else if custom_addr_local {
-            "Local network endpoint — no API key required.".into()
+            if let Some(addr) = custom_addr.as_deref() {
+                format!("{addr} — no key needed.")
+            } else {
+                "Local address — no key needed.".into()
+            }
         } else if supports_oauth {
-            "Click Connect with OpenRouter to sign in via your browser, or paste an API key.".into()
-        } else if let Some(env_name) = id.key_env_vars().first() {
-            format!("Paste an API key below, or set {env_name}.")
+            "One click in your browser — no keys to copy.".into()
+        } else if id == ProviderId::Custom {
+            "Any OpenAI- or Anthropic-compatible address.".into()
         } else {
-            "Configure an endpoint and optional key below.".into()
+            "Saved in your keyring, never sent anywhere else.".into()
         };
 
         let selected_model = self
@@ -600,30 +841,32 @@ impl AIClient {
         let (status_text, detail) = if ready {
             let count = probe.models.len();
             (
-                format!("Running · {count} model{}", if count == 1 { "" } else { "s" }),
-                format!(
-                    "Detected locally at {}.",
-                    id.default_base_url().unwrap_or("")
-                ),
+                format!("{count} model{}", if count == 1 { "" } else { "s" }),
+                "Running locally — private and offline.".into(),
             )
         } else if probe.running {
-            (
-                "No models loaded".into(),
-                format!(
-                    "{} is running, but no models are installed/loaded yet.",
-                    id.display_name()
-                ),
-            )
+            let detail = match id {
+                ProviderId::Ollama => {
+                    "Running locally, but no models are installed yet.".into()
+                }
+                ProviderId::Lmstudio => {
+                    "Running locally, but no models are loaded yet.".into()
+                }
+                _ => "Running locally, but no models are loaded yet.".into(),
+            };
+            ("no models".into(), detail)
         } else {
             (
-                "Not running".into(),
-                format!("Start {} locally to use private offline models.", id.display_name()),
+                "offline".into(),
+                format!("Start {} on this machine, then check again.", id.display_name()),
             )
         };
 
-        let help_url = match id {
-            ProviderId::Ollama => Some("https://ollama.com/download".into()),
-            ProviderId::Lmstudio => Some("https://lmstudio.ai".into()),
+        let help_url = match (id, probe.running) {
+            (ProviderId::Ollama, true) => Some("https://ollama.com/library".into()),
+            (ProviderId::Ollama, false) => Some("https://ollama.com/download".into()),
+            (ProviderId::Lmstudio, true) => Some("https://lmstudio.ai/models".into()),
+            (ProviderId::Lmstudio, false) => Some("https://lmstudio.ai".into()),
             _ => None,
         };
 
@@ -725,6 +968,15 @@ impl AIClient {
         if probe_codex(&self.credentials).await.ready {
             return Some(ProviderId::CodexCli);
         }
+        if probe_antigravity(&self.credentials).await.ready {
+            return Some(ProviderId::AntigravityCli);
+        }
+        if probe_gemini(&self.credentials).await.ready {
+            return Some(ProviderId::GeminiCli);
+        }
+        if probe_grok(&self.credentials).await.ready {
+            return Some(ProviderId::GrokCli);
+        }
 
         let creds = Arc::clone(&self.credentials);
         let has_custom_addr = self.settings.ai_address().is_some();
@@ -737,6 +989,21 @@ impl AIClient {
             }
             if creds.key_for_provider(ProviderId::Openai, false).is_some() {
                 return Some(ProviderId::Openai);
+            }
+            if creds.key_for_provider(ProviderId::Gemini, false).is_some() {
+                return Some(ProviderId::Gemini);
+            }
+            if creds.key_for_provider(ProviderId::Grok, false).is_some() {
+                return Some(ProviderId::Grok);
+            }
+            if creds.key_for_provider(ProviderId::Deepseek, false).is_some() {
+                return Some(ProviderId::Deepseek);
+            }
+            if creds.key_for_provider(ProviderId::Moonshot, false).is_some() {
+                return Some(ProviderId::Moonshot);
+            }
+            if creds.key_for_provider(ProviderId::Zai, false).is_some() {
+                return Some(ProviderId::Zai);
             }
             if has_custom_addr
                 || creds.address().is_some()
@@ -825,6 +1092,35 @@ impl AIClient {
                     Ok(format!("Codex ({model}) via ChatGPT subscription"))
                 }
             }
+            ProviderId::AntigravityCli => {
+                let model = self.effective_model_for(ProviderId::AntigravityCli).await;
+                run_antigravity_cli(&self.credentials, &asked, &model, on_text)
+                    .await
+                    .map_err(Failure::Failed)?;
+                Ok(format!("Antigravity ({model}) via agy CLI"))
+            }
+            ProviderId::GeminiCli => {
+                let model = self.effective_model_for(ProviderId::GeminiCli).await;
+                run_gemini_cli(&self.credentials, &asked, &model, on_text)
+                    .await
+                    .map_err(Failure::Failed)?;
+                if model.is_empty() || model == "auto" {
+                    Ok("Gemini CLI".into())
+                } else {
+                    Ok(format!("Gemini ({model}) via Gemini CLI"))
+                }
+            }
+            ProviderId::GrokCli => {
+                let model = self.effective_model_for(ProviderId::GrokCli).await;
+                run_grok_cli(&self.credentials, &asked, &model, on_text)
+                    .await
+                    .map_err(Failure::Failed)?;
+                if model.is_empty() || model == "default" {
+                    Ok("Grok CLI".into())
+                } else {
+                    Ok(format!("Grok ({model}) via Grok CLI"))
+                }
+            }
             _ => {
                 let access = self.ask_http(provider, asked, on_text).await?;
                 let key_desc = access
@@ -861,6 +1157,17 @@ impl AIClient {
                     provider.default_base_url().unwrap().to_string(),
                     AIWire::OpenAI,
                 ),
+                ProviderId::Gemini => (
+                    provider.default_base_url().unwrap().to_string(),
+                    AIWire::OpenAI,
+                ),
+                ProviderId::Grok
+                | ProviderId::Deepseek
+                | ProviderId::Moonshot
+                | ProviderId::Zai => (
+                    provider.default_base_url().unwrap().to_string(),
+                    AIWire::OpenAI,
+                ),
                 ProviderId::Ollama | ProviderId::Lmstudio => (
                     provider.default_base_url().unwrap().to_string(),
                     AIWire::OpenAI,
@@ -872,7 +1179,11 @@ impl AIClient {
                     let w = resolve_wire(&addr, custom_fmt, &creds);
                     (addr, w)
                 }
-                ProviderId::ClaudeCli | ProviderId::CodexCli => unreachable!(),
+                ProviderId::ClaudeCli
+                | ProviderId::CodexCli
+                | ProviderId::AntigravityCli
+                | ProviderId::GeminiCli
+                | ProviderId::GrokCli => unreachable!(),
             };
 
             let endpoint = wire.endpoint(&address).ok_or(Failure::NotAnAddress)?;
@@ -885,7 +1196,14 @@ impl AIClient {
 
             let requires_key = matches!(
                 provider,
-                ProviderId::Openrouter | ProviderId::Anthropic | ProviderId::Openai
+                ProviderId::Openrouter
+                    | ProviderId::Anthropic
+                    | ProviderId::Openai
+                    | ProviderId::Gemini
+                    | ProviderId::Grok
+                    | ProviderId::Deepseek
+                    | ProviderId::Moonshot
+                    | ProviderId::Zai
             ) || (provider == ProviderId::Custom && is_usual(&endpoint));
 
             if key.is_none() && requires_key {
@@ -1133,9 +1451,17 @@ fn pick_auto_provider(providers: &[ProviderStatus]) -> Option<ProviderId> {
     let order = [
         ProviderId::ClaudeCli,
         ProviderId::CodexCli,
+        ProviderId::AntigravityCli,
+        ProviderId::GeminiCli,
+        ProviderId::GrokCli,
         ProviderId::Openrouter,
         ProviderId::Anthropic,
         ProviderId::Openai,
+        ProviderId::Gemini,
+        ProviderId::Grok,
+        ProviderId::Deepseek,
+        ProviderId::Moonshot,
+        ProviderId::Zai,
         ProviderId::Ollama,
         ProviderId::Lmstudio,
         ProviderId::Custom,
