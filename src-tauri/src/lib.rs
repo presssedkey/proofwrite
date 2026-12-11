@@ -267,6 +267,7 @@ struct SaveOutcome {
 #[derive(Serialize)]
 struct ModelReply {
     model: String,
+    ready: bool,
 }
 
 #[derive(Deserialize)]
@@ -1065,9 +1066,15 @@ fn ai_cancel(window: WebviewWindow, state: State<'_, AppState>, id: String) {
 
 #[tauri::command]
 async fn ai_model(state: State<'_, AppState>) -> Result<ModelReply, String> {
+    let snapshot = state.ai.settings_snapshot().await;
     Ok(ModelReply {
         model: state.ai.current_model().await,
+        ready: snapshot.effective_ready,
     })
+}
+
+fn emit_ai_ready(app: &AppHandle, ready: bool) {
+    let _ = app.emit("writeon://settings-changed", json!({ "aiReady": ready }));
 }
 
 #[tauri::command]
@@ -1087,22 +1094,29 @@ async fn settings_snapshot(state: State<'_, AppState>) -> Result<SettingsSnapsho
 
 #[tauri::command]
 async fn settings_refresh_providers(
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<SettingsSnapshot, String> {
-    Ok(state.ai.settings_snapshot_fresh().await)
+    let snapshot = state.ai.settings_snapshot_fresh().await;
+    emit_ai_ready(&app, snapshot.effective_ready);
+    Ok(snapshot)
 }
 
 #[tauri::command]
 async fn settings_select_provider(
+    app: AppHandle,
     state: State<'_, AppState>,
     provider: ProviderId,
 ) -> Result<SettingsSnapshot, String> {
     state.settings.set_ai_provider(provider);
-    Ok(state.ai.settings_snapshot().await)
+    let snapshot = state.ai.settings_snapshot().await;
+    emit_ai_ready(&app, snapshot.effective_ready);
+    Ok(snapshot)
 }
 
 #[tauri::command]
 async fn settings_save_provider_key(
+    app: AppHandle,
     state: State<'_, AppState>,
     provider: ProviderId,
     key: Option<String>,
@@ -1117,7 +1131,9 @@ async fn settings_save_provider_key(
     } else if state.settings.ai_provider() == provider {
         state.settings.set_ai_provider(ProviderId::Auto);
     }
-    Ok(state.ai.settings_snapshot().await)
+    let snapshot = state.ai.settings_snapshot().await;
+    emit_ai_ready(&app, snapshot.effective_ready);
+    Ok(snapshot)
 }
 
 #[tauri::command]
@@ -1134,6 +1150,7 @@ async fn settings_save_provider_model(
 
 #[tauri::command]
 async fn settings_save_custom(
+    app: AppHandle,
     state: State<'_, AppState>,
     address: Option<String>,
     format: Option<String>,
@@ -1144,7 +1161,9 @@ async fn settings_save_custom(
     if let Some(fmt) = format {
         state.settings.set_ai_format(Some(&fmt));
     }
-    Ok(state.ai.settings_snapshot().await)
+    let snapshot = state.ai.settings_snapshot().await;
+    emit_ai_ready(&app, snapshot.effective_ready);
+    Ok(snapshot)
 }
 
 #[tauri::command]
@@ -1172,7 +1191,9 @@ async fn settings_connect_openrouter(
     if let Some(win) = app.get_webview_window("settings") {
         let _ = win.set_focus();
     }
-    Ok(state.ai.settings_snapshot().await)
+    let snapshot = state.ai.settings_snapshot().await;
+    emit_ai_ready(&app, snapshot.effective_ready);
+    Ok(snapshot)
 }
 
 #[tauri::command]
@@ -1187,6 +1208,7 @@ fn settings_open_help_url(app: AppHandle, url: String) -> Result<(), String> {
 
 #[tauri::command]
 async fn settings_save_key(
+    app: AppHandle,
     state: State<'_, AppState>,
     key: Option<String>,
 ) -> Result<SettingsSnapshot, String> {
@@ -1194,11 +1216,14 @@ async fn settings_save_key(
     tokio::task::spawn_blocking(move || creds.save(key.as_deref()))
         .await
         .map_err(|e| e.to_string())??;
-    Ok(state.ai.settings_snapshot().await)
+    let snapshot = state.ai.settings_snapshot().await;
+    emit_ai_ready(&app, snapshot.effective_ready);
+    Ok(snapshot)
 }
 
 #[tauri::command]
 async fn settings_save_ai(
+    app: AppHandle,
     state: State<'_, AppState>,
     address: Option<String>,
     model: Option<String>,
@@ -1213,7 +1238,9 @@ async fn settings_save_ai(
     if let Some(fmt) = format {
         state.settings.set_ai_format(Some(&fmt));
     }
-    Ok(state.ai.settings_snapshot().await)
+    let snapshot = state.ai.settings_snapshot().await;
+    emit_ai_ready(&app, snapshot.effective_ready);
+    Ok(snapshot)
 }
 
 #[tauri::command]
@@ -1321,8 +1348,10 @@ pub fn run() {
 
             // Pre-warm CLI and local provider probes on launch so Settings opens immediately.
             let ai_preload = Arc::clone(&state.ai);
+            let app_preload = handle.clone();
             tauri::async_runtime::spawn(async move {
-                ai_preload.refresh_probes().await;
+                let snapshot = ai_preload.settings_snapshot_fresh().await;
+                emit_ai_ready(&app_preload, snapshot.effective_ready);
             });
 
             app.on_menu_event(|app, event| {

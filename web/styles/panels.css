@@ -220,6 +220,19 @@ body.is-panel #panel {
   color: var(--text);
   white-space: normal;
 }
+#panel .hint-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+#panel .hint-action:hover {
+  color: var(--text);
+}
 
 /* --- Overflow ------------------------------------------------------------------------------- */
 

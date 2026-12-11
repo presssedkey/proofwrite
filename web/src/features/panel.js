@@ -147,8 +147,26 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
 
   function showHint(text = hintText, reason = false) {
     clearTimeout(reasonTimer);
-    hint.textContent = text;
     hint.classList.toggle('is-reason', reason);
+    if (reason && /\bSettings\b/.test(text)) {
+      const noProvider = /No AI provider connected/i.test(text);
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'hint-action';
+      action.textContent = noProvider ? 'Connect an AI' : 'Open Settings';
+      action.addEventListener('mousedown', (event) => event.preventDefault());
+      action.addEventListener('click', () => {
+        showHint();
+        commands.run('settings');
+      });
+      hint.replaceChildren(
+        document.createTextNode(noProvider ? 'No AI connected yet. ' : `${text} `),
+        action,
+      );
+      reasonTimer = setTimeout(showHint, 8000);
+      return;
+    }
+    hint.textContent = text;
     if (reason) reasonTimer = setTimeout(showHint, 4000);
   }
 

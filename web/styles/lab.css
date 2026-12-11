@@ -131,6 +131,36 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+#labmenu.is-no-ai .idea,
+#labmenu.is-no-ai .levels {
+  opacity: 0.48;
+}
+#labmenu .setup-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 16px -4px;
+  padding: 9px 0 2px;
+  border-top: 1px solid var(--popover-edge);
+  color: var(--dim-text);
+  font: 400 12px/18px var(--mono);
+}
+#labmenu .setup-bar[hidden] {
+  display: none;
+}
+#labmenu .setup-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+#labmenu .setup-link:hover {
+  color: var(--text);
+}
 
 /* --- the card ----------------------------------------------------------------------------- */
 

@@ -11,7 +11,15 @@
 
 export function createAIClient(native) {
   const live = new Map(); // id -> { onText, resolve, reject }
+  const readyListeners = new Set();
   let serial = 0;
+  let aiReady = null; // null while unknown, true/false once known
+
+  const setReady = (next) => {
+    if (typeof next !== 'boolean' || next === aiReady) return;
+    aiReady = next;
+    for (const fn of readyListeners) fn(aiReady);
+  };
 
   const settle = (id, how) => {
     const request = live.get(id);
@@ -22,10 +30,28 @@ export function createAIClient(native) {
   native.on('ai.delta', ({ id, text }) => live.get(id)?.onText(text));
   native.on('ai.done', ({ id }) => settle(id, (request) => request.resolve()));
   native.on('ai.error', ({ id, message, cutShort }) => settle(id, (request) => request.reject(Object.assign(new Error(message), { cutShort: Boolean(cutShort) }))));
+  native.on('settings.changed', ({ aiReady: next }) => setReady(next));
+
+  // Seed initial readiness from the preloaded shell cache without blocking startup.
+  native.call('ai.model').then((reply) => setReady(reply?.ready), () => {});
 
   return {
+    /** Whether an AI provider is ready to answer (`true`/`false`), or `null` while checking. */
+    ready: () => aiReady,
+    /** Runs `fn(ready)` whenever AI readiness changes. */
+    onReady(fn) {
+      readyListeners.add(fn);
+      return () => readyListeners.delete(fn);
+    },
     /** The name of the model a request goes to now, or null if the shell cannot say. */
-    model: () => native.call('ai.model').then((reply) => reply?.model ?? null, () => null),
+    model: () =>
+      native.call('ai.model').then(
+        (reply) => {
+          setReady(reply?.ready);
+          return reply?.model ?? null;
+        },
+        () => null,
+      ),
 
     /**
      * Starts a request. `onText` is called with each piece of the answer as it comes.

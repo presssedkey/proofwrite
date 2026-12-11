@@ -30,6 +30,10 @@ export function initAIAlternatives({ editor, panel, alternatives, ai, commands }
     const group = editor.groups[vid];
     const where = locateGroup(editor.blocks, vid);
     if (!group || !where) return;
+    if (ai.ready?.() === false) {
+      panel.ai.fail('No AI provider connected yet — open Settings to connect.');
+      return;
+    }
     const request = alternativesRequest({ scope: group.scope, paragraph: textOf(editor.blocks[where.block]), start: where.start, end: where.end, existing: group.variants });
     // Nothing the model sends is taken as given: lines are cleaned, repeats and extras dropped.
     const accept = suggestionFilter({ existing: group.variants, count: request.count, scope: group.scope });
@@ -68,7 +72,12 @@ export function initAIAlternatives({ editor, panel, alternatives, ai, commands }
       }
     };
     const wake = () => {
-      if (current === mine && !mine.timer) mine.timer = setTimeout(step, Math.max(0, MIN_DANCE_MS - (performance.now() - began)));
+      if (current !== mine || mine.timer) return;
+      if (ended?.error && waiting.length === 0) {
+        step();
+        return;
+      }
+      mine.timer = setTimeout(step, Math.max(0, MIN_DANCE_MS - (performance.now() - began)));
     };
 
     mine.stream = ai.start({ messages: request.messages, maxTokens: request.maxTokens, effort: request.effort }, (text) => {

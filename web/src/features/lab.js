@@ -115,9 +115,22 @@ export function createLab({ editor, ui, ai, commands, cards }) {
   });
   const levelRow = el('div', 'levels');
   levelRow.append(...levelButtons);
+  const setupBar = el('div', 'setup-bar');
+  setupBar.hidden = true;
+  const setupLink = el('button', 'setup-link', 'Connect an AI');
+  setupLink.type = 'button';
+  setupBar.append(el('span', '', 'No AI connected yet.'), setupLink);
   const rows = [guide, ...ideas];
   for (const row of rows) row.setAttribute('role', 'menuitem');
-  menu.append(guide, el('hr'), ...ideas, el('hr'), levelRow);
+  menu.append(guide, el('hr'), ...ideas, el('hr'), levelRow, setupBar);
+
+  const isNoAi = () => ai.ready?.() === false;
+  const syncAiReady = () => {
+    const missing = isNoAi();
+    menu.classList.toggle('is-no-ai', missing);
+    setupBar.hidden = !missing;
+  };
+  ai.onReady?.(syncAiReady);
 
   let menuArea = 'rows'; // 'rows' or 'levels'
   let menuRowIdx = 0;
@@ -143,6 +156,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     menuRowIdx = 0;
     menuLevelIdx = pendingLevelIndex();
     markPending();
+    syncAiReady();
     syncMenuHighlight();
     menu.classList.remove('is-closing');
     menu.classList.add('is-open');
@@ -157,17 +171,40 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     setTimeout(() => menu.classList.remove('is-closing'), CLOSE_MS);
   }
 
+  function runMenuLevel(levelEl) {
+    const chosen = TRIM_LEVELS.find((entry) => entry.id === levelEl.dataset.level);
+    if (!chosen) {
+      trim(undefined); // Original: always allowed
+      return;
+    }
+    if (isNoAi()) {
+      commands.run('settings');
+      return;
+    }
+    trim(chosen);
+  }
+
+  function runMenuRow(row) {
+    if (row === guide) {
+      cards.open('lab-guide');
+      return;
+    }
+    if (isNoAi()) {
+      commands.run('settings');
+      return;
+    }
+    mark(IDEAS.find((idea) => idea.kind === row.dataset.kind));
+  }
+
   function activateMenuSelection() {
     closeMenu();
     if (menuArea === 'levels') {
       const level = levelButtons[menuLevelIdx];
-      if (level) trim(TRIM_LEVELS.find((entry) => entry.id === level.dataset.level));
+      if (level) runMenuLevel(level);
       return;
     }
     const row = rows[menuRowIdx];
-    if (!row) return;
-    if (row === guide) cards.open('lab-guide');
-    else mark(IDEAS.find((idea) => idea.kind === row.dataset.kind));
+    if (row) runMenuRow(row);
   }
 
   cards.define('lab-guide', () => {
@@ -196,13 +233,17 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     }
   });
   menu.addEventListener('click', (event) => {
+    if (event.target.closest('.setup-link')) {
+      closeMenu();
+      commands.run('settings');
+      return;
+    }
     const level = event.target.closest('.level');
     const row = event.target.closest('.row');
     if (!level && !row) return;
     closeMenu();
-    if (level) trim(TRIM_LEVELS.find((entry) => entry.id === level.dataset.level));
-    else if (row === guide) cards.open('lab-guide');
-    else mark(IDEAS.find((idea) => idea.kind === row.dataset.kind));
+    if (level) runMenuLevel(level);
+    else runMenuRow(row);
   });
   document.addEventListener(
     'mousedown',
@@ -327,7 +368,21 @@ export function createLab({ editor, ui, ai, commands, cards }) {
       // where the clip says "Make the cuts" and "Done" (the owner's choice, spec section 9).
       if (sort === 'trim') buttons = pass.arriving ? [['Ghost all', makeCuts], ['Walk through', walk], ['Cancel', dismiss]] : [['Ghost all', makeCuts], ['Cancel', dismiss]];
     } else if (mode === 'failed') {
-      hint.textContent = pass.reason;
+      const noProvider = /No AI provider connected/i.test(pass.reason ?? '');
+      const needsSettings = /\bSettings\b/.test(pass.reason ?? '');
+      hint.textContent = noProvider ? 'No AI connected yet.' : pass.reason;
+      if (needsSettings) {
+        buttons = [
+          [
+            noProvider ? 'Connect an AI' : 'Open Settings',
+            () => {
+              dismiss();
+              commands.run('settings');
+            },
+          ],
+          ['Done', dismiss],
+        ];
+      }
     } else if (sort === 'trim') {
       if (pass.partial) hint.textContent = pass.partial;
       else if (walking) hint.textContent = 'Enter/G ghost · R revive · Space next · Esc stop';

@@ -41,7 +41,7 @@ const shim = {
     return null;
   },
   'ai.cancel': () => null,
-  'ai.model': () => ({ model: null }),
+  'ai.model': () => ({ model: null, ready: true }),
   'clipboard.write': ({ text }) => navigator.clipboard.writeText(text).then(() => null),
   'browser.open': ({ url }) => {
     window.open(url, '_blank', 'noopener');
