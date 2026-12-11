@@ -2,84 +2,363 @@ const tauri = globalThis.__TAURI__;
 const invoke = tauri?.core?.invoke;
 const currentWindow = tauri?.window?.getCurrentWindow?.();
 
-const statusDot = document.getElementById('status-dot');
-const statusTitle = document.getElementById('status-title');
-const statusSub = document.getElementById('status-sub');
-const testBtn = document.getElementById('test-btn');
-const refreshBtn = document.getElementById('refresh-btn');
-const testNote = document.getElementById('test-note');
-const autoBtn = document.getElementById('auto-btn');
-const providerList = document.getElementById('provider-list');
-const cliDisclosure = document.getElementById('cli-disclosure');
-const cliHiddenList = document.getElementById('cli-hidden-list');
+// Title & Provider custom dropdown
+const settingsTitle = document.getElementById('settings-title');
+const providerPicker = document.getElementById('provider-picker');
+const providerTrigger = document.getElementById('provider-trigger');
+const providerTriggerDot = document.getElementById('provider-trigger-dot');
+const providerTriggerName = document.getElementById('provider-trigger-name');
+const providerMenu = document.getElementById('provider-menu');
+const providerDetail = document.getElementById('provider-detail');
+const providerDetailLinks = document.getElementById('provider-detail-links');
+const editProviderBtn = document.getElementById('edit-provider-btn');
+const removeKeyBtn = document.getElementById('remove-key-btn');
 
-const detailCard = document.getElementById('detail-card');
-const detailTitle = document.getElementById('detail-title');
-const detailDesc = document.getElementById('detail-desc');
-const helpLink = document.getElementById('help-link');
-const oauthRow = document.getElementById('oauth-row');
-const openrouterBtn = document.getElementById('openrouter-connect-btn');
-const keyBlock = document.getElementById('key-block');
-const keyInput = document.getElementById('api-key');
-const forgetBtn = document.getElementById('forget-key');
-const customBlock = document.getElementById('custom-block');
-const customAddress = document.getElementById('custom-address');
-const customFormat = document.getElementById('custom-format');
-const modelBlock = document.getElementById('model-block');
-const modelSelect = document.getElementById('model-select');
+// Active panel
+const activePanel = document.getElementById('active-panel');
+const modelPicker = document.getElementById('model-picker');
+const modelTrigger = document.getElementById('model-trigger');
+const modelTriggerName = document.getElementById('model-trigger-name');
+const modelMenu = document.getElementById('model-menu');
 const modelInput = document.getElementById('model-input');
 const modelDatalist = document.getElementById('model-datalist');
-const refreshModelsBtn = document.getElementById('refresh-models-btn');
+const testBtn = document.getElementById('test-btn');
+const testNote = document.getElementById('test-note');
 
+// Setup panel
+const setupPanel = document.getElementById('setup-panel');
+const setupCustomBlock = document.getElementById('setup-custom-block');
+const customAddress = document.getElementById('custom-address');
+const formatPicker = document.getElementById('format-picker');
+const formatTrigger = document.getElementById('format-trigger');
+const formatTriggerName = document.getElementById('format-trigger-name');
+const formatMenu = document.getElementById('format-menu');
+const setupKeyBlock = document.getElementById('setup-key-block');
+const setupKeyLabel = document.getElementById('setup-key-label');
+const setupHelpLink = document.getElementById('setup-help-link');
+const setupKey = document.getElementById('setup-key');
+const setupNote = document.getElementById('setup-note');
+const setupSubmitBtn = document.getElementById('setup-submit-btn');
+const setupKeyToggleBtn = document.getElementById('setup-key-toggle-btn');
+const setupCancelBtn = document.getElementById('setup-cancel-btn');
+const setupDownloadLink = document.getElementById('setup-download-link');
+
+// Footer
 const soundToggle = document.getElementById('sound-toggle');
-const shortcutNote = document.getElementById('shortcut-note');
+
+const LIVE_CLI_MODEL_PROVIDERS = new Set(['antigravity-cli', 'gemini-cli', 'grok-cli']);
 
 let snapshot = null;
-let viewingProvider = null;
+let selectedId = null;
+let editingActive = false;
+let showOpenRouterKey = false;
+let loadingModels = false;
 let modelsSerial = 0;
+let menuOpen = false;
+let focusedOptionIdx = -1;
+let orderedOptionIds = [];
 
-function showNote(text, tone = '') {
+let modelMenuOpen = false;
+let focusedModelIdx = -1;
+let currentModelOptions = [];
+let modelNavItems = [];
+let firstOtherModelIdx = 0;
+let currentModelId = '';
+let showAllModels = false;
+
+let formatMenuOpen = false;
+let focusedFormatIdx = -1;
+let selectedCustomFormat = '';
+let formatOptions = [
+  { value: '', label: 'Automatic: OpenAI-style' },
+  { value: 'openai', label: 'OpenAI-style' },
+  { value: 'anthropic', label: 'Anthropic-style' },
+];
+
+function createTypeahead(getLabels, getCurrentIdx, onMatch) {
+  let query = '';
+  let timer = 0;
+
+  function reset() {
+    query = '';
+    clearTimeout(timer);
+    timer = 0;
+  }
+
+  function handle(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return false;
+    if (e.key === ' ' && !query) return false;
+    const labels = getLabels();
+    if (!labels.length) return false;
+
+    clearTimeout(timer);
+    timer = setTimeout(reset, 600);
+
+    const ch = e.key.toLowerCase();
+    const repeated = query.length === 1 && query === ch;
+    query = repeated ? ch : query + ch;
+
+    const current = getCurrentIdx();
+    const start = repeated ? (current + 1) % labels.length : 0;
+
+    for (let offset = 0; offset < labels.length; offset += 1) {
+      const idx = (start + offset) % labels.length;
+      if (labels[idx].toLowerCase().startsWith(query)) {
+        e.preventDefault();
+        onMatch(idx);
+        return true;
+      }
+    }
+    for (let offset = 0; offset < labels.length; offset += 1) {
+      const idx = (start + offset) % labels.length;
+      if (labels[idx].toLowerCase().includes(query)) {
+        e.preventDefault();
+        onMatch(idx);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  return { handle, reset };
+}
+
+function setNote(el, text, tone = '') {
   if (!text) {
-    testNote.hidden = true;
-    testNote.textContent = '';
-    testNote.className = 'test-note';
+    el.hidden = true;
+    el.textContent = '';
+    el.className = 'test-note';
     return;
   }
-  testNote.hidden = false;
-  testNote.textContent = text;
-  testNote.className = `test-note${tone ? ` is-${tone}` : ''}`;
+  el.hidden = false;
+  el.textContent = text;
+  el.className = `test-note${tone ? ` is-${tone}` : ''}`;
 }
 
-function activeProviderInfo() {
+function providerById(id) {
+  return (snapshot?.providers ?? []).find((p) => p.id === id) ?? null;
+}
+
+function fallbackReadyId() {
   if (!snapshot) return null;
-  const target = viewingProvider || snapshot.effectiveProvider || 'openrouter';
-  return snapshot.providers.find((p) => p.id === target) ?? snapshot.providers[0] ?? null;
+  const eff = providerById(snapshot.effectiveProvider);
+  if (eff?.ready) return eff.id;
+  const { ready } = sortedProviders();
+  return ready[0]?.id ?? null;
 }
 
-function makeProviderCard(p, selectedId) {
+function returnToReadyProvider() {
+  const readyId = fallbackReadyId();
+  if (!readyId) return false;
+  selectedId = readyId;
+  editingActive = false;
+  setupKey.value = '';
+  setNote(setupNote, '');
+  setNote(testNote, '');
+  render();
+  return true;
+}
+
+function setupBucket(p) {
+  if (p.id === 'openrouter') return 0;
+  if (p.group === 'subscription') return 1;
+  if (p.id === 'custom') return 4;
+  if (p.group === 'local') return 3;
+  return 2;
+}
+
+function sortedProviders() {
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  const all = snapshot?.providers ?? [];
+  const ready = all.filter((p) => p.ready).sort(byName);
+  const inactive = all
+    .filter((p) => !p.ready && !(p.group === 'subscription' && !p.installed))
+    .sort((a, b) => setupBucket(a) - setupBucket(b) || byName(a, b));
+  return { ready, inactive };
+}
+
+function setupHintFor(p) {
+  if (p.group === 'subscription') return 'CLI login';
+  if (p.id === 'openrouter') return 'browser sign-in';
+  if (p.id === 'custom') return 'custom URL';
+  if (p.group === 'local') return 'local';
+  return 'API key';
+}
+
+function cleanModelLabel(m) {
+  return (m.label || m.id).replace(/\s*\(recommended\)\s*$/i, '');
+}
+
+function makeModelOptionEl(m, idx) {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = `provider-card${p.id === selectedId ? ' is-selected' : ''}`;
-  btn.setAttribute('role', 'radio');
-  btn.setAttribute('aria-checked', String(p.id === selectedId));
+  btn.role = 'option';
+  btn.dataset.id = m.id;
+  btn.dataset.idx = String(idx);
+  const isSelected = m.id === currentModelId;
+  btn.className = `picker-option is-ready${isSelected ? ' is-selected' : ''}`;
+  btn.setAttribute('aria-selected', String(isSelected));
 
-  const top = document.createElement('div');
-  top.className = 'provider-top';
+  const left = document.createElement('span');
+  left.className = 'picker-option-left';
+  const dot = document.createElement('span');
+  dot.className = 'model-dot';
+  dot.setAttribute('aria-hidden', 'true');
   const name = document.createElement('span');
-  name.className = 'provider-name';
-  name.textContent = p.name;
-  const badge = document.createElement('span');
-  badge.className = `badge${p.ready ? ' is-ready' : ''}`;
-  badge.textContent = p.statusText;
-  top.append(name, badge);
+  name.className = 'picker-option-name';
+  name.textContent = cleanModelLabel(m);
+  left.append(dot, name);
+  btn.append(left);
 
-  const sub = document.createElement('div');
-  sub.className = 'provider-sub';
-  sub.textContent = p.subtitle;
-
-  btn.append(top, sub);
-  btn.addEventListener('click', () => void selectProvider(p.id));
+  btn.addEventListener('click', () => {
+    closeModelMenu();
+    void saveModel(m.id);
+  });
   return btn;
+}
+
+function renderModelMenu() {
+  const provider = providerById(selectedId);
+  const isLocalOrCustom = provider?.group === 'local' || provider?.id === 'custom';
+
+  const sentinels = [];
+  const goodForWriting = [];
+  const others = [];
+
+  for (const m of currentModelOptions) {
+    if (m.id === 'default' || m.id === 'auto') {
+      sentinels.push(m);
+    } else if (m.recommended) {
+      goodForWriting.push(m);
+    } else {
+      others.push(m);
+    }
+  }
+
+  const canFilter = !isLocalOrCustom && goodForWriting.length > 0 && others.length > 0;
+  const nodes = [];
+  const nav = [];
+  firstOtherModelIdx = sentinels.length + goodForWriting.length;
+
+  const pushItems = (items) => {
+    for (const m of items) {
+      const idx = nav.length;
+      nav.push({ type: 'model', model: m, label: cleanModelLabel(m) });
+      nodes.push(makeModelOptionEl(m, idx));
+    }
+  };
+
+  if (canFilter && !showAllModels) {
+    // Show curated writing models by default (plus sentinels and the active selection if outside).
+    const compact = [...sentinels, ...goodForWriting];
+    const selectedOther = others.find((m) => m.id === currentModelId);
+    if (selectedOther) compact.push(selectedOther);
+    pushItems(compact);
+
+    const hiddenCount = others.length - (selectedOther ? 1 : 0);
+    if (hiddenCount > 0) {
+      const hr = document.createElement('hr');
+      hr.className = 'picker-divider';
+      nodes.push(hr);
+
+      const moreIdx = nav.length;
+      nav.push({ type: 'more', label: 'Show all models' });
+      const moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'picker-more';
+      moreBtn.dataset.idx = String(moreIdx);
+      const label = document.createElement('span');
+      label.textContent = 'Show all models';
+      const count = document.createElement('span');
+      count.textContent = String(currentModelOptions.length);
+      moreBtn.append(label, count);
+      moreBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        expandAllModels({ focusFirstOther: false });
+      });
+      nodes.push(moreBtn);
+    }
+  } else if (canFilter && showAllModels) {
+    if (sentinels.length) {
+      pushItems(sentinels);
+      const hr = document.createElement('hr');
+      hr.className = 'picker-divider';
+      nodes.push(hr);
+    }
+    const recLabel = document.createElement('div');
+    recLabel.className = 'picker-group-label';
+    recLabel.textContent = 'Good for writing';
+    nodes.push(recLabel);
+    pushItems(goodForWriting);
+
+    const hr = document.createElement('hr');
+    hr.className = 'picker-divider';
+    nodes.push(hr);
+
+    const otherLabel = document.createElement('div');
+    otherLabel.className = 'picker-group-label';
+    otherLabel.textContent = 'Other models';
+    nodes.push(otherLabel);
+    pushItems(others);
+  } else {
+    pushItems(currentModelOptions);
+  }
+
+  modelNavItems = nav;
+  modelMenu.replaceChildren(...nodes);
+}
+
+function expandAllModels({ focusFirstOther = false } = {}) {
+  showAllModels = true;
+  renderModelMenu();
+  if (focusFirstOther && firstOtherModelIdx < modelNavItems.length) {
+    focusedModelIdx = firstOtherModelIdx;
+  } else {
+    focusedModelIdx = Math.max(
+      0,
+      modelNavItems.findIndex((item) => item.type === 'model' && item.model.id === currentModelId),
+    );
+  }
+  syncModelFocus();
+  modelTrigger.focus();
+}
+
+function syncModelFocus({ scroll = true } = {}) {
+  const options = modelMenu.querySelectorAll('.picker-option, .picker-more');
+  options.forEach((opt, i) => {
+    const focused = i === focusedModelIdx;
+    opt.classList.toggle('is-focused', focused);
+    if (focused && scroll) opt.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+function openModelMenu() {
+  if (loadingModels || !currentModelOptions.length) return;
+  closeMenu();
+  closeFormatMenu();
+  showAllModels = false;
+  modelMenuOpen = true;
+  modelPicker.classList.add('is-open');
+  modelTrigger.setAttribute('aria-expanded', 'true');
+  modelTrigger.focus();
+  renderModelMenu();
+  modelMenu.hidden = false;
+  focusedModelIdx = Math.max(
+    0,
+    modelNavItems.findIndex((item) => item.type === 'model' && item.model.id === currentModelId),
+  );
+  syncModelFocus();
+}
+
+function closeModelMenu() {
+  if (!modelMenuOpen) return;
+  modelMenuOpen = false;
+  showAllModels = false;
+  modelTypeahead.reset();
+  modelPicker.classList.remove('is-open');
+  modelTrigger.setAttribute('aria-expanded', 'false');
+  modelMenu.hidden = true;
+  focusedModelIdx = -1;
 }
 
 function renderModels(provider, options) {
@@ -87,11 +366,26 @@ function renderModels(provider, options) {
   const selected = provider.selectedModel || '';
   const list = options?.length ? options : provider.models || [];
 
+  if (loadingModels) {
+    closeModelMenu();
+    modelInput.hidden = true;
+    modelPicker.hidden = false;
+    modelTrigger.disabled = true;
+    modelTriggerName.textContent = 'Loading models…';
+    currentModelOptions = [];
+    currentModelId = '';
+    return;
+  }
+
+  modelTrigger.disabled = false;
+  modelInput.disabled = false;
+
   if (isCustom || list.length === 0) {
-    modelSelect.hidden = true;
+    closeModelMenu();
+    modelPicker.hidden = true;
     modelInput.hidden = false;
     if (document.activeElement !== modelInput) modelInput.value = selected;
-    modelInput.placeholder = isCustom ? 'glm-5.3' : 'No models detected yet';
+    modelInput.placeholder = isCustom ? 'glm-5.3' : 'Enter a model';
     modelDatalist.replaceChildren(
       ...list.map((m) => {
         const opt = document.createElement('option');
@@ -103,270 +397,807 @@ function renderModels(provider, options) {
   }
 
   modelInput.hidden = true;
-  modelSelect.hidden = false;
+  modelPicker.hidden = false;
   const all = [...list];
   if (selected && !all.some((m) => m.id === selected)) {
-    all.unshift({ id: selected, label: selected });
+    all.unshift({ id: selected, label: selected, recommended: false });
   }
-  modelSelect.replaceChildren(
-    ...all.map((m) => {
-      const opt = document.createElement('option');
-      opt.value = m.id;
-      opt.textContent = m.label || m.id;
-      return opt;
-    }),
+  currentModelOptions = all;
+  currentModelId = selected || all[0].id;
+  const activeOpt = all.find((m) => m.id === currentModelId) ?? all[0];
+  modelTriggerName.textContent = cleanModelLabel(activeOpt);
+  if (modelMenuOpen) renderModelMenu();
+}
+
+function makeOptionEl(p, idx) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.role = 'option';
+  btn.dataset.id = p.id;
+  btn.dataset.idx = String(idx);
+  const isSelected = p.id === selectedId;
+  btn.className = `picker-option${p.ready ? ' is-ready' : ''}${isSelected ? ' is-selected' : ''}`;
+  btn.setAttribute('aria-selected', String(isSelected));
+
+  const left = document.createElement('span');
+  left.className = 'picker-option-left';
+  const dot = document.createElement('span');
+  dot.className = `status-dot${p.ready ? ' is-ready' : ''}`;
+  dot.setAttribute('aria-hidden', 'true');
+  const name = document.createElement('span');
+  name.className = 'picker-option-name';
+  name.textContent = p.name;
+  left.append(dot, name);
+
+  const meta = document.createElement('span');
+  if (p.ready) {
+    meta.className = 'picker-option-meta is-ready';
+    meta.textContent = p.statusText || 'ready';
+  } else {
+    meta.className = 'picker-option-meta';
+    meta.textContent = setupHintFor(p);
+  }
+
+  btn.append(left, meta);
+  btn.addEventListener('click', () => {
+    closeMenu();
+    void handleSelectProvider(p.id);
+  });
+  return btn;
+}
+
+function renderProviderMenu() {
+  const { ready, inactive } = sortedProviders();
+  const nodes = [];
+  orderedOptionIds = [];
+
+  if (ready.length) {
+    const label = document.createElement('div');
+    label.className = 'picker-group-label';
+    label.textContent = 'Ready';
+    nodes.push(label);
+    for (const p of ready) {
+      const idx = orderedOptionIds.length;
+      orderedOptionIds.push(p.id);
+      nodes.push(makeOptionEl(p, idx));
+    }
+  }
+
+  if (ready.length && inactive.length) {
+    const hr = document.createElement('hr');
+    hr.className = 'picker-divider';
+    nodes.push(hr);
+  }
+
+  if (inactive.length) {
+    const label = document.createElement('div');
+    label.className = 'picker-group-label';
+    label.textContent = 'Set up';
+    nodes.push(label);
+    for (const p of inactive) {
+      const idx = orderedOptionIds.length;
+      orderedOptionIds.push(p.id);
+      nodes.push(makeOptionEl(p, idx));
+    }
+  }
+
+  providerMenu.replaceChildren(...nodes);
+}
+
+function syncOptionFocus({ scroll = true } = {}) {
+  const options = providerMenu.querySelectorAll('.picker-option');
+  options.forEach((opt, i) => {
+    const focused = i === focusedOptionIdx;
+    opt.classList.toggle('is-focused', focused);
+    if (focused && scroll) opt.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+function openMenu() {
+  if (!snapshot) return;
+  closeModelMenu();
+  closeFormatMenu();
+  menuOpen = true;
+  providerPicker.classList.add('is-open');
+  providerTrigger.setAttribute('aria-expanded', 'true');
+  providerTrigger.focus();
+  renderProviderMenu();
+  providerMenu.hidden = false;
+  focusedOptionIdx = Math.max(0, orderedOptionIds.indexOf(selectedId));
+  syncOptionFocus();
+}
+
+function closeMenu() {
+  if (!menuOpen) return;
+  menuOpen = false;
+  providerTypeahead.reset();
+  providerPicker.classList.remove('is-open');
+  providerTrigger.setAttribute('aria-expanded', 'false');
+  providerMenu.hidden = true;
+  focusedOptionIdx = -1;
+}
+
+function renderFormatMenu() {
+  const nodes = formatOptions.map((opt, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.role = 'option';
+    btn.dataset.value = opt.value;
+    btn.dataset.idx = String(idx);
+    const isSelected = opt.value === selectedCustomFormat;
+    btn.className = `picker-option is-ready${isSelected ? ' is-selected' : ''}`;
+    btn.setAttribute('aria-selected', String(isSelected));
+
+    const left = document.createElement('span');
+    left.className = 'picker-option-left';
+    const dot = document.createElement('span');
+    dot.className = 'model-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('span');
+    name.className = 'picker-option-name';
+    name.textContent = opt.label;
+    left.append(dot, name);
+    btn.append(left);
+
+    btn.addEventListener('click', () => {
+      selectedCustomFormat = opt.value;
+      formatTriggerName.textContent = opt.label;
+      closeFormatMenu();
+    });
+    return btn;
+  });
+  formatMenu.replaceChildren(...nodes);
+}
+
+function syncFormatFocus({ scroll = true } = {}) {
+  const options = formatMenu.querySelectorAll('.picker-option');
+  options.forEach((opt, i) => {
+    const focused = i === focusedFormatIdx;
+    opt.classList.toggle('is-focused', focused);
+    if (focused && scroll) opt.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+function openFormatMenu() {
+  closeMenu();
+  closeModelMenu();
+  formatMenuOpen = true;
+  formatPicker.classList.add('is-open');
+  formatTrigger.setAttribute('aria-expanded', 'true');
+  formatTrigger.focus();
+  renderFormatMenu();
+  formatMenu.hidden = false;
+  focusedFormatIdx = Math.max(
+    0,
+    formatOptions.findIndex((o) => o.value === selectedCustomFormat),
   );
-  modelSelect.value = selected || all[0].id;
+  syncFormatFocus();
+}
+
+function closeFormatMenu() {
+  if (!formatMenuOpen) return;
+  formatMenuOpen = false;
+  formatTypeahead.reset();
+  formatPicker.classList.remove('is-open');
+  formatTrigger.setAttribute('aria-expanded', 'false');
+  formatMenu.hidden = true;
+  focusedFormatIdx = -1;
+}
+
+function syncSetupSubmitState(p) {
+  if (!p) return;
+  if (p.id === 'openrouter') {
+    setupSubmitBtn.disabled = false;
+    setupSubmitBtn.textContent =
+      showOpenRouterKey && setupKey.value.trim()
+        ? 'Save key'
+        : p.ready
+          ? 'Reconnect OpenRouter'
+          : 'Sign in with OpenRouter';
+  } else if (p.group === 'api' && p.id !== 'custom') {
+    setupSubmitBtn.disabled = !setupKey.value.trim();
+  } else {
+    setupSubmitBtn.disabled = false;
+  }
+}
+
+function renderSetupPanel(p) {
+  const isCustom = p.id === 'custom';
+  const isOpenRouter = p.id === 'openrouter';
+  const isApiKey = p.group === 'api' || p.group === 'custom';
+  const isLocal = p.group === 'local';
+  const isCli = p.group === 'subscription';
+
+  setupCustomBlock.hidden = !isCustom;
+  setupKeyBlock.hidden = !(isApiKey || (isOpenRouter && showOpenRouterKey));
+  setupKeyToggleBtn.hidden = !(isOpenRouter && !showOpenRouterKey);
+  setupCancelBtn.hidden = !(editingActive || Boolean(fallbackReadyId()));
+
+  if (isOpenRouter) {
+    setupKeyLabel.textContent = 'API key';
+    setupKey.placeholder = p.hasSavedKey ? 'Paste a new key' : 'Paste your OpenRouter key';
+    setupHelpLink.hidden = false;
+    setupHelpLink.dataset.url = p.keyHelpUrl || 'https://openrouter.ai/keys';
+    setupDownloadLink.hidden = true;
+  } else if (isCustom) {
+    if (document.activeElement !== customAddress) customAddress.value = snapshot.customAddress || '';
+    customAddress.placeholder = snapshot.customAddressPlaceholder || 'https://gw.lunaroute.com/v1';
+    formatOptions[0].label = snapshot.customAutomaticFormatTitle || 'Automatic: OpenAI-style';
+    selectedCustomFormat = snapshot.customFormat || '';
+    const activeFmt = formatOptions.find((o) => o.value === selectedCustomFormat) ?? formatOptions[0];
+    formatTriggerName.textContent = activeFmt.label;
+    if (formatMenuOpen) renderFormatMenu();
+    setupKeyLabel.textContent = 'API key';
+    setupKey.placeholder = 'Optional for local addresses';
+    setupHelpLink.hidden = true;
+    setupSubmitBtn.textContent = 'Connect';
+    setupDownloadLink.hidden = true;
+  } else if (isApiKey) {
+    setupKeyLabel.textContent = 'API key';
+    setupKey.placeholder = p.hasSavedKey ? 'Paste a new key' : 'Paste key';
+    if (p.keyHelpUrl) {
+      setupHelpLink.hidden = false;
+      setupHelpLink.dataset.url = p.keyHelpUrl;
+    } else {
+      setupHelpLink.hidden = true;
+    }
+    setupSubmitBtn.textContent = 'Connect';
+    setupDownloadLink.hidden = true;
+  } else if (isLocal) {
+    setupSubmitBtn.textContent = 'Check again';
+    if (p.keyHelpUrl) {
+      setupDownloadLink.hidden = false;
+      setupDownloadLink.dataset.url = p.keyHelpUrl;
+      setupDownloadLink.textContent = p.installed ? 'Browse models ↗' : `Download ${p.name} ↗`;
+    } else {
+      setupDownloadLink.hidden = true;
+    }
+  } else if (isCli) {
+    setupSubmitBtn.textContent = 'Check again';
+    setupDownloadLink.hidden = true;
+  }
+
+  syncSetupSubmitState(p);
 }
 
 function render() {
   if (!snapshot) return;
 
-  statusDot.classList.toggle('is-ready', Boolean(snapshot.effectiveReady));
-  if (snapshot.effectiveReady) {
-    const modelPart = snapshot.effectiveModel && snapshot.effectiveModel !== 'default'
-      ? ` · ${snapshot.effectiveModel}`
-      : '';
-    statusTitle.textContent = `${snapshot.effectiveLabel}${modelPart}`;
-    statusSub.textContent = snapshot.selectedProvider === 'auto'
-      ? 'Ready (selected automatically)'
-      : 'Ready';
-  } else {
-    statusTitle.textContent = 'Not connected';
-    statusSub.textContent = 'Choose a provider below to enable AI Alternatives & Proof';
-  }
-
-  autoBtn.classList.toggle('is-active', snapshot.selectedProvider === 'auto');
   soundToggle.checked = Boolean(snapshot.sound);
-  shortcutNote.textContent = snapshot.shortcutHint ? `Settings (${snapshot.shortcutHint})` : '';
 
-  const selectedId = snapshot.selectedProvider === 'auto'
-    ? (viewingProvider || snapshot.effectiveProvider || 'openrouter')
-    : snapshot.selectedProvider;
-  viewingProvider = selectedId;
-
-  const mainProviders = [];
-  const hiddenCli = [];
-  for (const p of snapshot.providers) {
-    if (p.group === 'subscription' && !p.installed && p.id !== selectedId) {
-      hiddenCli.push(p);
-    } else {
-      mainProviders.push(p);
-    }
+  const { ready, inactive } = sortedProviders();
+  if (!selectedId || !providerById(selectedId)) {
+    const eff = providerById(snapshot.effectiveProvider);
+    selectedId = eff?.ready
+      ? eff.id
+      : ready[0]?.id ?? inactive[0]?.id ?? snapshot.providers[0]?.id ?? null;
   }
 
-  providerList.replaceChildren(...mainProviders.map((p) => makeProviderCard(p, selectedId)));
-  if (hiddenCli.length) {
-    cliDisclosure.hidden = false;
-    cliHiddenList.replaceChildren(...hiddenCli.map((p) => makeProviderCard(p, selectedId)));
+  const p = providerById(selectedId);
+  if (!p) return;
+
+  const showSetup = !p.ready || editingActive;
+  settingsTitle.textContent = showSetup ? 'Connect an AI' : 'Writing with';
+
+  providerTriggerDot.className = `status-dot${p.ready ? ' is-ready' : ''}`;
+  providerTriggerName.textContent = p.name;
+
+  if (p.id === 'openrouter' && !p.ready) {
+    providerDetail.textContent = 'One click in your browser — no keys to copy.';
   } else {
-    cliDisclosure.hidden = true;
-    cliHiddenList.replaceChildren();
+    providerDetail.textContent = p.detail;
   }
 
-  const info = activeProviderInfo();
-  if (!info) {
-    detailCard.hidden = true;
+  const canEdit =
+    p.ready && !editingActive && (p.group === 'api' || p.group === 'custom' || p.id === 'openrouter');
+  editProviderBtn.hidden = !canEdit;
+  editProviderBtn.textContent = p.id === 'custom' ? 'Edit' : 'Change key';
+  removeKeyBtn.hidden = !(p.ready && !editingActive && p.hasSavedKey);
+  providerDetailLinks.hidden = editProviderBtn.hidden && removeKeyBtn.hidden;
+
+  activePanel.hidden = showSetup;
+  setupPanel.hidden = !showSetup;
+
+  if (showSetup) {
+    renderSetupPanel(p);
+  } else {
+    renderModels(p, p.models);
+    testBtn.disabled = loadingModels;
+  }
+
+  if (menuOpen) renderProviderMenu();
+}
+
+async function loadSnapshot({ initial = false, reloadModels = false } = {}) {
+  if (!invoke) return;
+  try {
+    snapshot = await invoke('settings_snapshot');
+    if (initial) {
+      const eff = providerById(snapshot.effectiveProvider);
+      const { ready, inactive } = sortedProviders();
+      selectedId = eff?.ready ? eff.id : ready[0]?.id ?? inactive[0]?.id ?? null;
+    }
+    render();
+    if (reloadModels) void refreshModelsForSelected();
+    if (initial) {
+      // Quietly refresh probes in the background so newly signed-in CLIs or local servers appear.
+      void invoke('settings_refresh_providers')
+        .then((fresh) => {
+          snapshot = fresh;
+          render();
+        })
+        .catch(() => {});
+    }
+  } catch (err) {
+    setNote(testNote, String(err), 'error');
+  }
+}
+
+async function refreshModelsForSelected() {
+  const p = providerById(selectedId);
+  if (!invoke || !p || !p.ready || editingActive) return;
+
+  const fetchesLive = p.group !== 'subscription' && p.group !== 'local';
+  if (!fetchesLive) {
+    loadingModels = false;
+    render();
     return;
   }
 
-  detailCard.hidden = false;
-  detailTitle.textContent = info.name;
-  detailDesc.textContent = info.detail;
-
-  if (info.keyHelpUrl) {
-    helpLink.hidden = false;
-    helpLink.dataset.url = info.keyHelpUrl;
-    helpLink.textContent = info.group === 'local' ? `Download ${info.name} →` : 'Get a key →';
-  } else {
-    helpLink.hidden = true;
-    delete helpLink.dataset.url;
-  }
-
-  oauthRow.hidden = !info.supportsOauth;
-  if (info.supportsOauth) {
-    openrouterBtn.textContent = info.ready ? 'Reconnect OpenRouter' : 'Connect with OpenRouter';
-  }
-
-  const showsKey = ['browser', 'api', 'custom'].includes(info.group);
-  keyBlock.hidden = !showsKey;
-  forgetBtn.hidden = !info.hasSavedKey;
-  keyInput.placeholder = info.supportsOauth
-    ? 'Or paste an OpenRouter key manually'
-    : 'Paste an API key to save in your keyring';
-
-  const isCustom = info.id === 'custom';
-  customBlock.hidden = !isCustom;
-  if (isCustom) {
-    if (document.activeElement !== customAddress) customAddress.value = snapshot.customAddress || '';
-    customAddress.placeholder = snapshot.customAddressPlaceholder || 'https://gw.lunaroute.com/v1';
-    customFormat.options[0].textContent = snapshot.customAutomaticFormatTitle || 'Automatic: OpenAI-style';
-    customFormat.value = snapshot.customFormat || '';
-  }
-
-  const canRefreshModels = ['browser', 'api', 'local', 'custom'].includes(info.group);
-  refreshModelsBtn.hidden = !canRefreshModels;
-  modelBlock.hidden = false;
-  renderModels(info, info.models);
-}
-
-async function loadSnapshot({ reloadModels = false } = {}) {
-  if (!invoke) return;
-  refreshBtn.disabled = true;
-  try {
-    snapshot = await invoke('settings_snapshot');
-    render();
-    if (reloadModels) void loadModelsForActive();
-  } catch (err) {
-    showNote(String(err), 'error');
-  } finally {
-    refreshBtn.disabled = false;
-  }
-}
-
-async function loadModelsForActive() {
-  const info = activeProviderInfo();
-  if (!invoke || !info) return;
-  if (info.group === 'subscription') return;
   modelsSerial += 1;
   const mine = modelsSerial;
-  refreshModelsBtn.disabled = true;
   try {
-    const models = await invoke('ai_list_models_for', { provider: info.id });
+    const models = await invoke('ai_list_models_for', { provider: p.id });
     if (mine !== modelsSerial) return;
-    if (activeProviderInfo()?.id === info.id) renderModels(info, models);
+    loadingModels = false;
+    const current = providerById(selectedId);
+    if (current?.id === p.id && current.ready && !editingActive) {
+      current.models = models;
+      render();
+    }
   } catch {
-    // Keep curated/existing models if listing fails.
-  } finally {
-    if (mine === modelsSerial) refreshModelsBtn.disabled = false;
+    if (mine !== modelsSerial) return;
+    loadingModels = false;
+    render();
   }
 }
 
-async function selectProvider(id) {
-  if (!invoke) return;
-  viewingProvider = id;
-  showNote('');
+async function handleSelectProvider(id) {
+  const target = providerById(id);
+  if (!target) return;
+  if (id === selectedId && !editingActive && target.ready && !loadingModels) return;
+
+  selectedId = id;
+  editingActive = false;
+  showOpenRouterKey = false;
+  setupKey.value = '';
+  setNote(testNote, '');
+  setNote(setupNote, '');
+
+  if (!target.ready) {
+    loadingModels = false;
+    render();
+    if (!setupKeyBlock.hidden && target.id !== 'openrouter' && target.id !== 'custom') {
+      setupKey.focus();
+    } else if (!setupCustomBlock.hidden) {
+      customAddress.focus();
+    }
+    return;
+  }
+
+  // Active provider selected: disable Model dropdown while switching and loading its models.
+  loadingModels = true;
+  render();
+
+  modelsSerial += 1;
+  const mine = modelsSerial;
   try {
     snapshot = await invoke('settings_select_provider', { provider: id });
-    render();
-    void loadModelsForActive();
+    if (mine !== modelsSerial) return;
+    const updated = providerById(id);
+    const needsLiveFetch =
+      updated &&
+      updated.group !== 'subscription' &&
+      updated.group !== 'local';
+    if (needsLiveFetch || (updated && updated.models.length === 0 && LIVE_CLI_MODEL_PROVIDERS.has(id))) {
+      try {
+        const models = await invoke('ai_list_models_for', { provider: id });
+        if (mine !== modelsSerial) return;
+        updated.models = models;
+      } catch {
+        // Fall back to snapshot models if live list fails.
+      }
+    }
   } catch (err) {
-    showNote(String(err), 'error');
+    if (mine === modelsSerial) setNote(testNote, String(err), 'error');
+  } finally {
+    if (mine === modelsSerial) {
+      loadingModels = false;
+      render();
+    }
   }
 }
 
-async function saveKey() {
-  const info = activeProviderInfo();
-  if (!invoke || !info) return;
-  const typed = keyInput.value.trim();
-  if (!typed) return;
-  try {
-    snapshot = await invoke('settings_save_provider_key', { provider: info.id, key: typed });
-    keyInput.value = '';
-    render();
-    void loadModelsForActive();
-  } catch (err) {
-    showNote(`Could not save key: ${err}`, 'error');
-  }
-}
+async function submitSetup() {
+  const p = providerById(selectedId);
+  if (!invoke || !p) return;
 
-async function forgetKey() {
-  const info = activeProviderInfo();
-  if (!invoke || !info) return;
+  setupSubmitBtn.disabled = true;
+  setNote(setupNote, '');
+
   try {
-    snapshot = await invoke('settings_save_provider_key', { provider: info.id, key: null });
-    render();
+    if (p.id === 'openrouter') {
+      const typed = setupKey.value.trim();
+      if (typed) {
+        snapshot = await invoke('settings_save_provider_key', { provider: 'openrouter', key: typed });
+        setupKey.value = '';
+      } else {
+        setNote(setupNote, 'Opening OpenRouter in your browser…');
+        snapshot = await invoke('settings_connect_openrouter');
+      }
+      editingActive = false;
+      setNote(setupNote, '');
+      loadingModels = true;
+      render();
+      await refreshModelsForSelected();
+      return;
+    }
+
+    if (p.id === 'custom') {
+      snapshot = await invoke('settings_save_custom', {
+        address: customAddress.value,
+        format: selectedCustomFormat,
+      });
+      const typed = setupKey.value.trim();
+      if (typed) {
+        snapshot = await invoke('settings_save_provider_key', { provider: 'custom', key: typed });
+        setupKey.value = '';
+      }
+      const updated = providerById('custom');
+      if (updated?.ready) {
+        snapshot = await invoke('settings_select_provider', { provider: 'custom' });
+        editingActive = false;
+        loadingModels = true;
+        render();
+        await refreshModelsForSelected();
+      } else {
+        setNote(setupNote, 'Enter a local address or paste a key.', 'error');
+      }
+      return;
+    }
+
+    if (p.group === 'api') {
+      const typed = setupKey.value.trim();
+      if (!typed) {
+        setNote(setupNote, 'Paste a key first.', 'error');
+        setupKey.focus();
+        return;
+      }
+      snapshot = await invoke('settings_save_provider_key', { provider: p.id, key: typed });
+      setupKey.value = '';
+      editingActive = false;
+      loadingModels = true;
+      render();
+      await refreshModelsForSelected();
+      return;
+    }
+
+    // CLI or Local: re-check fresh and activate if ready.
+    snapshot = await invoke('settings_refresh_providers');
+    const refreshed = providerById(p.id);
+    if (refreshed?.ready) {
+      await handleSelectProvider(p.id);
+    } else {
+      render();
+      setNote(setupNote, 'Not ready yet.');
+    }
   } catch (err) {
-    showNote(`Could not remove key: ${err}`, 'error');
+    setNote(setupNote, String(err), 'error');
+  } finally {
+    setupSubmitBtn.disabled = false;
   }
 }
 
 async function saveModel(value) {
-  const info = activeProviderInfo();
-  if (!invoke || !info) return;
+  const p = providerById(selectedId);
+  if (!invoke || !p || !p.ready) return;
   try {
-    snapshot = await invoke('settings_save_provider_model', { provider: info.id, model: value });
+    snapshot = await invoke('settings_save_provider_model', { provider: p.id, model: value });
     render();
   } catch (err) {
-    showNote(String(err), 'error');
+    setNote(testNote, String(err), 'error');
   }
 }
 
-async function saveCustom({ reloadModels = false } = {}) {
-  if (!invoke) return;
+async function removeSavedKey() {
+  const p = providerById(selectedId);
+  if (!invoke || !p) return;
+  setNote(testNote, '');
   try {
-    snapshot = await invoke('settings_save_custom', {
-      address: customAddress.value,
-      format: customFormat.value,
-    });
+    snapshot = await invoke('settings_save_provider_key', { provider: p.id, key: null });
+    editingActive = false;
+    const readyId = fallbackReadyId();
+    if (readyId && !providerById(selectedId)?.ready) {
+      selectedId = readyId;
+    }
     render();
-    if (reloadModels) void loadModelsForActive();
+    if (providerById(selectedId)?.ready) {
+      void refreshModelsForSelected();
+    }
   } catch (err) {
-    showNote(String(err), 'error');
-  }
-}
-
-async function connectOpenRouter() {
-  if (!invoke) return;
-  openrouterBtn.disabled = true;
-  showNote('Opening OpenRouter in your browser — approve access to finish connecting…');
-  try {
-    snapshot = await invoke('settings_connect_openrouter');
-    viewingProvider = 'openrouter';
-    render();
-    showNote('Connected to OpenRouter. You are ready to write.', 'ok');
-    void loadModelsForActive();
-  } catch (err) {
-    showNote(String(err), 'error');
-  } finally {
-    openrouterBtn.disabled = false;
+    setNote(testNote, `Could not remove key: ${err}`, 'error');
   }
 }
 
 async function testConnection() {
   if (!invoke) return;
-  await saveKey();
-  if (activeProviderInfo()?.id === 'custom') await saveCustom();
   testBtn.disabled = true;
-  showNote('Asking…');
+  setNote(testNote, 'Asking…');
   try {
     const report = await invoke('ai_test_connection');
     const ok = typeof report === 'string' && report.startsWith('Connected:');
-    showNote(report, ok ? 'ok' : 'error');
+    setNote(testNote, report, ok ? 'ok' : 'error');
   } catch (err) {
-    showNote(String(err), 'error');
+    setNote(testNote, String(err), 'error');
   } finally {
     testBtn.disabled = false;
-    void loadSnapshot();
   }
 }
 
-autoBtn.addEventListener('click', () => void selectProvider('auto'));
-refreshBtn.addEventListener('click', () => void loadSnapshot({ reloadModels: true }));
-testBtn.addEventListener('click', () => void testConnection());
-openrouterBtn.addEventListener('click', () => void connectOpenRouter());
-forgetBtn.addEventListener('click', () => void forgetKey());
-refreshModelsBtn.addEventListener('click', () => void loadModelsForActive());
+// Dropdown interactions
+const providerTypeahead = createTypeahead(
+  () => orderedOptionIds.map((id) => providerById(id)?.name ?? id),
+  () => focusedOptionIdx,
+  (idx) => {
+    focusedOptionIdx = idx;
+    syncOptionFocus();
+  },
+);
+const modelTypeahead = createTypeahead(
+  () => modelNavItems.map((item) => item.label),
+  () => focusedModelIdx,
+  (idx) => {
+    focusedModelIdx = idx;
+    syncModelFocus();
+  },
+);
+const formatTypeahead = createTypeahead(
+  () => formatOptions.map((opt) => opt.label),
+  () => focusedFormatIdx,
+  (idx) => {
+    focusedFormatIdx = idx;
+    syncFormatFocus();
+  },
+);
 
-helpLink.addEventListener('click', (e) => {
-  e.preventDefault();
-  const url = helpLink.dataset.url;
-  if (invoke && url) invoke('settings_open_help_url', { url }).catch((err) => showNote(String(err), 'error'));
-});
-
-keyInput.addEventListener('blur', () => void saveKey());
-keyInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    void saveKey();
+providerMenu.addEventListener('mousemove', (e) => {
+  const opt = e.target.closest('.picker-option');
+  if (!opt) return;
+  const idx = Number(opt.dataset.idx);
+  if (Number.isInteger(idx) && idx !== focusedOptionIdx) {
+    focusedOptionIdx = idx;
+    syncOptionFocus({ scroll: false });
   }
 });
 
-customAddress.addEventListener('change', () => void saveCustom({ reloadModels: true }));
-customAddress.addEventListener('blur', () => void saveCustom({ reloadModels: true }));
-customFormat.addEventListener('change', () => void saveCustom({ reloadModels: true }));
+modelMenu.addEventListener('mousemove', (e) => {
+  const opt = e.target.closest('.picker-option, .picker-more');
+  if (!opt) return;
+  const idx = Number(opt.dataset.idx);
+  if (Number.isInteger(idx) && idx !== focusedModelIdx) {
+    focusedModelIdx = idx;
+    syncModelFocus({ scroll: false });
+  }
+});
 
-modelSelect.addEventListener('change', () => void saveModel(modelSelect.value));
+formatMenu.addEventListener('mousemove', (e) => {
+  const opt = e.target.closest('.picker-option');
+  if (!opt) return;
+  const idx = Number(opt.dataset.idx);
+  if (Number.isInteger(idx) && idx !== focusedFormatIdx) {
+    focusedFormatIdx = idx;
+    syncFormatFocus({ scroll: false });
+  }
+});
+
+providerTrigger.addEventListener('click', () => {
+  if (menuOpen) closeMenu();
+  else openMenu();
+});
+
+document.addEventListener('mousedown', (e) => {
+  if (menuOpen && !providerPicker.contains(e.target)) {
+    closeMenu();
+  }
+  if (modelMenuOpen && !modelPicker.contains(e.target)) {
+    closeModelMenu();
+  }
+  if (formatMenuOpen && !formatPicker.contains(e.target)) {
+    closeFormatMenu();
+  }
+});
+
+formatTrigger.addEventListener('click', () => {
+  if (formatMenuOpen) closeFormatMenu();
+  else openFormatMenu();
+});
+
+formatTrigger.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+    if (!formatMenuOpen) {
+      e.preventDefault();
+      openFormatMenu();
+      return;
+    }
+  }
+  if (!formatMenuOpen) return;
+  if (formatTypeahead.handle(e)) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    focusedFormatIdx = (focusedFormatIdx + 1) % formatOptions.length;
+    syncFormatFocus();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    focusedFormatIdx = (focusedFormatIdx - 1 + formatOptions.length) % formatOptions.length;
+    syncFormatFocus();
+  } else if (e.key === 'Home') {
+    e.preventDefault();
+    focusedFormatIdx = 0;
+    syncFormatFocus();
+  } else if (e.key === 'End') {
+    e.preventDefault();
+    focusedFormatIdx = formatOptions.length - 1;
+    syncFormatFocus();
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    const chosen = formatOptions[focusedFormatIdx];
+    if (chosen) {
+      selectedCustomFormat = chosen.value;
+      formatTriggerName.textContent = chosen.label;
+    }
+    closeFormatMenu();
+  }
+});
+
+modelTrigger.addEventListener('click', () => {
+  if (modelMenuOpen) closeModelMenu();
+  else openModelMenu();
+});
+
+modelTrigger.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+    if (!modelMenuOpen) {
+      e.preventDefault();
+      openModelMenu();
+      return;
+    }
+  }
+  if (!modelMenuOpen || !modelNavItems.length) return;
+  if (modelTypeahead.handle(e)) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    focusedModelIdx = (focusedModelIdx + 1) % modelNavItems.length;
+    syncModelFocus();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    focusedModelIdx = (focusedModelIdx - 1 + modelNavItems.length) % modelNavItems.length;
+    syncModelFocus();
+  } else if (e.key === 'Home') {
+    e.preventDefault();
+    focusedModelIdx = 0;
+    syncModelFocus();
+  } else if (e.key === 'End') {
+    e.preventDefault();
+    focusedModelIdx = modelNavItems.length - 1;
+    syncModelFocus();
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    const chosen = modelNavItems[focusedModelIdx];
+    if (chosen?.type === 'more') {
+      expandAllModels({ focusFirstOther: true });
+      return;
+    }
+    closeModelMenu();
+    if (chosen?.type === 'model') void saveModel(chosen.model.id);
+  }
+});
+
+providerTrigger.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+    if (!menuOpen) {
+      e.preventDefault();
+      openMenu();
+      return;
+    }
+  }
+  if (!menuOpen) return;
+  if (providerTypeahead.handle(e)) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    focusedOptionIdx = (focusedOptionIdx + 1) % orderedOptionIds.length;
+    syncOptionFocus();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    focusedOptionIdx = (focusedOptionIdx - 1 + orderedOptionIds.length) % orderedOptionIds.length;
+    syncOptionFocus();
+  } else if (e.key === 'Home') {
+    e.preventDefault();
+    focusedOptionIdx = 0;
+    syncOptionFocus();
+  } else if (e.key === 'End') {
+    e.preventDefault();
+    focusedOptionIdx = orderedOptionIds.length - 1;
+    syncOptionFocus();
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    const id = orderedOptionIds[focusedOptionIdx];
+    closeMenu();
+    if (id) void handleSelectProvider(id);
+  }
+});
+
+// Panel interactions
+editProviderBtn.addEventListener('click', () => {
+  editingActive = true;
+  showOpenRouterKey = selectedId === 'openrouter';
+  setupKey.value = '';
+  setNote(setupNote, '');
+  setNote(testNote, '');
+  render();
+  if (!setupCustomBlock.hidden) customAddress.focus();
+  else if (!setupKeyBlock.hidden) setupKey.focus();
+});
+
+setupKeyToggleBtn.addEventListener('click', () => {
+  showOpenRouterKey = true;
+  render();
+  setupKey.focus();
+});
+
+setupCancelBtn.addEventListener('click', () => {
+  if (editingActive) {
+    editingActive = false;
+    showOpenRouterKey = false;
+    setNote(setupNote, '');
+    render();
+  } else {
+    showOpenRouterKey = false;
+    returnToReadyProvider();
+  }
+});
+
+removeKeyBtn.addEventListener('click', () => void removeSavedKey());
+testBtn.addEventListener('click', () => void testConnection());
+setupSubmitBtn.addEventListener('click', () => void submitSetup());
+
+setupKey.addEventListener('input', () => {
+  syncSetupSubmitState(providerById(selectedId));
+});
+
+customAddress.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    void submitSetup();
+  }
+});
+
+setupKey.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    void submitSetup();
+  }
+});
+
+for (const link of [setupHelpLink, setupDownloadLink]) {
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    const url = link.dataset.url;
+    if (invoke && url) {
+      invoke('settings_open_help_url', { url }).catch((err) => setNote(setupNote, String(err), 'error'));
+    }
+  });
+}
+
 modelInput.addEventListener('change', () => void saveModel(modelInput.value));
 modelInput.addEventListener('blur', () => void saveModel(modelInput.value));
 
@@ -376,15 +1207,37 @@ soundToggle.addEventListener('change', async () => {
     snapshot = await invoke('settings_save_sound', { sound: soundToggle.checked });
     render();
   } catch (err) {
-    showNote(String(err), 'error');
+    setNote(testNote, String(err), 'error');
   }
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'w')) {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'w') {
     e.preventDefault();
     currentWindow?.close?.().catch(() => {});
+    return;
+  }
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (menuOpen) {
+      closeMenu();
+      providerTrigger.focus();
+    } else if (modelMenuOpen) {
+      closeModelMenu();
+      modelTrigger.focus();
+    } else if (formatMenuOpen) {
+      closeFormatMenu();
+      formatTrigger.focus();
+    } else if (editingActive) {
+      editingActive = false;
+      setNote(setupNote, '');
+      render();
+    } else if (!providerById(selectedId)?.ready && returnToReadyProvider()) {
+      providerTrigger.focus();
+    } else {
+      currentWindow?.close?.().catch(() => {});
+    }
   }
 });
 
-void loadSnapshot({ reloadModels: true });
+void loadSnapshot({ initial: true, reloadModels: true });

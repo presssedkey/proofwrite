@@ -9,102 +9,132 @@
   </head>
   <body>
     <main class="settings">
-      <header class="status-bar">
-        <div class="status-info">
-          <span id="status-dot" class="dot" aria-hidden="true"></span>
-          <div class="status-text">
-            <div id="status-title" class="status-title">Checking providers…</div>
-            <div id="status-sub" class="status-sub">Detecting subscriptions, keys, and local models</div>
+      <section class="content">
+        <h1 id="settings-title" class="hand-title">Writing with</h1>
+
+        <div class="field">
+          <label id="provider-label" for="provider-trigger">Provider</label>
+          <div id="provider-picker" class="picker">
+            <button
+              id="provider-trigger"
+              class="picker-trigger"
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-labelledby="provider-label provider-trigger-name"
+            >
+              <span class="picker-trigger-main">
+                <span id="provider-trigger-dot" class="status-dot" aria-hidden="true"></span>
+                <span id="provider-trigger-name" class="picker-trigger-name">Checking…</span>
+              </span>
+              <span class="picker-chevron" aria-hidden="true"></span>
+            </button>
+            <div id="provider-menu" class="picker-menu" role="listbox" aria-labelledby="provider-label" hidden></div>
+          </div>
+
+          <div class="detail-row">
+            <p id="provider-detail" class="note">Checking what’s connected…</p>
+            <div id="provider-detail-links" class="inline-links" hidden>
+              <button id="edit-provider-btn" class="link-btn" type="button" hidden>Edit</button>
+              <button id="remove-key-btn" class="link-btn" type="button" hidden>Remove</button>
+            </div>
           </div>
         </div>
-        <div class="status-actions">
-          <button id="test-btn" class="btn primary" type="button">Test</button>
-          <button id="refresh-btn" class="btn subtle" type="button" title="Refresh detected providers">Refresh</button>
-        </div>
-      </header>
-      <p id="test-note" class="test-note" aria-live="polite" hidden></p>
 
-      <section class="section">
-        <div class="section-head">
-          <h2>AI Provider</h2>
-          <button id="auto-btn" class="chip" type="button" title="Automatically pick the first ready provider">
-            Auto
-          </button>
-        </div>
-        <div id="provider-list" class="provider-grid" role="radiogroup" aria-label="AI Provider"></div>
-        <details id="cli-disclosure" class="cli-disclosure" hidden>
-          <summary>Installed CLI tools (Claude Code / Codex)</summary>
-          <div id="cli-hidden-list" class="provider-grid compact"></div>
-        </details>
-      </section>
-
-      <section id="detail-card" class="detail-card" hidden>
-        <div class="detail-head">
-          <div>
-            <h3 id="detail-title"></h3>
-            <p id="detail-desc" class="note"></p>
-          </div>
-          <a id="help-link" class="link-btn" href="#" hidden>Get a key →</a>
-        </div>
-
-        <div id="oauth-row" class="oauth-row" hidden>
-          <button id="openrouter-connect-btn" class="btn accent" type="button">
-            Connect with OpenRouter
-          </button>
-          <span class="note">Opens your browser to sign in — no copying keys.</span>
-        </div>
-
-        <div id="key-block" class="field" hidden>
-          <div class="field-label-row">
-            <label for="api-key">API key</label>
-            <button id="forget-key" class="link-btn" type="button" hidden>Remove saved key</button>
-          </div>
-          <input
-            id="api-key"
-            type="password"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="Paste an API key to save in your keyring"
-          />
-        </div>
-
-        <div id="custom-block" class="custom-fields" hidden>
+        <!-- Active provider controls: Model + Test -->
+        <div id="active-panel" class="panel-group" hidden>
           <div class="field">
-            <label for="custom-address">Address</label>
+            <label id="model-label" for="model-trigger">Model</label>
+            <div id="model-picker" class="picker">
+              <button
+                id="model-trigger"
+                class="picker-trigger"
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-labelledby="model-label model-trigger-name"
+              >
+                <span class="picker-trigger-main">
+                  <span id="model-trigger-name" class="picker-trigger-name">Loading models…</span>
+                </span>
+                <span class="picker-chevron" aria-hidden="true"></span>
+              </button>
+              <div id="model-menu" class="picker-menu model-menu" role="listbox" aria-labelledby="model-label" hidden></div>
+            </div>
             <input
-              id="custom-address"
-              type="url"
+              id="model-input"
+              type="text"
+              list="model-datalist"
               autocomplete="off"
               spellcheck="false"
-              placeholder="https://gw.lunaroute.com/v1"
+              placeholder="glm-5.3"
+              hidden
             />
+            <datalist id="model-datalist"></datalist>
           </div>
-          <div class="field">
-            <label for="custom-format">Format</label>
-            <select id="custom-format">
-              <option value="">Automatic: OpenAI-style</option>
-              <option value="openai">OpenAI-style</option>
-              <option value="anthropic">Anthropic-style</option>
-            </select>
+
+          <div class="action-stack">
+            <button id="test-btn" class="btn" type="button">Test</button>
+            <p id="test-note" class="test-note" aria-live="polite" hidden></p>
           </div>
         </div>
 
-        <div id="model-block" class="field">
-          <div class="field-label-row">
-            <label for="model-select">Model</label>
-            <button id="refresh-models-btn" class="link-btn" type="button" hidden>Refresh models</button>
+        <!-- Inactive (or editing) provider setup controls -->
+        <div id="setup-panel" class="panel-group" hidden>
+          <div id="setup-custom-block" class="custom-fields" hidden>
+            <div class="field">
+              <label for="custom-address">Address</label>
+              <input
+                id="custom-address"
+                type="url"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="https://gw.lunaroute.com/v1"
+              />
+            </div>
+            <div class="field">
+              <label id="format-label" for="format-trigger">Format</label>
+              <div id="format-picker" class="picker">
+                <button
+                  id="format-trigger"
+                  class="picker-trigger"
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-labelledby="format-label format-trigger-name"
+                >
+                  <span class="picker-trigger-main">
+                    <span id="format-trigger-name" class="picker-trigger-name">Automatic: OpenAI-style</span>
+                  </span>
+                  <span class="picker-chevron" aria-hidden="true"></span>
+                </button>
+                <div id="format-menu" class="picker-menu format-menu" role="listbox" aria-labelledby="format-label" hidden></div>
+              </div>
+            </div>
           </div>
-          <select id="model-select"></select>
-          <input
-            id="model-input"
-            type="text"
-            list="model-datalist"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="Enter a model name"
-            hidden
-          />
-          <datalist id="model-datalist"></datalist>
+
+          <div id="setup-key-block" class="field" hidden>
+            <div class="field-head">
+              <label id="setup-key-label" for="setup-key">API key</label>
+              <a id="setup-help-link" class="link-btn" href="#" hidden>Get a key ↗</a>
+            </div>
+            <input
+              id="setup-key"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Paste key"
+            />
+          </div>
+
+          <p id="setup-note" class="test-note" aria-live="polite" hidden></p>
+
+          <div class="setup-actions">
+            <button id="setup-submit-btn" class="btn accent" type="button">Connect</button>
+            <button id="setup-key-toggle-btn" class="link-btn" type="button" hidden>or paste a key</button>
+            <button id="setup-cancel-btn" class="link-btn" type="button" hidden>Nevermind</button>
+            <a id="setup-download-link" class="link-btn" href="#" hidden>Download ↗</a>
+          </div>
         </div>
       </section>
 
@@ -113,7 +143,6 @@
           <input id="sound-toggle" type="checkbox" checked />
           <span>Play sounds</span>
         </label>
-        <span id="shortcut-note" class="note"></span>
       </footer>
     </main>
 
