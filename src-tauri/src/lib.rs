@@ -211,6 +211,25 @@ impl AppState {
             sync_menu_state(handles, &flags, &can);
         }
     }
+
+    fn persist_open_files(&self) {
+        let mut entries: Vec<(String, PathBuf)> = {
+            let docs = self.documents.lock().unwrap();
+            docs.iter()
+                .filter_map(|(label, doc)| {
+                    doc.file_path.as_ref().map(|p| (label.clone(), p.clone()))
+                })
+                .collect()
+        };
+        entries.sort_by_key(|(label, _)| {
+            label
+                .strip_prefix("doc-")
+                .and_then(|n| n.parse::<u64>().ok())
+                .unwrap_or(u64::MAX)
+        });
+        let paths: Vec<PathBuf> = entries.into_iter().map(|(_, p)| p).collect();
+        self.settings.set_open_files(&paths);
+    }
 }
 
 #[derive(Serialize)]
@@ -403,6 +422,7 @@ fn open_file_path(app: &AppHandle, path: PathBuf, preferred_label: Option<&str>)
             },
         );
     }
+    state.persist_open_files();
 }
 
 fn choose_and_open(app: AppHandle, preferred_label: Option<String>) {
@@ -575,6 +595,7 @@ fn write_document(app: &AppHandle, window: &WebviewWindow, path: &Path, text: &s
 
     state.store.discard_draft(&doc_id);
     state.settings.note_recent(&normalized);
+    state.persist_open_files();
     state.refresh_recents_menu(app);
     let _ = window.set_title(&title);
     true
@@ -781,6 +802,7 @@ fn request_app_quit(app: AppHandle) {
         }
 
         let state = app.state::<AppState>();
+        state.persist_open_files();
         {
             let mut docs = state.documents.lock().unwrap();
             for doc in docs.values_mut() {
@@ -1387,7 +1409,25 @@ pub fn run() {
                 open_file_path(handle, path, None);
             }
 
-            // 3. If no document window opened yet, open the welcome piece (first run) or blank.
+            // 3. If no document window opened yet, restore saved files open when the app last quit,
+            //    or fall back to the welcome piece (first run) or a blank page.
+            let has_docs = !state.documents.lock().unwrap().is_empty();
+            if !has_docs && state.settings.welcomed() {
+                for path in state.settings.open_files() {
+                    if path.is_file() {
+                        if let Ok(text) = state.store.read(&path) {
+                            let _ = open_document_window(
+                                handle,
+                                DocumentStart::File {
+                                    path: normalize_path(&path),
+                                    text,
+                                },
+                            );
+                        }
+                    }
+                }
+                state.persist_open_files();
+            }
             let has_docs = !state.documents.lock().unwrap().is_empty();
             if !has_docs {
                 let start = state.untitled_start();
@@ -1430,6 +1470,11 @@ pub fn run() {
                     let state = app.state::<AppState>();
                     state.ai.cancel_all(&label);
                     state.documents.lock().unwrap().remove(&label);
+                    if !state.quitting.load(Ordering::SeqCst)
+                        && !state.allow_exit.load(Ordering::SeqCst)
+                    {
+                        state.persist_open_files();
+                    }
                 }
                 _ => {}
             }
@@ -1474,6 +1519,9 @@ pub fn run() {
             if has_dirty {
                 api.prevent_exit();
                 request_app_quit(app_handle.clone());
+            } else {
+                state.persist_open_files();
+                state.quitting.store(true, Ordering::SeqCst);
             }
         }
         _ => {}

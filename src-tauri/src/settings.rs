@@ -27,6 +27,8 @@ struct SettingsData {
     ai_format: Option<String>,
     #[serde(default)]
     recents: Vec<String>,
+    #[serde(default)]
+    open_files: Vec<String>,
 }
 
 /// Persistent non-secret application settings stored locally as JSON.
@@ -219,6 +221,32 @@ impl AppSettings {
         data.recents.clear();
         self.persist(&data);
     }
+
+    pub fn open_files(&self) -> Vec<PathBuf> {
+        self.data
+            .lock()
+            .unwrap()
+            .open_files
+            .iter()
+            .map(PathBuf::from)
+            .collect()
+    }
+
+    pub fn set_open_files(&self, paths: &[PathBuf]) {
+        let mut next = Vec::new();
+        for path in paths {
+            let text = path.to_string_lossy().to_string();
+            if !text.is_empty() && !next.contains(&text) {
+                next.push(text);
+            }
+        }
+        let mut data = self.data.lock().unwrap();
+        if data.open_files == next {
+            return;
+        }
+        data.open_files = next;
+        self.persist(&data);
+    }
 }
 
 fn clean_text(value: Option<&str>) -> Option<String> {
@@ -288,5 +316,24 @@ mod tests {
 
         s.clear_recents();
         assert!(s.recents().is_empty());
+    }
+
+    #[test]
+    fn persists_open_files_with_dedup_and_order() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("settings.json");
+
+        let s = AppSettings::load(file.clone());
+        s.set_open_files(&[
+            PathBuf::from("/tmp/first.md"),
+            PathBuf::from("/tmp/second.md"),
+            PathBuf::from("/tmp/first.md"),
+        ]);
+
+        let reloaded = AppSettings::load(file);
+        assert_eq!(
+            reloaded.open_files(),
+            vec![PathBuf::from("/tmp/first.md"), PathBuf::from("/tmp/second.md")]
+        );
     }
 }
