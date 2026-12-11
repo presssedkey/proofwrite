@@ -35,8 +35,10 @@ const OVERFLOW = [
 export const blankState = () => ({ html: '<p><br></p>', groups: {}, overflow: '' });
 
 export function sampleState() {
+  const isMac = /mac/i.test(globalThis.navigator?.platform ?? globalThis.navigator?.userAgent ?? '');
+  const newKey = isMac ? 'Cmd+N' : 'Ctrl+N';
   return {
-    html: BLOCKS.join(''),
+    html: [...BLOCKS, '<p><br></p>', `<p>Ready to write? Press ${newKey} for a blank page.</p>`].join(''),
     groups: {
       t1tle01: {
         scope: 'sentence',
