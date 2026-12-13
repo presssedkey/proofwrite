@@ -7,14 +7,46 @@
 // offered text; this module ties it back to the blocks.
 
 import { countWords } from './text.js';
-import { rewriteBlock, setGhost } from './blocks.js';
+import { rewriteBlock, setGhost, textOf } from './blocks.js';
 import { applyCuts } from './trim.js';
+
+/**
+ * A block's text without ghosted runs, closing the gaps they leave so the model does not
+ * see doubled spaces or a space before punctuation. `map[i]` is where character `i` of
+ * `text` stands in the block's own text.
+ */
+export function visibleText(block) {
+  let text = '';
+  let map = [];
+  let at = 0;
+  let dropped = true; // so that space at the very start goes the same way
+  for (const piece of block.runs) {
+    if (piece.ghost) {
+      dropped = true;
+    } else {
+      let from = 0;
+      if (dropped) {
+        const space = /^\s*/.exec(piece.text)[0].length;
+        if (space && (text === '' || /\s$/.test(text))) from = space;
+        if (/[,.;:!?]/.test(piece.text[from] ?? '')) {
+          const kept = text.trimEnd().length;
+          text = text.slice(0, kept);
+          map = map.slice(0, kept);
+        }
+        dropped = from === piece.text.length; // nothing of it left: the gap is still open
+      }
+      text += piece.text.slice(from);
+      for (let i = from; i < piece.text.length; i++) map.push(at + i);
+    }
+    at += piece.text.length;
+  }
+  const kept = text.trimEnd().length;
+  return { text: text.slice(0, kept), map: map.slice(0, kept) };
+}
 
 /**
  * The paragraphs that the model gets, numbered from 1. The list has no blank lines and no
  * ghosted text. It has headings only when `headings` is true: the typo pass reads them.
- * Where this function removes ghosted text, it also closes the gap. Thus the model does not
- * see two spaces, or a space before a comma, that the page does not have.
  * @returns {Array<{n: number, block: number, text: string, map: number[]}>} `map[i]` is
  *   where character `i` of `text` stands in the block's own text
  */
@@ -22,34 +54,121 @@ export function offered(blocks, { headings = false } = {}) {
   const paragraphs = [];
   blocks.forEach((block, index) => {
     if (block.kind !== 'p' && !(headings && block.kind === 'h')) return;
-    let text = '';
-    let map = [];
-    let at = 0;
-    let dropped = true; // so that space at the very start goes the same way
-    for (const piece of block.runs) {
-      if (piece.ghost) {
-        dropped = true;
-      } else {
-        let from = 0;
-        if (dropped) {
-          const space = /^\s*/.exec(piece.text)[0].length;
-          if (space && (text === '' || /\s$/.test(text))) from = space;
-          if (/[,.;:!?]/.test(piece.text[from] ?? '')) {
-            const kept = text.trimEnd().length;
-            text = text.slice(0, kept);
-            map = map.slice(0, kept);
-          }
-          dropped = from === piece.text.length; // nothing of it left: the gap is still open
-        }
-        text += piece.text.slice(from);
-        for (let i = from; i < piece.text.length; i++) map.push(at + i);
-      }
-      at += piece.text.length;
-    }
-    const kept = text.trimEnd().length;
-    if (kept) paragraphs.push({ n: paragraphs.length + 1, block: index, text: text.slice(0, kept), map: map.slice(0, kept) });
+    const { text, map } = visibleText(block);
+    if (text) paragraphs.push({ n: paragraphs.length + 1, block: index, text, map });
   });
   return paragraphs;
+}
+
+/**
+ * Visible headings in `blocks`, placed relative to `paragraphs` (from `offered(blocks)`),
+ * so Lab passes that skip headings can still show them as read-only section context.
+ * @returns {Array<{before: number | null, level: number, text: string}>}
+ */
+export function offeredHeadings(blocks, paragraphs) {
+  const result = [];
+  blocks.forEach((block, index) => {
+    if (block.kind !== 'h') return;
+    const { text } = visibleText(block);
+    if (!text) return;
+    const next = paragraphs.find((p) => p.block > index);
+    result.push({ before: next ? next.n : null, level: block.level || 1, text });
+  });
+  return result;
+}
+
+const headingLine = (block, text) => `${'#'.repeat(Math.max(1, block.level || 1))} ${text}`;
+
+function clipStart(text, maxChars) {
+  if (text.length <= maxChars) return text;
+  const tail = text.slice(text.length - maxChars);
+  const boundary = tail.search(/\s/);
+  const trimmed = boundary > 0 && boundary < tail.length - 1 ? tail.slice(boundary + 1).trimStart() : tail.trimStart();
+  return `…${trimmed}`;
+}
+
+function clipEnd(text, maxChars) {
+  if (text.length <= maxChars) return text;
+  const head = text.slice(0, maxChars);
+  const boundary = head.lastIndexOf(' ');
+  const trimmed = boundary > 0 ? head.slice(0, boundary).trimEnd() : head.trimEnd();
+  return `${trimmed}…`;
+}
+
+/**
+ * Prepares the target paragraph (with ghosted runs stripped and offsets remapped) plus
+ * read-only surrounding document context for AI alternatives.
+ */
+export function alternativesContext(blocks, where, { beforeCount = 2, afterCount = 1, maxBeforeChars = 1200, maxAfterChars = 600 } = {}) {
+  const block = blocks[where.block];
+  const visible = visibleText(block);
+  let start = -1;
+  let end = -1;
+  for (let i = 0; i < visible.map.length; i++) {
+    const pos = visible.map[i];
+    if (pos >= where.start && pos < where.end) {
+      if (start < 0) start = i;
+      end = i + 1;
+    }
+  }
+  // If the entire target itself is ghosted, keep the raw block text so the target is not empty.
+  const paragraph = start >= 0 ? visible.text : textOf(block);
+  if (start < 0) {
+    start = where.start;
+    end = where.end;
+  }
+
+  const beforeEntries = [];
+  let usedBefore = 0;
+  for (let i = where.block - 1; i >= 0 && beforeEntries.length < beforeCount; i--) {
+    const candidate = blocks[i];
+    if (candidate.kind !== 'p' && candidate.kind !== 'h') continue;
+    const { text } = visibleText(candidate);
+    if (!text) continue;
+    const line = candidate.kind === 'h' ? headingLine(candidate, text) : text;
+    if (usedBefore > 0 && usedBefore + line.length > maxBeforeChars) break;
+    const clipped = line.length > maxBeforeChars ? clipStart(line, maxBeforeChars) : line;
+    beforeEntries.unshift({ index: i, text: clipped });
+    usedBefore += clipped.length;
+  }
+
+  const afterEntries = [];
+  let usedAfter = 0;
+  for (let i = where.block + 1; i < blocks.length && afterEntries.length < afterCount; i++) {
+    const candidate = blocks[i];
+    if (candidate.kind !== 'p' && candidate.kind !== 'h') continue;
+    const { text } = visibleText(candidate);
+    if (!text) continue;
+    const line = candidate.kind === 'h' ? headingLine(candidate, text) : text;
+    if (usedAfter > 0 && usedAfter + line.length > maxAfterChars) break;
+    const clipped = line.length > maxAfterChars ? clipEnd(line, maxAfterChars) : line;
+    afterEntries.push({ index: i, text: clipped });
+    usedAfter += clipped.length;
+  }
+
+  const includedIndices = new Set(beforeEntries.map((entry) => entry.index));
+  let title = null;
+  for (let i = 0; i < where.block; i++) {
+    const candidate = blocks[i];
+    if (candidate.kind !== 'h') continue;
+    const { text } = visibleText(candidate);
+    if (!text) continue;
+    if (!includedIndices.has(i)) title = headingLine(candidate, text);
+    break;
+  }
+
+  const context = {};
+  if (title) context.title = title;
+  if (beforeEntries.length) context.before = beforeEntries.map((entry) => entry.text);
+  if (afterEntries.length) context.after = afterEntries.map((entry) => entry.text);
+  if (block.kind === 'h') context.isHeading = true;
+
+  return {
+    paragraph,
+    start,
+    end,
+    context: Object.keys(context).length ? context : undefined,
+  };
 }
 
 /** The stretches of its block that `start`..`end` of a paragraph's offered text cover. */

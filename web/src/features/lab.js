@@ -11,7 +11,7 @@
 
 import { TRIM_LEVELS, labRequest } from '../ai/prompts.js';
 import { parseLabResponse, arrivedSoFar, mergeTrimAnswers } from '../ai/parse.js';
-import { offered, makeProposal, counts, ghostProposal, makeMarks, applyFixes, followMarks, positionAfterFix, wordsIn } from '../doc/proposal.js';
+import { offered, offeredHeadings, makeProposal, counts, ghostProposal, makeMarks, applyFixes, followMarks, positionAfterFix, wordsIn } from '../doc/proposal.js';
 import { percentChange, chooseCuts } from '../doc/trim.js';
 import { normalizeBlocks } from '../doc/blocks.js';
 import { cloneGroups } from '../doc/model.js';
@@ -661,11 +661,12 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     }
     startSweep();
     const offer = paragraphs.map(({ n, text }) => ({ n, text }));
+    const headings = kind === 'typos' ? [] : offeredHeadings(blocks, paragraphs);
     /** Asks the model. `last` is true for the second request. */
     const once = (last) => {
       // Putting the pass away calls the request off, so an answer that arrives is always wanted.
       let answer = '';
-      const request = ai.start(labRequest(kind, offer), (text) => {
+      const request = ai.start(labRequest(kind, offer, { headings }), (text) => {
         answer += text;
         mine.heardAt = performance.now();
       });
@@ -709,7 +710,8 @@ export function createLab({ editor, ui, ai, commands, cards }) {
   // more", chosen some seconds after "Slight trim" was read, is there at once. The answer is
   // kept until the piece changes.
   const trims = { text: null, reading: null }; // reading: { request, settled, outcome, answer, heard }
-  const textOf = (paragraphs) => paragraphs.map(({ n, text }) => `${n}\u0000${text}`).join('\u0001');
+  const textOf = (paragraphs, headings = []) =>
+    `${headings.map((h) => `${h.before ?? ''}\u0002${h.level}\u0002${h.text}`).join('\u0003')}\u0004${paragraphs.map(({ n, text }) => `${n}\u0000${text}`).join('\u0001')}`;
 
   /** Forgets the answer kept, and calls it off if it is still on its way. */
   function forgetTrims() {
@@ -736,7 +738,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
    * The Lab keeps an answer only if it can read it and it speaks of half of the sentences
    * or more. Otherwise, the next trim asks again.
    */
-  function readTrims(paragraphs) {
+  function readTrims(paragraphs, headings = []) {
     if (trims.reading) return trims.reading.settled;
     const offer = paragraphs.map(({ n, text }) => ({ n, text }));
     // `answer` is what has come so far; `heard` is told each time more of it comes.
@@ -747,7 +749,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     /** Asks the model. `first` is the thin answer to the first request, if this is the second request. */
     const ask = (first = null) => {
       entry.answer = '';
-      entry.request = ai.start(labRequest('trim', offer), (text) => {
+      entry.request = ai.start(labRequest('trim', offer, { headings }), (text) => {
         entry.answer += text;
         entry.heard?.();
       });
@@ -818,13 +820,14 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     }
     putAway(); // one level gives way to another, and an answer on its way is still wanted
     const paragraphs = offered(editor.blocks);
+    const headings = offeredHeadings(editor.blocks, paragraphs);
     pass = { kind: 'trim', name: level.label, mode: 'reading', level };
     if (paragraphs.length === 0) {
       report();
       fail(NOTHING.empty);
       return;
     }
-    const text = textOf(paragraphs);
+    const text = textOf(paragraphs, headings);
     if (trims.text !== text) {
       forgetTrims();
       trims.text = text;
@@ -855,7 +858,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     timeReading();
     report();
     startSweep();
-    const reading = readTrims(paragraphs);
+    const reading = readTrims(paragraphs, headings);
     const entry = trims.reading;
     // The answer is every sentence over again and takes a while to come. What the sentences
     // that have arrived could lose is faded meanwhile, as in the clip. How much the level

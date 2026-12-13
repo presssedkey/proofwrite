@@ -31,10 +31,50 @@ test('a sentence request asks for three and marks the whole sentence', () => {
 test('a paragraph request asks for three single-line versions and allows room for them', () => {
   const request = alternativesRequest({ scope: 'paragraph', paragraph: PARAGRAPH, start: 0, end: PARAGRAPH.length, existing: [PARAGRAPH] });
   assert.equal(request.count, 3);
-  assert.ok(request.maxTokens >= 1500 + 1000, `room for the answer and for thinking first: ${request.maxTokens}`);
+  assert.equal(request.effort, 'medium');
+  assert.ok(request.maxTokens >= 1500 + 2000, `room for the answer and for thinking first: ${request.maxTokens}`);
   assert.match(request.messages.at(-1).content, /single line/i);
+  assert.ok(!request.messages.at(-1).content.includes('The writer already has these'), 'does not echo the target paragraph back in alreadyHave');
+  const withOthers = alternativesRequest({
+    scope: 'paragraph',
+    paragraph: PARAGRAPH,
+    start: 0,
+    end: PARAGRAPH.length,
+    existing: [PARAGRAPH, 'First drafts stall when every line tries to be final.'],
+  });
+  assert.ok(withOthers.messages.at(-1).content.includes('First drafts stall when every line tries to be final.'), 'lists prior paragraph alternatives so they are not repeated');
   const long = 'word '.repeat(1200).trim();
   assert.ok(alternativesRequest({ scope: 'paragraph', paragraph: long, start: 0, end: long.length, existing: [long] }).maxTokens > request.maxTokens);
+});
+
+test('alternatives requests include read-only surrounding context and defuse brackets inside it', () => {
+  const start = PARAGRAPH.indexOf('tension');
+  const request = alternativesRequest({
+    scope: 'word',
+    paragraph: PARAGRAPH,
+    start,
+    end: start + 7,
+    existing: ['tension'],
+    context: {
+      title: '# [[Drafting]] notes',
+      before: ['Earlier paragraph with [[brackets]].'],
+      after: ['Following paragraph.'],
+    },
+  });
+  const user = request.messages.at(-1).content;
+  assert.ok(user.includes('Surrounding context from the draft'));
+  assert.ok(user.includes('Title:\n# [ [Drafting] ] notes'));
+  assert.ok(user.includes('Earlier paragraph with [ [brackets] ].'));
+  assert.ok(user.includes('Following paragraph.'));
+  assert.equal(user.split('[[').length - 1, 1, 'still exactly one marked target');
+});
+
+test('alternatives requests preserve draft language and avoid AI clichés', () => {
+  const start = PARAGRAPH.indexOf('tension');
+  const request = alternativesRequest({ scope: 'word', paragraph: PARAGRAPH, start, end: start + 7, existing: ['tension'] });
+  const system = request.messages[0].content;
+  assert.match(system, /exact language/i);
+  assert.match(system, /clichés/i);
 });
 
 test('brackets already in the text do not confuse the marking', () => {
@@ -144,6 +184,55 @@ test('the four trim levels are the ones on the Lab buttons', () => {
     TRIM_LEVELS.map((l) => [l.label, l.percent]),
     [['Slight trim', 10], ['Tighten more', 20], ['Even sharper', 30], ['Cut in half', 50]],
   );
+});
+
+test('editorial passes use medium effort while fast mechanical passes stay low', () => {
+  assert.equal(alternativesRequest({ scope: 'word', paragraph: PARAGRAPH, start: 0, end: 4 }).effort, 'low');
+  assert.equal(alternativesRequest({ scope: 'sentence', paragraph: PARAGRAPH, start: 0, end: 20 }).effort, 'low');
+  assert.equal(alternativesRequest({ scope: 'paragraph', paragraph: PARAGRAPH, start: 0, end: PARAGRAPH.length }).effort, 'medium');
+
+  assert.equal(labRequest('trim', PARAGRAPHS).effort, 'medium');
+  assert.equal(labRequest('weak', PARAGRAPHS).effort, 'medium');
+  assert.equal(labRequest('tone', PARAGRAPHS).effort, 'medium');
+  assert.equal(labRequest('typos', PARAGRAPHS).effort, 'low');
+  assert.equal(labRequest('long', PARAGRAPHS).effort, 'low');
+  assert.equal(labRequest('convoluted', PARAGRAPHS).effort, 'low');
+  assert.equal(labRequest('filler', PARAGRAPHS).effort, 'low');
+});
+
+test('Lab passes interleave read-only headings when provided for trim and marks, but not typos', () => {
+  const headings = [
+    { before: 1, level: 1, text: 'Why drafts stall' },
+    { before: 2, level: 2, text: 'Keeping options' },
+  ];
+  const trimUser = labRequest('trim', PARAGRAPHS, { headings }).messages.at(-1).content;
+  assert.match(trimUser, /Unnumbered lines starting with #/);
+  assert.ok(
+    trimUser.endsWith(
+      '# Why drafts stall\n\n[1] Writing tools assume you know what to say, which is honestly almost never the case.\n\n## Keeping options\n\n[2] The first draft is basically a way of finding out what I think.\n[3] So I keep options open.',
+    ),
+    trimUser.slice(-300),
+  );
+
+  const toneUser = labRequest('tone', PARAGRAPHS, { headings }).messages.at(-1).content;
+  assert.match(toneUser, /Unnumbered lines starting with #/);
+  assert.ok(toneUser.includes('# Why drafts stall\n[1] Writing tools assume'));
+  assert.ok(toneUser.includes('## Keeping options\n[2] The first draft'));
+
+  const typoUser = labRequest('typos', PARAGRAPHS, { headings }).messages.at(-1).content;
+  assert.ok(!typoUser.includes('# Why drafts stall'));
+});
+
+test('Lab prompts preserve draft language and include negative precision rules', () => {
+  const typosUser = labRequest('typos', PARAGRAPHS).messages.at(-1).content;
+  assert.match(typosUser, /strictly in the language of the draft/i);
+  assert.match(typosUser, /regional spelling/i);
+  assert.match(typosUser, /domain\/technical terms/i);
+
+  const fillerUser = labRequest('filler', PARAGRAPHS).messages.at(-1).content;
+  assert.match(fillerUser, /dialogue\/quotes/i);
+  assert.match(fillerUser, /strictly in the language of the draft/i);
+  assert.match(fillerUser, /Never pad the list/i);
 });
 
 // --- lab responses ------------------------------------------------------------------------
@@ -341,6 +430,16 @@ test('json inside a markdown fence or with words around it is still read', () =>
   const body = JSON.stringify({ sentences: [{ s: 1, text: 'Writing tools assume you know what to say.', need: 3 }] });
   assert.equal(parseLabResponse('trim', '```json\n' + body + '\n```', PARAGRAPHS).items.length, 1);
   assert.equal(parseLabResponse('trim', 'Here you go:\n' + body + '\nHope that helps.', PARAGRAPHS).items.length, 1);
+});
+
+test('when a model self-corrects and emits two JSON objects, the corrected last object is read', () => {
+  const first = JSON.stringify({ sentences: [{ s: 1, text: 'Reworded completely.', need: 2 }] });
+  const second = JSON.stringify({ sentences: [{ s: 1, text: 'Writing tools assume you know what to say.', need: 4 }] });
+  const raw = `${first}\n\nWait, that violates deletion-only. Corrected output:\n\n${second}`;
+  const parsed = parseLabResponse('trim', raw, PARAGRAPHS);
+  assert.equal(parsed.rejected, 0);
+  assert.equal(parsed.items.length, 1);
+  assert.equal(parsed.items[0].need, 4);
 });
 
 test('prose, broken json and the wrong shape are errors', () => {

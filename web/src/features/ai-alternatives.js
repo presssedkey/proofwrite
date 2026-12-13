@@ -7,7 +7,8 @@
 // writing until they run out of room. An answer that breaks off still gives the lines that
 // came whole.
 
-import { textOf, locateGroup } from '../doc/blocks.js';
+import { locateGroup } from '../doc/blocks.js';
+import { alternativesContext } from '../doc/proposal.js';
 import { alternativesRequest } from '../ai/prompts.js';
 import { LineStream, suggestionFilter } from '../ai/parse.js';
 
@@ -34,7 +35,7 @@ export function initAIAlternatives({ editor, panel, alternatives, ai, commands }
       panel.ai.fail('No AI provider connected yet — open Settings to connect.');
       return;
     }
-    const request = alternativesRequest({ scope: group.scope, paragraph: textOf(editor.blocks[where.block]), start: where.start, end: where.end, existing: group.variants });
+    const request = alternativesRequest({ scope: group.scope, ...alternativesContext(editor.blocks, where), existing: group.variants });
     // Nothing the model sends is taken as given: lines are cleaned, repeats and extras dropped.
     const accept = suggestionFilter({ existing: group.variants, count: request.count, scope: group.scope });
     const lines = new LineStream();

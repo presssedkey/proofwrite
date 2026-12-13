@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { offered, makeProposal, counts, ghostProposal, makeMarks, applyFixes, followMarks, positionAfterFix } from '../../web/src/doc/proposal.js';
+import { offered, offeredHeadings, alternativesContext, makeProposal, counts, ghostProposal, makeMarks, applyFixes, followMarks, positionAfterFix } from '../../web/src/doc/proposal.js';
 import { alignDeletion } from '../../web/src/doc/trim.js';
 import { htmlToBlocks, blocksToHtml, plainText } from '../../web/src/doc/format.js';
 import { textOf, normalizeBlocks, insertText, deleteRange, splitBlock, mergeBackward } from '../../web/src/doc/blocks.js';
@@ -75,6 +75,62 @@ test('a paragraph that is ghosted whole is not offered', () => {
   const paragraphs = offered(B('<p><span data-ghost>All of this is set aside.</span></p><p>This is not.</p>'));
   assert.deepEqual(paragraphs.map((p) => p.text), ['This is not.']);
   assert.equal(paragraphs[0].n, 1);
+});
+
+test('offeredHeadings places visible headings before their following offered paragraph and skips ghosted ones', () => {
+  const blocks = B(
+    '<p># Main title</p><p><br></p>' +
+      '<p>First paragraph.</p><p><br></p>' +
+      '<p>## <span data-ghost>Hidden heading</span></p><p><br></p>' +
+      '<p>## Second <span data-ghost>old </span>section</p><p><br></p>' +
+      '<p>Second paragraph.</p><p><br></p>' +
+      '<p>### Trailing note</p>',
+  );
+  const paragraphs = offered(blocks);
+  assert.deepEqual(offeredHeadings(blocks, paragraphs), [
+    { before: 1, level: 1, text: 'Main title' },
+    { before: 2, level: 2, text: 'Second section' },
+    { before: null, level: 3, text: 'Trailing note' },
+  ]);
+});
+
+test('alternativesContext strips ghosted text, remaps target offsets, and gathers surrounding blocks', () => {
+  const blocks = B(
+    '<p># Why drafts stall</p><p><br></p>' +
+      '<p>Opening paragraph.</p><p><br></p>' +
+      '<p>Middle paragraph before.</p><p><br></p>' +
+      '<p>Keep <span data-ghost>this aside </span>short and really plain today.</p><p><br></p>' +
+      '<p>Closing paragraph after.</p>',
+  );
+  const raw = textOf(blocks[6]);
+  const start = raw.indexOf('plain');
+  const ctx = alternativesContext(blocks, { block: 6, start, end: start + 5 });
+  assert.equal(ctx.paragraph, 'Keep short and really plain today.');
+  assert.equal(ctx.paragraph.slice(ctx.start, ctx.end), 'plain');
+  assert.deepEqual(ctx.context, {
+    title: '# Why drafts stall',
+    before: ['Opening paragraph.', 'Middle paragraph before.'],
+    after: ['Closing paragraph after.'],
+  });
+});
+
+test('alternativesContext avoids duplicating title already in before and marks heading targets', () => {
+  const blocks = B('<p># Short title</p><p><br></p><p>First paragraph.</p>');
+  const para = alternativesContext(blocks, { block: 2, start: 0, end: 5 });
+  assert.deepEqual(para.context, { before: ['# Short title'] });
+
+  const heading = alternativesContext(blocks, { block: 0, start: 0, end: 5 });
+  assert.equal(heading.paragraph, 'Short title');
+  assert.equal(heading.paragraph.slice(heading.start, heading.end), 'Short');
+  assert.deepEqual(heading.context, { after: ['First paragraph.'], isHeading: true });
+});
+
+test('alternativesContext falls back to raw block text when the entire target is ghosted', () => {
+  const blocks = B('<p>Keep <span data-ghost>quiet</span> now.</p>');
+  const start = textOf(blocks[0]).indexOf('quiet');
+  const ctx = alternativesContext(blocks, { block: 0, start, end: start + 5 });
+  assert.equal(ctx.paragraph, 'Keep quiet now.');
+  assert.equal(ctx.paragraph.slice(ctx.start, ctx.end), 'quiet');
 });
 
 // --- the proposal -----------------------------------------------------------------------------------
