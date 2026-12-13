@@ -65,7 +65,7 @@ export function initSharing({ editor, ui, commands, native, tooltips, sound, exp
   }
 
   document.addEventListener('mousemove', (event) => {
-    if (button.hidden || ui.get('read')) return;
+    if (button.hidden || ui.get('read') || ui.get('typing')) return;
     // As it is drawn, so one caught in the air is off again from where it is.
     const at = button.getBoundingClientRect();
     const middle = { x: at.left + at.width / 2, y: at.top + at.height / 2 };

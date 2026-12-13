@@ -3,6 +3,7 @@
 
 const flags = {
   read: true, // only the text and the word count
+  typing: false, // chrome stepped aside while typing in the page
   alternates: true, // underlines, dots and margin bars showing
   panel: false, // alternatives panel open
   overflow: false,
