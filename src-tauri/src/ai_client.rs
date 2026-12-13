@@ -701,17 +701,7 @@ impl AIClient {
         let selected_model = self
             .settings
             .ai_model_for(id)
-            .unwrap_or_else(|| {
-                let def = id.default_model();
-                if !def.is_empty() && models.iter().any(|m| m.id == def) {
-                    def.to_string()
-                } else {
-                    models
-                        .first()
-                        .map(|m| m.id.clone())
-                        .unwrap_or_else(|| def.to_string())
-                }
-            });
+            .unwrap_or_else(|| default_cli_model(id, &models));
         ProviderStatus {
             id,
             name: id.display_name().into(),
@@ -1059,6 +1049,15 @@ impl AIClient {
                 .into_iter()
                 .next()
                 .unwrap_or_default(),
+            ProviderId::GrokCli => {
+                let probed = self.cached_or_fresh_probes().await.grok.models;
+                let models = if probed.is_empty() {
+                    provider.curated_models()
+                } else {
+                    annotate_models(provider, probed)
+                };
+                default_cli_model(provider, &models)
+            }
             ProviderId::Custom => {
                 let creds = Arc::clone(&self.credentials);
                 tokio::task::spawn_blocking(move || {
@@ -1686,6 +1685,29 @@ fn words_of_error(error: &Value, key: Option<&str>) -> Option<String> {
     }
 }
 
+/// Picks the default model for a CLI provider when the user has not explicitly saved one.
+/// For Grok CLI, Cursor-managed sessions expose fast high-precision writing models alongside
+/// `grok-4.7` (which is ~2.7x slower via CLI and can time out on long trims), so prefer
+/// `gpt-6.1-terra` or `gpt-6-luna` when present and fall back to `default` for direct xAI.
+fn default_cli_model(id: ProviderId, models: &[ModelOption]) -> String {
+    if id == ProviderId::GrokCli {
+        for preferred in ["gpt-6.1-terra", "gpt-6-luna"] {
+            if let Some(found) = models.iter().find(|m| m.id == preferred) {
+                return found.id.clone();
+            }
+        }
+    }
+    let def = id.default_model();
+    if !def.is_empty() && models.iter().any(|m| m.id == def) {
+        def.to_string()
+    } else {
+        models
+            .first()
+            .map(|m| m.id.clone())
+            .unwrap_or_else(|| def.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1941,5 +1963,39 @@ mod tests {
             make(ProviderId::Openrouter, true),
         ];
         assert_eq!(pick_auto_provider(&list2), Some(ProviderId::Openrouter));
+    }
+
+    #[test]
+    fn grok_cli_default_prefers_fast_recommended_model_when_available() {
+        let cursor_models = vec![
+            ModelOption::new("default", "Account default"),
+            ModelOption::new("grok-4.7", "grok-4.7 (default)"),
+            ModelOption::new("gpt-6-luna", "gpt-6-luna"),
+            ModelOption::new("gpt-6.1-terra", "gpt-6.1-terra"),
+        ];
+        assert_eq!(
+            default_cli_model(ProviderId::GrokCli, &cursor_models),
+            "gpt-6.1-terra"
+        );
+
+        let luna_only = vec![
+            ModelOption::new("default", "Account default"),
+            ModelOption::new("grok-4.7", "grok-4.7"),
+            ModelOption::new("gpt-6-luna", "gpt-6-luna"),
+        ];
+        assert_eq!(
+            default_cli_model(ProviderId::GrokCli, &luna_only),
+            "gpt-6-luna"
+        );
+
+        let xai_only = vec![
+            ModelOption::new("default", "Account default"),
+            ModelOption::new("grok-4.7", "Grok 4.7"),
+            ModelOption::new("grok-4.6", "Grok 4.6"),
+        ];
+        assert_eq!(
+            default_cli_model(ProviderId::GrokCli, &xai_only),
+            "default"
+        );
     }
 }
