@@ -33,6 +33,7 @@ const shim = {
     return null;
   },
   'settings.open': () => null,
+  'theme.get': () => null,
   // A stand-in for the AI when running without the desktop shell.
   'ai.start': ({ id }) => {
     const pieces = ['first idea\n', 'second ', 'idea\n', 'third idea\n', 'fourth idea\n', 'fifth idea\n'];
@@ -82,6 +83,8 @@ async function invokeTauri(method, params = {}) {
       return invoke('settings_set', { changes: params });
     case 'settings.open':
       return invoke('settings_window_open');
+    case 'theme.get':
+      return invoke('theme_get');
     case 'clipboard.write':
       return invoke('clipboard_write', { text: params.text, html: params.html ?? null });
     case 'browser.open':
@@ -127,6 +130,7 @@ if (inTauri && typeof listen === 'function') {
   listen('proofwrite://menu-command', (event) => emitLocal('menu.command', event.payload));
   listen('proofwrite://file-opened', (event) => emitLocal('file.opened', event.payload));
   listen('proofwrite://settings-changed', (event) => emitLocal('settings.changed', event.payload));
+  listen('proofwrite://theme-changed', (event) => emitLocal('theme.changed', event.payload));
   listen('proofwrite://ask-save', async (event) => {
     const requestId = event.payload?.requestId;
     if (!requestId) return;

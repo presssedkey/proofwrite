@@ -1,5 +1,8 @@
+import { applyTheme } from './theme.js';
+
 const tauri = globalThis.__TAURI__;
 const invoke = tauri?.core?.invoke;
+const listen = tauri?.event?.listen;
 const currentWindow = tauri?.window?.getCurrentWindow?.();
 
 // Title & Provider custom dropdown
@@ -45,6 +48,8 @@ const setupDownloadLink = document.getElementById('setup-download-link');
 
 // Footer
 const soundToggle = document.getElementById('sound-toggle');
+const omarchyThemeRow = document.getElementById('omarchy-theme-row');
+const omarchyThemeToggle = document.getElementById('omarchy-theme-toggle');
 
 const LIVE_CLI_MODEL_PROVIDERS = new Set(['antigravity-cli', 'gemini-cli', 'grok-cli']);
 
@@ -664,6 +669,11 @@ function render() {
   if (!snapshot) return;
 
   soundToggle.checked = Boolean(snapshot.sound);
+  if (omarchyThemeRow && omarchyThemeToggle) {
+    const showOmarchy = Boolean(snapshot.omarchyAvailable);
+    omarchyThemeRow.hidden = !showOmarchy;
+    omarchyThemeToggle.checked = Boolean(snapshot.omarchyTheme);
+  }
 
   const { ready, inactive } = sortedProviders();
   if (!selectedId || !providerById(selectedId)) {
@@ -1210,6 +1220,25 @@ soundToggle.addEventListener('change', async () => {
     setNote(testNote, String(err), 'error');
   }
 });
+
+omarchyThemeToggle?.addEventListener('change', async () => {
+  if (!invoke) return;
+  try {
+    snapshot = await invoke('settings_save_omarchy_theme', { enabled: omarchyThemeToggle.checked });
+    render();
+  } catch (err) {
+    setNote(testNote, String(err), 'error');
+  }
+});
+
+if (invoke) {
+  invoke('theme_get')
+    .then((palette) => applyTheme(document.documentElement, palette))
+    .catch(() => {});
+}
+if (typeof listen === 'function') {
+  listen('proofwrite://theme-changed', (event) => applyTheme(document.documentElement, event.payload));
+}
 
 window.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'w') {

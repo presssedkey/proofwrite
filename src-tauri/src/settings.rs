@@ -96,6 +96,16 @@ impl AppSettings {
             .unwrap_or(true)
     }
 
+    pub fn omarchy_theme_enabled(&self) -> bool {
+        self.data
+            .lock()
+            .unwrap()
+            .interface
+            .get("omarchyTheme")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+    }
+
     pub fn text_size(&self) -> f64 {
         self.data
             .lock()

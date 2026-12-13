@@ -61,6 +61,8 @@ pub struct SettingsSnapshot {
     pub custom_address_placeholder: String,
     pub custom_automatic_format_title: String,
     pub sound: bool,
+    pub omarchy_available: bool,
+    pub omarchy_theme: bool,
     pub shortcut_hint: String,
 }
 
@@ -685,6 +687,8 @@ impl AIClient {
             custom_address_placeholder: env_custom_addr,
             custom_automatic_format_title: format!("Automatic: {}", auto_wire.title()),
             sound,
+            omarchy_available: crate::omarchy::is_available(),
+            omarchy_theme: self.settings.omarchy_theme_enabled(),
             shortcut_hint: SETTINGS_SHORTCUT.to_string(),
         }
     }

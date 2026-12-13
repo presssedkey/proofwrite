@@ -1,4 +1,5 @@
 import { native } from './native.js';
+import { applyTheme } from './theme.js';
 import { ui } from './state.js';
 import { commands } from './commands.js';
 import { createEditor } from './editor/editor.js';
@@ -67,10 +68,12 @@ document.documentElement.spellcheck = false;
 // Start as the app was left, with the document the shell has for this window. The controls
 // stay out of sight until this is known, so that none of them flashes by on the way into
 // read mode.
-const [saved, start] = await Promise.all([
+const [saved, start, initialTheme] = await Promise.all([
   native.call('settings.get').catch(() => ({})),
   native.call('doc.start').catch(() => ({ kind: 'welcome' })),
+  native.call('theme.get').catch(() => null),
 ]);
+applyTheme(document.documentElement, initialTheme);
 ui.set(Object.fromEntries(REMEMBERED.filter((name) => typeof saved?.[name] === 'boolean').map((name) => [name, saved[name]])));
 if (typeof saved?.textSize === 'number') applyTextSize(saved.textSize);
 ui.paint();
@@ -110,6 +113,7 @@ native.on('settings.changed', ({ sound, textSize: nextSize }) => {
   if (typeof sound === 'boolean') ui.set({ sound });
   if (typeof nextSize === 'number') applyTextSize(nextSize);
 });
+native.on('theme.changed', (palette) => applyTheme(document.documentElement, palette));
 
 // Undo is the document's own: the browser's history knows nothing of groups.
 commands.register('undo', () => editor.undo());

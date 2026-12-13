@@ -5,6 +5,7 @@ pub mod credentials;
 pub mod files;
 pub mod menu;
 pub mod oauth;
+pub mod omarchy;
 pub mod providers;
 pub mod settings;
 
@@ -16,6 +17,7 @@ use crate::menu::{
     active_document_label, build_menu, populate_recents_submenu, sync_menu_state, sync_zoom_menu,
     MenuHandles,
 };
+use crate::omarchy::OmarchyPalette;
 use crate::providers::{is_allowed_settings_url, ModelOption, ProviderId};
 use crate::settings::AppSettings;
 use serde::{Deserialize, Serialize};
@@ -37,8 +39,39 @@ use uuid::Uuid;
 const PAGE_BG: Color = Color(5, 10, 28, 255);
 const DEFAULT_WIDTH: f64 = 1280.0;
 const DEFAULT_HEIGHT: f64 = 840.0;
-const MIN_WIDTH: f64 = 720.0;
+const MIN_WIDTH: f64 = 420.0;
 const MIN_HEIGHT: f64 = 480.0;
+
+fn active_omarchy_palette(settings: &AppSettings) -> Option<OmarchyPalette> {
+    if settings.omarchy_theme_enabled() {
+        omarchy::load_current_palette()
+    } else {
+        None
+    }
+}
+
+fn window_chrome_theme(palette: Option<&OmarchyPalette>) -> (Color, Theme) {
+    if let Some(p) = palette {
+        let bg = omarchy::hex_to_color(&p.background).unwrap_or(PAGE_BG);
+        let theme = if omarchy::is_light_hex(&p.background) {
+            Theme::Light
+        } else {
+            Theme::Dark
+        };
+        (bg, theme)
+    } else {
+        (PAGE_BG, Theme::Dark)
+    }
+}
+
+fn sync_windows_theme(app: &AppHandle, palette: Option<&OmarchyPalette>) {
+    let (bg, theme) = window_chrome_theme(palette);
+    for (_, window) in app.webview_windows() {
+        let _ = window.set_background_color(Some(bg));
+        let _ = window.set_theme(Some(theme));
+    }
+    let _ = app.emit("proofwrite://theme-changed", palette);
+}
 
 #[derive(Debug, Clone)]
 pub enum DocumentStart {
@@ -304,12 +337,15 @@ fn open_document_window(app: &AppHandle, start: DocumentStart) -> tauri::Result<
 
     state.documents.lock().unwrap().insert(label.clone(), doc_state);
 
+    let palette = active_omarchy_palette(&state.settings);
+    let (bg, theme) = window_chrome_theme(palette.as_ref());
+
     let mut builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
         .title(&title)
         .inner_size(DEFAULT_WIDTH, DEFAULT_HEIGHT)
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
-        .background_color(PAGE_BG)
-        .theme(Some(Theme::Dark))
+        .background_color(bg)
+        .theme(Some(theme))
         .visible(true)
         .focused(true);
 
@@ -320,6 +356,10 @@ fn open_document_window(app: &AppHandle, start: DocumentStart) -> tauri::Result<
     }
 
     let window = builder.build()?;
+    #[cfg(target_os = "linux")]
+    {
+        let _ = window.hide_menu();
+    }
     let _ = window.set_focus();
 
     Ok(window)
@@ -469,19 +509,27 @@ fn open_settings_window(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     }
 
+    let state = app.state::<AppState>();
+    let palette = active_omarchy_palette(&state.settings);
+    let (bg, theme) = window_chrome_theme(palette.as_ref());
+
     let builder =
         WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
             .title("Settings")
             .inner_size(450.0, 410.0)
             .min_inner_size(400.0, 320.0)
-            .resizable(true)
+            .resizable(cfg!(not(target_os = "linux")))
             .minimizable(false)
             .maximizable(false)
-            .background_color(PAGE_BG)
-            .theme(Some(Theme::Dark))
+            .background_color(bg)
+            .theme(Some(theme))
             .center();
 
     let window = builder.build()?;
+    #[cfg(target_os = "linux")]
+    {
+        let _ = window.hide_menu();
+    }
     let _ = window.set_focus();
     Ok(())
 }
@@ -1246,6 +1294,11 @@ async fn settings_save_ai(
 }
 
 #[tauri::command]
+fn theme_get(state: State<'_, AppState>) -> Option<OmarchyPalette> {
+    active_omarchy_palette(&state.settings)
+}
+
+#[tauri::command]
 async fn settings_save_sound(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -1255,6 +1308,20 @@ async fn settings_save_sound(
     patch.insert("sound".into(), json!(sound));
     state.settings.update_interface(patch);
     let _ = app.emit("proofwrite://settings-changed", json!({ "sound": sound }));
+    Ok(state.ai.settings_snapshot().await)
+}
+
+#[tauri::command]
+async fn settings_save_omarchy_theme(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> Result<SettingsSnapshot, String> {
+    let mut patch = HashMap::new();
+    patch.insert("omarchyTheme".into(), json!(enabled));
+    state.settings.update_interface(patch);
+    let palette = active_omarchy_palette(&state.settings);
+    sync_windows_theme(&app, palette.as_ref());
     Ok(state.ai.settings_snapshot().await)
 }
 
@@ -1336,6 +1403,8 @@ pub fn run() {
             settings_save_key,
             settings_save_ai,
             settings_save_sound,
+            settings_save_omarchy_theme,
+            theme_get,
             ai_list_models,
             ai_list_models_for,
             ai_test_connection,
@@ -1355,6 +1424,26 @@ pub fn run() {
                 let snapshot = ai_preload.settings_snapshot_fresh().await;
                 emit_ai_ready(&app_preload, snapshot.effective_ready);
             });
+
+            #[cfg(target_os = "linux")]
+            {
+                let app_theme = handle.clone();
+                let settings_theme = Arc::clone(&state.settings);
+                tauri::async_runtime::spawn(async move {
+                    let mut last = active_omarchy_palette(&settings_theme);
+                    let mut interval =
+                        tokio::time::interval(std::time::Duration::from_secs(2));
+                    interval.tick().await;
+                    loop {
+                        interval.tick().await;
+                        let current = active_omarchy_palette(&settings_theme);
+                        if current != last {
+                            last = current.clone();
+                            sync_windows_theme(&app_theme, current.as_ref());
+                        }
+                    }
+                });
+            }
 
             app.on_menu_event(|app, event| {
                 let id = event.id().as_ref();
