@@ -557,17 +557,15 @@ async function callCliModel({ provider, model, request }) {
   }
 
   if (provider === 'grok-cli') {
-    const effectiveSystem = systemPrompt || 'You are a concise writing assistant. Reply directly with only what the user asked for.';
     const args = [
       '--output-format', 'stream-json',
       '--include-partial-messages',
       '--no-memory', '--no-plan', '--no-subagents', '--disable-web-search',
       '--tools', '',
-      '--system-prompt-override', effectiveSystem,
     ];
     if (model.trim() && model.trim().toLowerCase() !== 'default') args.push('-m', model.trim());
-    if (request.schema) args.push('--json-schema', JSON.stringify(request.schema));
-    args.push('-p', userPrompt);
+    if (request.effort) args.push('--reasoning-effort', request.effort);
+    args.push('-p', combinedPrompt);
     const { code, stdout, stderr } = await runSubprocess('grok', args);
     const latencyMs = Math.round(performance.now() - began);
     let deltas = '';

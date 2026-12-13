@@ -1399,13 +1399,15 @@ where
         .ok_or_else(|| "Grok CLI was not found. Install it or switch provider in Settings.".to_string())?;
 
     let (system_prompt, user_prompt) = build_prompts(asked);
-    let effective_system = if system_prompt.is_empty() {
-        "You are a concise writing assistant. Reply directly with only what the user asked for."
-            .to_string()
+    let combined_prompt = if system_prompt.is_empty() {
+        user_prompt
     } else {
-        system_prompt
+        format!("{system_prompt}\n\n---\n\n{user_prompt}")
     };
 
+    // Omit `--system-prompt-override` and `--json-schema`: Cursor-managed Grok CLI sessions
+    // ignore system-prompt overrides and reject `--json-schema` outright. `build_prompts`
+    // already embeds both the system instructions and the JSON schema inside `combined_prompt`.
     let mut cmd = Command::new(&bin);
     cmd.args([
         "--output-format",
@@ -1417,20 +1419,16 @@ where
         "--disable-web-search",
         "--tools",
         "",
-        "--system-prompt-override",
-        &effective_system,
     ]);
 
     let trimmed_model = model.trim();
     if !trimmed_model.is_empty() && !trimmed_model.eq_ignore_ascii_case("default") {
         cmd.args(["-m", trimmed_model]);
     }
-    if let Some(schema) = &asked.schema {
-        if let Ok(written) = serde_json::to_string(schema) {
-            cmd.args(["--json-schema", &written]);
-        }
+    if let Some(effort) = asked.effort.as_deref() {
+        cmd.args(["--reasoning-effort", effort]);
     }
-    cmd.args(["-p", &user_prompt]);
+    cmd.args(["-p", &combined_prompt]);
 
     let mut child = cmd
         .env("PATH", creds.effective_path())
