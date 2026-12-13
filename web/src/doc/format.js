@@ -603,6 +603,35 @@ export function plainText(state, { withoutGhost = false, headingMarker = true, m
   return trimBlankLines(lines.join('\n'));
 }
 
+/**
+ * The document as clean semantic HTML (headings, paragraphs, strong, em) for pasting into
+ * rich editors, without editor marks, overflow, or ghosted runs.
+ */
+export function richHtml(state, { withoutGhost = true } = {}) {
+  const parts = [];
+  for (const block of trimBlankBlocks(htmlToBlocks(state.html))) {
+    if (block.kind === 'blank') continue;
+    const pieces = blockPieces(block, { withoutGhost });
+    if (!pieces.some((piece) => piece.text)) continue;
+    // Merge adjacent pieces with identical emphasis so group/ghost boundaries leave clean tags.
+    const merged = [];
+    for (const piece of pieces) {
+      if (!piece.text) continue;
+      const last = merged[merged.length - 1];
+      if (last && Boolean(last.bold) === Boolean(piece.bold) && Boolean(last.italic) === Boolean(piece.italic)) {
+        last.text += piece.text;
+      } else {
+        merged.push({ text: piece.text, bold: Boolean(piece.bold), italic: Boolean(piece.italic) });
+      }
+    }
+    const inner = merged.map(styledText).join('');
+    if (!inner) continue;
+    const tag = block.kind === 'h' ? `h${Math.max(1, Math.min(6, block.level || 1))}` : 'p';
+    parts.push(`<${tag}>${inner}</${tag}>`);
+  }
+  return parts.join('\n');
+}
+
 // --- the name a file is offered ------------------------------------------------------------
 
 const NAME_MOST = 80;

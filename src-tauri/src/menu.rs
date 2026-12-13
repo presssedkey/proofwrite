@@ -83,8 +83,14 @@ pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Men
     #[cfg(not(target_os = "macos"))]
     let (undo_accel, redo_accel): (Option<&str>, Option<&str>) = (None, None);
 
+    #[cfg(target_os = "macos")]
+    let copy_html_accel = Some("Cmd+Shift+C");
+    #[cfg(not(target_os = "macos"))]
+    let copy_html_accel: Option<&str> = None;
+
     let undo = MenuItem::with_id(app, "cmd:undo", "Undo", false, undo_accel)?;
     let redo = MenuItem::with_id(app, "cmd:redo", "Redo", false, redo_accel)?;
+    let copy_html = MenuItem::with_id(app, "cmd:copy-html", "Copy as HTML", true, copy_html_accel)?;
 
     let edit_menu = Submenu::with_items(
         app,
@@ -96,6 +102,7 @@ pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Men
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::cut(app, None)?,
             &PredefinedMenuItem::copy(app, None)?,
+            &copy_html,
             &PredefinedMenuItem::paste(app, None)?,
             &PredefinedMenuItem::select_all(app, None)?,
         ],

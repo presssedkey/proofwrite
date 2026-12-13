@@ -19,6 +19,7 @@ export const SHORTCUTS = [
   { keys: 'Ctrl+U', command: 'source', label: 'The piece as Markdown, and its file', feature: true },
   { keys: 'Ctrl+S', command: 'save', label: 'Save' },
   { keys: 'Ctrl+O', command: 'open', label: 'Open' },
+  { keys: 'Ctrl+Shift+C', command: 'copy-html', label: 'Copy as HTML' },
   { keys: 'Ctrl+Shift+P', command: 'post', label: 'Post to X' },
   { keys: 'Ctrl+?', command: 'shortcuts', label: 'Keyboard shortcuts' },
 ];

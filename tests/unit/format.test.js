@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { htmlToBlocks, blocksToHtml, blocksToMarkdown, markdownToBlocks, serialize, readable, sourceLines, parse, plainText, suggestedName } from '../../web/src/doc/format.js';
+import { htmlToBlocks, blocksToHtml, blocksToMarkdown, markdownToBlocks, serialize, readable, sourceLines, parse, plainText, richHtml, suggestedName } from '../../web/src/doc/format.js';
 import { sampleState } from '../../web/src/sample.js';
 import { isId, newId } from '../../web/src/doc/ids.js';
 
@@ -393,6 +393,33 @@ test('plainText leaves out a heading with nothing left in it, mark and all', () 
   };
   assert.equal(plainText(state, { withoutGhost: true }), 'The piece.\n\n## Kept');
   assert.equal(plainText(state), '# A title set aside\n\nThe piece.\n\n## Dropped. Kept');
+});
+
+// --- rich HTML ----------------------------------------------------------------------------
+
+test('richHtml renders clean semantic headings, paragraphs, bold, and italic without ghosted runs or editor marks', () => {
+  const state = {
+    html:
+      '<p><br></p>' +
+      '<p># <span data-vid="aaaaaaa">Title</span> &amp; <em>italic</em></p>' +
+      '<p><br></p>' +
+      '<p>Keep <strong><span data-vid="bbbbbbb">bold</span></strong><strong> text</strong> and <strong><em>both</em></strong>. <span data-ghost>Drop this.</span></p>' +
+      '<p><br></p>' +
+      '<p>## <span data-ghost>Gone heading</span></p>' +
+      '<p><br></p>' +
+      '<p><span data-ghost>Honestly, </span>it &lt;works&gt;.</p>',
+    groups: {},
+    overflow: 'not included',
+  };
+  assert.equal(
+    richHtml(state),
+    '<h1>Title &amp; <em>italic</em></h1>\n<p>Keep <strong>bold text</strong> and <strong><em>both</em></strong>.</p>\n<p>It &lt;works&gt;.</p>',
+  );
+});
+
+test('richHtml returns empty string for blank or wholly ghosted documents', () => {
+  assert.equal(richHtml({ html: '<p><br></p>', groups: {}, overflow: '' }), '');
+  assert.equal(richHtml({ html: '<p><span data-ghost>All gone</span></p>', groups: {}, overflow: '' }), '');
 });
 
 // --- size -----------------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 // Sharing (design spec 6.11). Post to X hands the piece to X's compose window. The LinkedIn
 // button is there to be chased: it cannot be pressed.
 
-import { plainText } from '../doc/format.js';
+import { plainText, richHtml } from '../doc/format.js';
 import { isNear, fleeTo } from '../fx/flee.js';
 
 const COMPOSE = 'https://x.com/intent/post';
@@ -22,9 +22,12 @@ export function initSharing({ editor, ui, commands, native, tooltips, sound, exp
   // --- Post to X ----------------------------------------------------------------------------
 
   const x = document.getElementById('post-x');
+  const sourceButton = document.getElementById('open-source');
+  const wordcount = document.getElementById('wordcount');
   // The piece as it reads: no heading mark, nothing ghosted, nothing from the overflow. While
   // a trim is out, the piece does not have the trim's cuts either.
-  const piece = () => plainText(trimmed() ?? editor.getState(), { withoutGhost: true, headingMarker: false });
+  const current = () => trimmed() ?? editor.getState();
+  const piece = () => plainText(current(), { withoutGhost: true, headingMarker: false });
 
   async function post() {
     const text = piece();
@@ -38,9 +41,28 @@ export function initSharing({ editor, ui, commands, native, tooltips, sound, exp
     tooltips.say(x, TOO_LONG);
   }
 
+  async function copyHtml() {
+    const state = current();
+    const html = richHtml(state, { withoutGhost: true });
+    const text = plainText(state, { withoutGhost: true, headingMarker: false });
+    if (!html) return;
+    await native.call('clipboard.write', { text, html });
+    const anchor = ui.get('read') || ui.get('typing') ? wordcount : sourceButton;
+    tooltips.say(anchor, 'Copied as HTML.', 2000);
+  }
+
   commands.register('post', () => post().catch((reason) => tooltips.say(x, `Not posted: ${reason.message}.`)), {
     enabled: () => piece() !== '',
   });
+  commands.register(
+    'copy-html',
+    () =>
+      copyHtml().catch((reason) => {
+        const anchor = ui.get('read') || ui.get('typing') ? wordcount : sourceButton;
+        tooltips.say(anchor, `Not copied: ${reason.message}.`);
+      }),
+    { enabled: () => piece() !== '' },
+  );
   x.addEventListener('click', () => commands.run('post'));
 
   // --- the LinkedIn button ------------------------------------------------------------------

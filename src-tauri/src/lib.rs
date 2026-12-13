@@ -862,10 +862,12 @@ fn settings_set(app: AppHandle, state: State<'_, AppState>, changes: HashMap<Str
 }
 
 #[tauri::command]
-fn clipboard_write(app: AppHandle, text: String) -> Result<(), String> {
-    app.clipboard()
-        .write_text(text)
-        .map_err(|e| format!("the text could not be copied: {e}"))
+fn clipboard_write(app: AppHandle, text: String, html: Option<String>) -> Result<(), String> {
+    let result = match html {
+        Some(markup) => app.clipboard().write_html(markup, Some(text)),
+        None => app.clipboard().write_text(text),
+    };
+    result.map_err(|e| format!("the text could not be copied: {e}"))
 }
 
 #[tauri::command]

@@ -42,7 +42,19 @@ const shim = {
   },
   'ai.cancel': () => null,
   'ai.model': () => ({ model: null, ready: true }),
-  'clipboard.write': ({ text }) => navigator.clipboard.writeText(text).then(() => null),
+  'clipboard.write': async ({ text, html }) => {
+    if (html && typeof ClipboardItem === 'function' && navigator.clipboard?.write) {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' }),
+        }),
+      ]);
+      return null;
+    }
+    await navigator.clipboard.writeText(text);
+    return null;
+  },
   'browser.open': ({ url }) => {
     window.open(url, '_blank', 'noopener');
     return null;
@@ -71,7 +83,7 @@ async function invokeTauri(method, params = {}) {
     case 'settings.open':
       return invoke('settings_window_open');
     case 'clipboard.write':
-      return invoke('clipboard_write', { text: params.text });
+      return invoke('clipboard_write', { text: params.text, html: params.html ?? null });
     case 'browser.open':
       return invoke('browser_open', { url: params.url });
     case 'doc.start':
