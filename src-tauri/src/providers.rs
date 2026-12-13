@@ -19,6 +19,7 @@ pub enum ProviderId {
     Deepseek,
     Moonshot,
     Zai,
+    Builtin,
     Ollama,
     Lmstudio,
     Custom,
@@ -41,6 +42,7 @@ impl ProviderId {
             ProviderId::Deepseek => "deepseek",
             ProviderId::Moonshot => "moonshot",
             ProviderId::Zai => "zai",
+            ProviderId::Builtin => "builtin",
             ProviderId::Ollama => "ollama",
             ProviderId::Lmstudio => "lmstudio",
             ProviderId::Custom => "custom",
@@ -63,6 +65,7 @@ impl ProviderId {
             "deepseek" => Some(Self::Deepseek),
             "moonshot" | "kimi" => Some(Self::Moonshot),
             "zai" | "z-ai" | "zhipu" | "glm" => Some(Self::Zai),
+            "builtin" | "built-in" | "offline" => Some(Self::Builtin),
             "ollama" => Some(Self::Ollama),
             "lmstudio" | "lm-studio" => Some(Self::Lmstudio),
             "custom" => Some(Self::Custom),
@@ -86,6 +89,7 @@ impl ProviderId {
             ProviderId::Deepseek => "DeepSeek",
             ProviderId::Moonshot => "Moonshot / Kimi",
             ProviderId::Zai => "Z.ai / GLM",
+            ProviderId::Builtin => "Built-in",
             ProviderId::Ollama => "Ollama",
             ProviderId::Lmstudio => "LM Studio",
             ProviderId::Custom => "Custom endpoint",
@@ -108,6 +112,7 @@ impl ProviderId {
             ProviderId::Deepseek => "DeepSeek",
             ProviderId::Moonshot => "Kimi",
             ProviderId::Zai => "GLM",
+            ProviderId::Builtin => "private, works offline",
             ProviderId::Ollama => "localhost:11434",
             ProviderId::Lmstudio => "localhost:1234",
             ProviderId::Custom => "OpenAI or Anthropic",
@@ -126,7 +131,10 @@ impl ProviderId {
     }
 
     pub fn is_local(self) -> bool {
-        matches!(self, ProviderId::Ollama | ProviderId::Lmstudio)
+        matches!(
+            self,
+            ProviderId::Builtin | ProviderId::Ollama | ProviderId::Lmstudio
+        )
     }
 
     pub fn default_base_url(self) -> Option<&'static str> {
@@ -160,6 +168,7 @@ impl ProviderId {
             ProviderId::Deepseek => "deepseek-v4",
             ProviderId::Moonshot => "kimi-k3.1-pro",
             ProviderId::Zai => "glm-5.3",
+            ProviderId::Builtin => "",
             ProviderId::Ollama => "",
             ProviderId::Lmstudio => "",
             ProviderId::Custom => "glm-5.3",

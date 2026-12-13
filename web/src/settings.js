@@ -36,6 +36,12 @@ const formatPicker = document.getElementById('format-picker');
 const formatTrigger = document.getElementById('format-trigger');
 const formatTriggerName = document.getElementById('format-trigger-name');
 const formatMenu = document.getElementById('format-menu');
+const setupBuiltinBlock = document.getElementById('setup-builtin-block');
+const builtinTiersEl = document.getElementById('builtin-tiers');
+const builtinProgressEl = document.getElementById('builtin-progress');
+const builtinProgressBar = builtinProgressEl?.querySelector('.download-bar') ?? null;
+const builtinProgressFill = document.getElementById('builtin-progress-fill');
+const builtinProgressText = document.getElementById('builtin-progress-text');
 const setupKeyBlock = document.getElementById('setup-key-block');
 const setupKeyLabel = document.getElementById('setup-key-label');
 const setupHelpLink = document.getElementById('setup-help-link');
@@ -75,6 +81,8 @@ let showAllModels = false;
 let formatMenuOpen = false;
 let focusedFormatIdx = -1;
 let selectedCustomFormat = '';
+let selectedBuiltinTierId = '';
+let builtinDownload = null;
 let formatOptions = [
   { value: '', label: 'Automatic: OpenAI-style' },
   { value: 'openai', label: 'OpenAI-style' },
@@ -166,11 +174,12 @@ function returnToReadyProvider() {
 }
 
 function setupBucket(p) {
-  if (p.id === 'openrouter') return 0;
-  if (p.group === 'subscription') return 1;
-  if (p.id === 'custom') return 4;
-  if (p.group === 'local') return 3;
-  return 2;
+  if (p.id === 'builtin') return 0;
+  if (p.id === 'openrouter') return 1;
+  if (p.group === 'subscription') return 2;
+  if (p.id === 'custom') return 5;
+  if (p.group === 'local') return 4;
+  return 3;
 }
 
 function sortedProviders() {
@@ -184,11 +193,137 @@ function sortedProviders() {
 }
 
 function setupHintFor(p) {
+  if (p.id === 'builtin') return 'offline';
   if (p.group === 'subscription') return 'CLI login';
   if (p.id === 'openrouter') return 'browser sign-in';
   if (p.id === 'custom') return 'custom URL';
   if (p.group === 'local') return 'local';
   return 'API key';
+}
+
+function builtinInfo() {
+  return snapshot?.builtin ?? null;
+}
+
+function builtinTiers() {
+  return builtinInfo()?.tiers ?? [];
+}
+
+function isBuiltinDownloading() {
+  return Boolean(
+    builtinDownload &&
+      (builtinDownload.stage === 'downloading' || builtinDownload.stage === 'verifying'),
+  );
+}
+
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 MB';
+  if (bytes < 100_000_000) return `${Math.round(bytes / 1_000_000)} MB`;
+  return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
+}
+
+function ensureSelectedBuiltinTier({ preferUninstalled = false } = {}) {
+  const tiers = builtinTiers();
+  if (!tiers.length) return null;
+  if (selectedBuiltinTierId && tiers.some((t) => t.id === selectedBuiltinTierId)) {
+    return tiers.find((t) => t.id === selectedBuiltinTierId);
+  }
+  const info = builtinInfo();
+  if (info?.activeDownloadId && tiers.some((t) => t.id === info.activeDownloadId)) {
+    selectedBuiltinTierId = info.activeDownloadId;
+    return tiers.find((t) => t.id === selectedBuiltinTierId);
+  }
+  if (preferUninstalled) {
+    const missing = tiers.find((t) => !t.installed);
+    if (missing) {
+      selectedBuiltinTierId = missing.id;
+      return missing;
+    }
+  }
+  const rec = tiers.find((t) => t.id === info?.recommendedTierId) ?? tiers[0];
+  selectedBuiltinTierId = rec.id;
+  return rec;
+}
+
+function renderBuiltinProgress() {
+  const active = isBuiltinDownloading();
+  builtinProgressEl.hidden = !active;
+  if (!active || !builtinDownload) return;
+
+  const tier = builtinTiers().find((t) => t.id === builtinDownload.modelId);
+  const label = tier?.name ?? 'model';
+  if (builtinDownload.stage === 'verifying') {
+    builtinProgressFill.style.width = '100%';
+    builtinProgressBar?.setAttribute('aria-valuenow', '100');
+    builtinProgressText.textContent = `Verifying ${label}…`;
+    return;
+  }
+
+  const total = builtinDownload.totalBytes || tier?.sizeBytes || 1;
+  const done = Math.min(builtinDownload.downloadedBytes || 0, total);
+  const pct = Math.max(0, Math.min(100, Math.round((done / total) * 100)));
+  builtinProgressFill.style.width = `${pct}%`;
+  builtinProgressBar?.setAttribute('aria-valuenow', String(pct));
+  builtinProgressText.textContent = `Downloading ${label}… ${pct}% (${formatBytes(done)} / ${formatBytes(total)})`;
+}
+
+function renderBuiltinSetup() {
+  const tiers = builtinTiers();
+  const chosen = ensureSelectedBuiltinTier({ preferUninstalled: editingActive });
+  const busy = isBuiltinDownloading();
+  const nodes = tiers.map((tier) => {
+    const selected = chosen?.id === tier.id;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.role = 'radio';
+    btn.className = `tier-card${selected ? ' is-selected' : ''}`;
+    btn.setAttribute('aria-checked', String(selected));
+    btn.disabled = busy;
+
+    const head = document.createElement('span');
+    head.className = 'tier-head';
+
+    const left = document.createElement('span');
+    left.className = 'tier-head-left';
+    const radio = document.createElement('span');
+    radio.className = 'tier-radio';
+    radio.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('span');
+    name.className = 'tier-name';
+    name.textContent = tier.name;
+    const model = document.createElement('span');
+    model.className = 'tier-model';
+    model.textContent = tier.modelName;
+    left.append(radio, name, model);
+
+    const size = document.createElement('span');
+    size.className = `tier-size${tier.installed ? ' is-installed' : ''}`;
+    size.textContent = tier.installed ? 'Installed' : tier.sizeLabel;
+    head.append(left, size);
+
+    const meta = document.createElement('span');
+    meta.className = 'tier-meta';
+    meta.append(document.createTextNode(tier.tagline));
+    if (tier.fitNote) {
+      meta.append(document.createTextNode(' · '));
+      const fit = document.createElement('span');
+      fit.className = `tier-fit${tier.recommended ? ' is-recommended' : ''}`;
+      fit.textContent = tier.fitNote;
+      meta.append(fit);
+    }
+
+    btn.append(head, meta);
+    btn.addEventListener('click', () => {
+      if (isBuiltinDownloading()) return;
+      selectedBuiltinTierId = tier.id;
+      setNote(setupNote, '');
+      render();
+    });
+    return btn;
+  });
+
+  builtinTiersEl.replaceChildren(...nodes);
+  renderBuiltinProgress();
 }
 
 function cleanModelLabel(m) {
@@ -592,7 +727,30 @@ function closeFormatMenu() {
 
 function syncSetupSubmitState(p) {
   if (!p) return;
-  if (p.id === 'openrouter') {
+  if (p.id === 'builtin') {
+    const info = builtinInfo();
+    const tier = ensureSelectedBuiltinTier({ preferUninstalled: editingActive });
+    if (isBuiltinDownloading()) {
+      setupSubmitBtn.disabled = true;
+      setupSubmitBtn.textContent =
+        builtinDownload?.stage === 'verifying' ? 'Verifying…' : 'Downloading…';
+    } else if (!info?.runtimeAvailable) {
+      setupSubmitBtn.disabled = true;
+      setupSubmitBtn.textContent = 'Unavailable in dev build';
+    } else if (tier?.installed) {
+      setupSubmitBtn.disabled = false;
+      setupSubmitBtn.textContent = `Use ${tier.name}`;
+    } else if (tier?.partialBytes > 0) {
+      setupSubmitBtn.disabled = false;
+      setupSubmitBtn.textContent = `Resume download (${tier.sizeLabel})`;
+    } else if (tier) {
+      setupSubmitBtn.disabled = false;
+      setupSubmitBtn.textContent = `Download & use (${tier.sizeLabel})`;
+    } else {
+      setupSubmitBtn.disabled = true;
+      setupSubmitBtn.textContent = 'Download';
+    }
+  } else if (p.id === 'openrouter') {
     setupSubmitBtn.disabled = false;
     setupSubmitBtn.textContent =
       showOpenRouterKey && setupKey.value.trim()
@@ -608,18 +766,25 @@ function syncSetupSubmitState(p) {
 }
 
 function renderSetupPanel(p) {
+  const isBuiltin = p.id === 'builtin';
   const isCustom = p.id === 'custom';
   const isOpenRouter = p.id === 'openrouter';
   const isApiKey = p.group === 'api' || p.group === 'custom';
-  const isLocal = p.group === 'local';
+  const isLocal = p.group === 'local' && !isBuiltin;
   const isCli = p.group === 'subscription';
 
+  setupBuiltinBlock.hidden = !isBuiltin;
   setupCustomBlock.hidden = !isCustom;
   setupKeyBlock.hidden = !(isApiKey || (isOpenRouter && showOpenRouterKey));
   setupKeyToggleBtn.hidden = !(isOpenRouter && !showOpenRouterKey);
-  setupCancelBtn.hidden = !(editingActive || Boolean(fallbackReadyId()));
+  setupCancelBtn.hidden = !((isBuiltin && isBuiltinDownloading()) || editingActive || Boolean(fallbackReadyId()));
+  setupCancelBtn.textContent = isBuiltin && isBuiltinDownloading() ? 'Cancel' : 'Nevermind';
 
-  if (isOpenRouter) {
+  if (isBuiltin) {
+    setupHelpLink.hidden = true;
+    setupDownloadLink.hidden = true;
+    renderBuiltinSetup();
+  } else if (isOpenRouter) {
     setupKeyLabel.textContent = 'API key';
     setupKey.placeholder = p.hasSavedKey ? 'Paste a new key' : 'Paste your OpenRouter key';
     setupHelpLink.hidden = false;
@@ -700,10 +865,13 @@ function render() {
   }
 
   const canEdit =
-    p.ready && !editingActive && (p.group === 'api' || p.group === 'custom' || p.id === 'openrouter');
+    p.ready &&
+    !editingActive &&
+    (p.group === 'api' || p.group === 'custom' || p.id === 'openrouter' || p.id === 'builtin');
   editProviderBtn.hidden = !canEdit;
-  editProviderBtn.textContent = p.id === 'custom' ? 'Edit' : 'Change key';
-  removeKeyBtn.hidden = !(p.ready && !editingActive && p.hasSavedKey);
+  editProviderBtn.textContent =
+    p.id === 'custom' ? 'Edit' : p.id === 'builtin' ? 'Other size' : 'Change key';
+  removeKeyBtn.hidden = !(p.ready && !editingActive && (p.hasSavedKey || p.id === 'builtin'));
   providerDetailLinks.hidden = editProviderBtn.hidden && removeKeyBtn.hidden;
 
   activePanel.hidden = showSetup;
@@ -837,6 +1005,53 @@ async function submitSetup() {
   setNote(setupNote, '');
 
   try {
+    if (p.id === 'builtin') {
+      const tier = ensureSelectedBuiltinTier({ preferUninstalled: editingActive });
+      if (!tier) return;
+      if (tier.installed) {
+        snapshot = await invoke('settings_save_provider_model', {
+          provider: 'builtin',
+          model: tier.id,
+        });
+        snapshot = await invoke('settings_select_provider', { provider: 'builtin' });
+        editingActive = false;
+        setNote(setupNote, '');
+        render();
+        return;
+      }
+
+      builtinDownload = {
+        modelId: tier.id,
+        stage: 'downloading',
+        downloadedBytes: tier.partialBytes || 0,
+        totalBytes: tier.sizeBytes,
+        message: null,
+      };
+      render();
+      try {
+        snapshot = await invoke('settings_download_local_model', { modelId: tier.id });
+        builtinDownload = null;
+        editingActive = false;
+        setNote(setupNote, '');
+        render();
+      } catch (err) {
+        builtinDownload = null;
+        const msg = String(err);
+        try {
+          snapshot = await invoke('settings_snapshot');
+        } catch {
+          // keep previous snapshot
+        }
+        render();
+        if (msg.toLowerCase().includes('cancelled')) {
+          setNote(setupNote, 'Download paused — you can resume anytime.');
+        } else {
+          setNote(setupNote, msg, 'error');
+        }
+      }
+      return;
+    }
+
     if (p.id === 'openrouter') {
       const typed = setupKey.value.trim();
       if (typed) {
@@ -925,6 +1140,22 @@ async function removeSavedKey() {
   if (!invoke || !p) return;
   setNote(testNote, '');
   try {
+    if (p.id === 'builtin') {
+      const modelId = p.selectedModel || currentModelId;
+      if (!modelId) return;
+      snapshot = await invoke('settings_delete_local_model', { modelId });
+      selectedBuiltinTierId = '';
+      editingActive = false;
+      const readyId = fallbackReadyId();
+      if (readyId && !providerById(selectedId)?.ready) {
+        selectedId = readyId;
+      }
+      render();
+      if (providerById(selectedId)?.ready) {
+        void refreshModelsForSelected();
+      }
+      return;
+    }
     snapshot = await invoke('settings_save_provider_key', { provider: p.id, key: null });
     editingActive = false;
     const readyId = fallbackReadyId();
@@ -1150,6 +1381,7 @@ providerTrigger.addEventListener('keydown', (e) => {
 // Panel interactions
 editProviderBtn.addEventListener('click', () => {
   editingActive = true;
+  if (selectedId === 'builtin') selectedBuiltinTierId = '';
   showOpenRouterKey = selectedId === 'openrouter';
   setupKey.value = '';
   setNote(setupNote, '');
@@ -1166,6 +1398,10 @@ setupKeyToggleBtn.addEventListener('click', () => {
 });
 
 setupCancelBtn.addEventListener('click', () => {
+  if (selectedId === 'builtin' && isBuiltinDownloading()) {
+    void invoke?.('settings_cancel_local_download');
+    return;
+  }
   if (editingActive) {
     editingActive = false;
     showOpenRouterKey = false;
@@ -1274,5 +1510,17 @@ window.addEventListener('keydown', (e) => {
     }
   }
 });
+
+if (typeof listen === 'function') {
+  void listen('proofwrite://local-model-progress', (event) => {
+    const payload = event?.payload;
+    if (!payload || !payload.modelId) return;
+    builtinDownload = payload;
+    if (selectedId === 'builtin') {
+      renderBuiltinProgress();
+      syncSetupSubmitState(providerById('builtin'));
+    }
+  });
+}
 
 void loadSnapshot({ initial: true, reloadModels: true });

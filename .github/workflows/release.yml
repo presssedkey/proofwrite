@@ -132,6 +132,15 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
+      - name: Cache static llama-server sidecar (macOS Universal)
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/binaries/proofwrite-llama-server-*-apple-darwin
+          key: llama-server-v1.1.1-macos-${{ hashFiles('scripts/build-llama-server.sh') }}
+
+      - name: Build static llama-server sidecar (macOS Universal)
+        run: scripts/build-llama-server.sh universal-apple-darwin
+
       - name: Prepare Apple signing & notarization environment
         id: apple_env
         env:
@@ -183,7 +192,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-        run: npm run build -- --target universal-apple-darwin --bundles app,dmg
+        run: npm run build -- --target universal-apple-darwin --bundles app,dmg -c src-tauri/tauri.local-ai.conf.json
 
       - name: Verify macOS signature & notarization
         if: steps.apple_env.outputs.signed == 'true'
@@ -245,16 +254,26 @@ jobs:
             librsvg2-dev \
             patchelf \
             xdg-utils \
-            rpm
+            rpm \
+            cmake
 
       - name: Install Node dependencies
         run: npm ci
+
+      - name: Cache static llama-server sidecar (Linux x86_64)
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/binaries/proofwrite-llama-server-x86_64-unknown-linux-gnu
+          key: llama-server-v1.1.1-linux-x86_64-${{ hashFiles('scripts/build-llama-server.sh') }}
+
+      - name: Build static llama-server sidecar (Linux x86_64)
+        run: scripts/build-llama-server.sh x86_64-unknown-linux-gnu
 
       - name: Build Linux bundles
         env:
           CI: 'true'
           APPIMAGE_EXTRACT_AND_RUN: '1'
-        run: npm run build -- --bundles deb,rpm,appimage
+        run: npm run build -- --bundles deb,rpm,appimage -c src-tauri/tauri.local-ai.conf.json
 
       - name: Collect Linux release artifacts
         run: |
@@ -284,7 +303,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: linux-binary
-          path: src-tauri/target/release/proofwrite
+          path: |
+            src-tauri/target/release/proofwrite
+            src-tauri/binaries/proofwrite-llama-server-x86_64-unknown-linux-gnu
           if-no-files-found: error
 
   build-arch:
@@ -305,6 +326,10 @@ jobs:
         run: |
           VERSION="${{ needs.verify.outputs.version }}"
           chmod +x arch-build/payload/proofwrite
+          if [ -f arch-build/payload/proofwrite-llama-server-x86_64-unknown-linux-gnu ]; then
+            mv arch-build/payload/proofwrite-llama-server-x86_64-unknown-linux-gnu arch-build/payload/proofwrite-llama-server
+            chmod +x arch-build/payload/proofwrite-llama-server
+          fi
           cp packaging/linux/proofwrite.desktop arch-build/payload/proofwrite.desktop
           cp src-tauri/icons/32x32.png arch-build/payload/icon-32.png
           cp src-tauri/icons/128x128.png arch-build/payload/icon-128.png

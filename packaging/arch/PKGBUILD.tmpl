@@ -18,6 +18,9 @@ options=('!strip' '!debug')
 
 package() {
   install -Dm755 "${startdir}/payload/proofwrite" "${pkgdir}/usr/bin/proofwrite"
+  if [ -f "${startdir}/payload/proofwrite-llama-server" ]; then
+    install -Dm755 "${startdir}/payload/proofwrite-llama-server" "${pkgdir}/usr/bin/proofwrite-llama-server"
+  fi
   install -Dm644 "${startdir}/payload/proofwrite.desktop" "${pkgdir}/usr/share/applications/proofwrite.desktop"
   install -Dm644 "${startdir}/payload/icon-32.png" "${pkgdir}/usr/share/icons/hicolor/32x32/apps/proofwrite.png"
   install -Dm644 "${startdir}/payload/icon-128.png" "${pkgdir}/usr/share/icons/hicolor/128x128/apps/proofwrite.png"

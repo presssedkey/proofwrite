@@ -4,6 +4,7 @@ use crate::cli_runner::{
     run_claude_cli, run_codex_cli, run_gemini_cli, run_grok_cli, CliProbe,
 };
 use crate::credentials::{Credentials, FoundKey, KeySource, KEY_NAMES};
+use crate::local_runtime::{BuiltinStatusSnapshot, LocalRuntime};
 use crate::providers::{annotate_models, ModelOption, ProviderId, ProviderStatus};
 use crate::settings::AppSettings;
 use futures_util::StreamExt;
@@ -64,6 +65,7 @@ pub struct SettingsSnapshot {
     pub omarchy_available: bool,
     pub omarchy_theme: bool,
     pub shortcut_hint: String,
+    pub builtin: BuiltinStatusSnapshot,
 }
 
 #[derive(Debug, Clone)]
@@ -148,6 +150,7 @@ impl Ways {
 pub struct AIClient {
     credentials: Arc<Credentials>,
     settings: Arc<AppSettings>,
+    local_runtime: Arc<LocalRuntime>,
     http: reqwest::Client,
     local_probe_http: reqwest::Client,
     ways: Ways,
@@ -158,12 +161,31 @@ pub struct AIClient {
 
 impl AIClient {
     pub fn new(credentials: Arc<Credentials>, settings: Arc<AppSettings>) -> Self {
-        Self::with_idle_timeout(credentials, settings, Duration::from_secs(DEFAULT_IDLE_SECS))
+        Self::with_local_runtime(
+            credentials,
+            settings,
+            Arc::new(LocalRuntime::default_runtime()),
+            Duration::from_secs(DEFAULT_IDLE_SECS),
+        )
     }
 
     pub fn with_idle_timeout(
         credentials: Arc<Credentials>,
         settings: Arc<AppSettings>,
+        idle: Duration,
+    ) -> Self {
+        Self::with_local_runtime(
+            credentials,
+            settings,
+            Arc::new(LocalRuntime::default_runtime()),
+            idle,
+        )
+    }
+
+    pub fn with_local_runtime(
+        credentials: Arc<Credentials>,
+        settings: Arc<AppSettings>,
+        local_runtime: Arc<LocalRuntime>,
         idle: Duration,
     ) -> Self {
         let http = reqwest::Client::builder()
@@ -180,6 +202,7 @@ impl AIClient {
         Self {
             credentials,
             settings,
+            local_runtime,
             http,
             local_probe_http,
             ways: Ways::default(),
@@ -285,6 +308,13 @@ impl AIClient {
                     format!("Grok ({model})")
                 }
             }
+            ProviderId::Builtin => {
+                if let Some(spec) = self.local_runtime.spec(&model) {
+                    format!("Built-in ({})", spec.name)
+                } else {
+                    "Built-in".into()
+                }
+            }
             _ => {
                 if model.is_empty() {
                     provider.display_name().into()
@@ -332,6 +362,18 @@ impl AIClient {
                     probe.models
                 }
             }
+            ProviderId::Builtin => self
+                .local_runtime
+                .status_snapshot()
+                .tiers
+                .into_iter()
+                .filter(|t| t.installed)
+                .map(|t| ModelOption {
+                    id: t.id,
+                    label: format!("{} · {}", t.name, t.model_name),
+                    recommended: t.recommended,
+                })
+                .collect(),
             ProviderId::Ollama => self
                 .probe_ollama()
                 .await
@@ -655,6 +697,8 @@ impl AIClient {
         ));
 
         // 4. Local models
+        let builtin_snapshot = self.local_runtime.status_snapshot();
+        providers.push(self.builtin_provider_status(&builtin_snapshot));
         providers.push(self.local_provider_status(ProviderId::Ollama, ollama_probe));
         providers.push(self.local_provider_status(ProviderId::Lmstudio, lmstudio_probe));
 
@@ -690,6 +734,7 @@ impl AIClient {
             omarchy_available: crate::omarchy::is_available(),
             omarchy_theme: self.settings.omarchy_theme_enabled(),
             shortcut_hint: SETTINGS_SHORTCUT.to_string(),
+            builtin: builtin_snapshot,
         }
     }
 
@@ -818,6 +863,72 @@ impl AIClient {
             supports_oauth,
             key_help_url: id.key_help_url().map(String::from),
             models: id.curated_models(),
+            selected_model,
+        }
+    }
+
+    fn builtin_provider_status(&self, snap: &BuiltinStatusSnapshot) -> ProviderStatus {
+        let installed_tiers: Vec<ModelOption> = snap
+            .tiers
+            .iter()
+            .filter(|t| t.installed)
+            .map(|t| ModelOption {
+                id: t.id.clone(),
+                label: format!("{} · {}", t.name, t.model_name),
+                recommended: t.recommended,
+            })
+            .collect();
+
+        let ready = snap.runtime_available && !installed_tiers.is_empty();
+        let saved = self.settings.ai_model_for(ProviderId::Builtin);
+        let selected_model = saved
+            .filter(|m| installed_tiers.iter().any(|opt| opt.id == *m))
+            .or_else(|| {
+                if installed_tiers.iter().any(|opt| opt.id == snap.recommended_tier_id) {
+                    Some(snap.recommended_tier_id.clone())
+                } else {
+                    installed_tiers.first().map(|opt| opt.id.clone())
+                }
+            })
+            .unwrap_or_else(|| snap.recommended_tier_id.clone());
+
+        let (status_text, detail) = if ready {
+            (
+                "offline".into(),
+                format!(
+                    "Runs privately on {} — stops automatically when idle.",
+                    snap.machine_noun
+                ),
+            )
+        } else if !snap.runtime_available {
+            (
+                "not bundled".into(),
+                "Offline engine is missing in this dev build. Run scripts/build-llama-server.sh or install llama.cpp."
+                    .into(),
+            )
+        } else {
+            (
+                String::new(),
+                format!(
+                    "Runs privately on {} — no account or API key.",
+                    snap.machine_noun
+                ),
+            )
+        };
+
+        ProviderStatus {
+            id: ProviderId::Builtin,
+            name: ProviderId::Builtin.display_name().into(),
+            subtitle: ProviderId::Builtin.subtitle().into(),
+            group: "local".into(),
+            ready,
+            installed: snap.runtime_available,
+            status_text,
+            detail,
+            has_saved_key: false,
+            supports_oauth: false,
+            key_help_url: None,
+            models: installed_tiers,
             selected_model,
         }
     }
@@ -1030,11 +1141,25 @@ impl AIClient {
         if lmstudio.running && !lmstudio.models.is_empty() {
             return Some(ProviderId::Lmstudio);
         }
+        if self.local_runtime.is_ready() {
+            return Some(ProviderId::Builtin);
+        }
 
         None
     }
 
     async fn effective_model_for(&self, provider: ProviderId) -> String {
+        if provider == ProviderId::Builtin {
+            if let Some(m) = self.settings.ai_model_for(ProviderId::Builtin) {
+                if self.local_runtime.is_model_installed(&m) {
+                    return m;
+                }
+            }
+            return self
+                .local_runtime
+                .first_installed_tier_id()
+                .unwrap_or_default();
+        }
         if let Some(m) = self.settings.ai_model_for(provider) {
             return m;
         }
@@ -1131,6 +1256,39 @@ impl AIClient {
                     Ok(format!("Grok ({model}) via Grok CLI"))
                 }
             }
+            ProviderId::Builtin => {
+                let model = self.effective_model_for(ProviderId::Builtin).await;
+                if model.is_empty() {
+                    return Err(Failure::NoModel(ProviderId::Builtin));
+                }
+                let base_url = self
+                    .local_runtime
+                    .ensure_running(&model)
+                    .await
+                    .map_err(Failure::Failed)?;
+                let endpoint = AIWire::OpenAI
+                    .endpoint(&base_url)
+                    .ok_or(Failure::NotAnAddress)?;
+                let access = Access {
+                    provider: ProviderId::Builtin,
+                    key: None,
+                    wire: AIWire::OpenAI,
+                    endpoint,
+                    model: model.clone(),
+                    luna_routes: false,
+                };
+                // The built-in sidecar disables reasoning via --reasoning-budget 0; strip
+                // reasoning_effort from the JSON body so llama-server stays fast and clean.
+                let mut local_asked = asked;
+                local_asked.effort = None;
+                self.ask_http_with_access(access, local_asked, on_text)
+                    .await?;
+                self.local_runtime.mark_used();
+                Ok(format!(
+                    "{} (offline)",
+                    self.local_runtime.display_label_for(&model)
+                ))
+            }
             _ => {
                 let access = self.ask_http(provider, asked, on_text).await?;
                 let key_desc = access
@@ -1182,6 +1340,7 @@ impl AIClient {
                     provider.default_base_url().unwrap().to_string(),
                     AIWire::OpenAI,
                 ),
+                ProviderId::Builtin => unreachable!(),
                 ProviderId::Custom | ProviderId::Auto => {
                     let addr = custom_addr
                         .or_else(|| creds.address())
@@ -1249,6 +1408,18 @@ impl AIClient {
         F: Fn(String) + Send + Sync,
     {
         let access = self.resolve_http_access(provider).await?;
+        self.ask_http_with_access(access, asked, on_text).await
+    }
+
+    async fn ask_http_with_access<F>(
+        &self,
+        access: Access,
+        asked: Asked,
+        on_text: F,
+    ) -> Result<Access, Failure>
+    where
+        F: Fn(String) + Send + Sync,
+    {
         let wire = access.wire;
         let service = access.service_key();
         let mut known = self.ways.known(&service);
@@ -1474,6 +1645,7 @@ fn pick_auto_provider(providers: &[ProviderStatus]) -> Option<ProviderId> {
         ProviderId::Zai,
         ProviderId::Ollama,
         ProviderId::Lmstudio,
+        ProviderId::Builtin,
         ProviderId::Custom,
     ];
     for id in order {
@@ -1600,6 +1772,9 @@ fn format_reason(error: &Failure) -> String {
         Failure::NoKey(provider) => format!(
             "{} needs a key — connect it in Settings ({SETTINGS_SHORTCUT}).",
             provider.display_name()
+        ),
+        Failure::NoModel(ProviderId::Builtin) => format!(
+            "No built-in offline model is downloaded yet — open Settings ({SETTINGS_SHORTCUT}) to download one."
         ),
         Failure::NoModel(provider) => format!(
             "No {} model is loaded yet — check {} or pick another provider in Settings ({SETTINGS_SHORTCUT}).",
@@ -1969,6 +2144,13 @@ mod tests {
             make(ProviderId::Openrouter, true),
         ];
         assert_eq!(pick_auto_provider(&list2), Some(ProviderId::Openrouter));
+
+        let list3 = vec![
+            make(ProviderId::Ollama, false),
+            make(ProviderId::Lmstudio, false),
+            make(ProviderId::Builtin, true),
+        ];
+        assert_eq!(pick_auto_provider(&list3), Some(ProviderId::Builtin));
     }
 
     #[test]

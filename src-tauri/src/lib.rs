@@ -3,6 +3,7 @@ pub mod ai_wire;
 pub mod cli_runner;
 pub mod credentials;
 pub mod files;
+pub mod local_runtime;
 pub mod menu;
 pub mod oauth;
 pub mod omarchy;
@@ -13,6 +14,7 @@ use crate::ai_client::{AIClient, AiStreamEvent, SettingsSnapshot};
 use crate::ai_wire::Asked;
 use crate::credentials::{Credentials, OsSecretStore};
 use crate::files::{is_openable_extension, normalize_path, Draft, FileStore, DEFAULT_EXTENSION, OPENABLE_EXTENSIONS};
+use crate::local_runtime::LocalRuntime;
 use crate::menu::{
     active_document_label, build_menu, populate_recents_submenu, sync_menu_state, sync_zoom_menu,
     MenuHandles,
@@ -181,6 +183,7 @@ pub struct AppState {
     store: FileStore,
     settings: Arc<AppSettings>,
     credentials: Arc<Credentials>,
+    local_runtime: Arc<LocalRuntime>,
     ai: Arc<AIClient>,
     documents: Mutex<HashMap<String, DocumentState>>,
     pending_saves: Mutex<HashMap<String, oneshot::Sender<bool>>>,
@@ -200,12 +203,19 @@ impl AppState {
         let store = FileStore::default_store();
         let settings = Arc::new(AppSettings::default_settings());
         let credentials = Arc::new(Credentials::new(Arc::new(OsSecretStore::new())));
-        let ai = Arc::new(AIClient::new(Arc::clone(&credentials), Arc::clone(&settings)));
+        let local_runtime = Arc::new(LocalRuntime::default_runtime());
+        let ai = Arc::new(AIClient::with_local_runtime(
+            Arc::clone(&credentials),
+            Arc::clone(&settings),
+            Arc::clone(&local_runtime),
+            std::time::Duration::from_secs(60),
+        ));
         let initial_theme = active_omarchy_palette(&settings);
         Self {
             store,
             settings,
             credentials,
+            local_runtime,
             ai,
             documents: Mutex::new(HashMap::new()),
             pending_saves: Mutex::new(HashMap::new()),
@@ -523,8 +533,8 @@ fn open_settings_window(app: &AppHandle) -> tauri::Result<()> {
     let builder =
         WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
             .title("Settings")
-            .inner_size(450.0, 410.0)
-            .min_inner_size(400.0, 320.0)
+            .inner_size(450.0, 450.0)
+            .min_inner_size(400.0, 340.0)
             .resizable(cfg!(not(target_os = "linux")))
             .minimizable(false)
             .maximizable(false)
@@ -1292,6 +1302,57 @@ async fn settings_connect_openrouter(
 }
 
 #[tauri::command]
+async fn settings_download_local_model(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    model_id: String,
+) -> Result<SettingsSnapshot, String> {
+    let app_for_progress = app.clone();
+    state
+        .local_runtime
+        .download_model(&model_id, move |progress| {
+            let _ = app_for_progress.emit("proofwrite://local-model-progress", &progress);
+        })
+        .await?;
+
+    state
+        .settings
+        .set_ai_model_for(ProviderId::Builtin, Some(&model_id));
+    state.settings.set_ai_provider(ProviderId::Builtin);
+    let snapshot = state.ai.settings_snapshot().await;
+    emit_ai_ready(&app, snapshot.effective_ready);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn settings_cancel_local_download(state: State<'_, AppState>) -> bool {
+    state.local_runtime.cancel_download()
+}
+
+#[tauri::command]
+async fn settings_delete_local_model(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    model_id: String,
+) -> Result<SettingsSnapshot, String> {
+    state.local_runtime.delete_model(&model_id).await?;
+
+    let remaining = state.local_runtime.first_installed_tier_id();
+    if state.settings.ai_model_for(ProviderId::Builtin).as_deref() == Some(model_id.as_str()) {
+        state
+            .settings
+            .set_ai_model_for(ProviderId::Builtin, remaining.as_deref());
+    }
+    if remaining.is_none() && state.settings.ai_provider() == ProviderId::Builtin {
+        state.settings.set_ai_provider(ProviderId::Auto);
+    }
+
+    let snapshot = state.ai.settings_snapshot().await;
+    emit_ai_ready(&app, snapshot.effective_ready);
+    Ok(snapshot)
+}
+
+#[tauri::command]
 fn settings_open_help_url(app: AppHandle, url: String) -> Result<(), String> {
     if !is_allowed_settings_url(&url) {
         return Err("Unsupported settings help URL.".into());
@@ -1477,6 +1538,9 @@ pub fn run() {
             settings_save_provider_model,
             settings_save_custom,
             settings_connect_openrouter,
+            settings_download_local_model,
+            settings_cancel_local_download,
+            settings_delete_local_model,
             settings_open_help_url,
             settings_save_key,
             settings_save_ai,
@@ -1729,6 +1793,9 @@ pub fn run() {
                 state.persist_open_files();
                 state.quitting.store(true, Ordering::SeqCst);
             }
+        }
+        RunEvent::Exit => {
+            app_handle.state::<AppState>().local_runtime.shutdown_now();
         }
         _ => {}
     });

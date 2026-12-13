@@ -24,7 +24,7 @@ Cross-platform desktop writing studio for **macOS** and **Linux** ([proofwrite.a
   - Opens `.md`, `.markdown`, and `.txt` files via OS file associations (double-click, CLI arguments, and macOS open-file events).
   - External-modification conflict detection, unsaved-changes close/quit prompts, recent documents menu, and crash-recovery drafts.
 - **Rust AI client over Tauri IPC (`reqwest` + `tauri::ipc::Channel`)**:
-  - Supports signed-in CLI subscriptions (**Claude Code**, **ChatGPT / Codex**, **Antigravity**, **Gemini CLI**, **Grok CLI**), 1-click **OpenRouter** browser OAuth, direct API keys (**Anthropic**, **OpenAI**, **Google Gemini**, **xAI / Grok**, **DeepSeek**, **Moonshot / Kimi**, **Z.ai / GLM**), local servers (**Ollama**, **LM Studio**), and **Custom** OpenAI/Anthropic-compatible endpoints (including LAN endpoints over private HTTP).
+  - Supports **Built-in offline AI** (on-demand static `proofwrite-llama-server` sidecar + 1-click resumable GGUF download with RAM-based `Standard` / `Thorough` tier recommendation and idle auto-shutdown), signed-in CLI subscriptions (**Claude Code**, **ChatGPT / Codex**, **Antigravity**, **Gemini CLI**, **Grok CLI**), 1-click **OpenRouter** browser OAuth, direct API keys (**Anthropic**, **OpenAI**, **Google Gemini**, **xAI / Grok**, **DeepSeek**, **Moonshot / Kimi**, **Z.ai / GLM**), local servers (**Ollama**, **LM Studio**), and **Custom** OpenAI/Anthropic-compatible endpoints (including LAN endpoints over private HTTP).
   - Preloads provider status at launch, shows curated writing models by default with a `Show all models` option, learns API parameter fallbacks (`max_tokens` → `max_completion_tokens`, `reasoning_effort`, Anthropic `output_config`), doubles thinking-budget room on cut-short responses, and supports live `/models` discovery and connection testing.
   - Stores API keys in the OS keyring (macOS Keychain / Linux Secret Service via `keyring`), with an automatic `0600`-permissioned local file fallback if no Secret Service daemon is running on Linux, plus provider environment and login-shell lookup.
 
@@ -96,6 +96,8 @@ npm install
 npm test          # Runs both JS unit tests (node --test) and Rust unit tests (cargo test)
 npm run dev       # Launches the desktop app in development mode
 npm run build     # Builds native bundles (macOS: .app + .dmg; Linux: AppImage + .deb + .rpm)
+# To bundle the static built-in offline AI sidecar (used by release CI):
+# scripts/build-llama-server.sh && npm run build -- -c src-tauri/tauri.local-ai.conf.json
 # Note: in non-interactive macOS shells / CI without Finder Automation permission, use:
 # CI=true npm run build
 ```
