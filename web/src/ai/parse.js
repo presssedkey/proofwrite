@@ -96,12 +96,43 @@ export function acceptSuggestions(lines, existing, count, scope) {
 
 const UNREADABLE = 'The AI did not answer in the expected form.';
 
+/** Extracts balanced top-level `{ ... }` JSON object substrings from `text`. */
+function balancedObjects(text) {
+  const found = [];
+  let depth = 0;
+  let start = -1;
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '\\') i += 1;
+      else if (ch === '"') quoted = false;
+    } else if (ch === '"') {
+      quoted = true;
+    } else if (ch === '{') {
+      if (depth === 0) start = i;
+      depth += 1;
+    } else if (ch === '}' && depth > 0) {
+      depth -= 1;
+      if (depth === 0 && start >= 0) {
+        found.push(text.slice(start, i + 1));
+        start = -1;
+      }
+    }
+  }
+  return found;
+}
+
 function readJSON(raw) {
   const text = raw.trim();
   const candidates = [text, text.replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/, '')];
   const open = text.indexOf('{');
   const close = text.lastIndexOf('}');
   if (open >= 0 && close > open) candidates.push(text.slice(open, close + 1));
+  // If a model self-corrects mid-response ("Wait... Corrected output: {...}"), prefer the
+  // last valid top-level JSON object rather than failing across both objects.
+  const objects = balancedObjects(text);
+  for (let i = objects.length - 1; i >= 0; i--) candidates.push(objects[i]);
   for (const candidate of candidates) {
     try {
       const value = JSON.parse(candidate);
