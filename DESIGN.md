@@ -122,7 +122,7 @@ components:
 Governs `site/` (`proofwrite.app`) only. Does **not** govern `src/`, which preserves Jason Fried's `Write_On` spec (`src/**` is excluded in `.impeccable/config.json`).
 
 **Key Characteristics:**
-- `700px` prose column (`960px` outer wrapper, `820px` workbench).
+- `700px` prose column (`960px` outer wrapper, `860px` workbench).
 - Self-hosted `IBM Plex Mono` for prose/UI; `Caveat` only for the hero accent, editor tabs and prompts, Overflow, Guide title, and specimen notes.
 - Flat tonal surfaces, `1px` full borders, no side stripes or nested cards, WCAG AA (`>= 4.5:1`) everywhere.
 

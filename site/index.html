@@ -122,96 +122,162 @@
 
           <section id="demo" class="workbench" data-workbench aria-label="Interactive Proofwrite demo">
             <div class="demo-caption">
-              <span data-prompt>Try another opening</span>
-              <svg viewBox="0 0 55 32" aria-hidden="true">
-                <path d="M53 4C35 1 12 7 7 28m-4-11 4 12 11-7" />
-              </svg>
-              <button type="button" data-reset>
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M3 3v5h5M3.5 8a7 7 0 1 1 .8 6" />
+              <div class="demo-prompt-wrap" data-prompt-wrap>
+                <span data-prompt>Try another opening</span>
+                <svg class="demo-arrow" viewBox="0 0 28 34" aria-hidden="true">
+                  <path d="M14 2 C12 12 13 21 15 30 M9 24 L15 31 L20 23" />
                 </svg>
-                Reset demo
-              </button>
+              </div>
+              <button type="button" class="demo-reset" data-reset hidden>Reset</button>
             </div>
             <div class="workbench-shell">
-              <div class="demo-panel" data-alternatives>
-                <div class="demo-scopes" role="group" aria-label="Compare versions">
-                  <button type="button" data-scope="word">Word</button>
-                  <button type="button" data-scope="sentence" aria-pressed="true">Sentence</button>
-                  <button type="button" data-scope="paragraph">Paragraph</button>
+              <div class="demo-top">
+                <button
+                  type="button"
+                  class="demo-wordcount"
+                  data-read
+                  aria-pressed="false"
+                  title="Read mode (click to hide chrome)"
+                ></button>
+                <div class="demo-top-center">
+                  <button
+                    type="button"
+                    class="demo-chrome-btn wide is-on"
+                    data-toggle-alternates
+                    aria-label="Show alternatives"
+                    aria-pressed="true"
+                    title="Show alternatives"
+                  >
+                    <svg viewBox="-13 -9 26 18" aria-hidden="true">
+                      <circle cx="-8.15" cy="-3.4" r="2.58" stroke-width="1.75" />
+                      <circle class="solid" cx="0" cy="-3.4" r="3.43" />
+                      <circle cx="8.15" cy="-3.4" r="2.58" stroke-width="1.75" />
+                      <path d="M-11.37 6H11.37" stroke-width="1.66" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="demo-chrome-btn wide"
+                    data-toggle-source
+                    aria-label="View source"
+                    aria-pressed="false"
+                    title="View Markdown source"
+                  >
+                    <svg viewBox="-13 -9 26 18" aria-hidden="true">
+                      <rect x="-11.37" y="-7.59" width="22.74" height="15.18" rx="2.65" />
+                      <path d="M-7.03 3.6V-3.6L-3.79 -.36L-.54 -3.6V3.6" />
+                      <path d="M5.42 -3.6V3.6M2.78 1L5.42 3.6L8.06 1" />
+                    </svg>
+                  </button>
                 </div>
-                <div class="demo-rows" data-rows role="group" aria-label="Alternatives"></div>
-                <form class="demo-add">
-                  <input type="text" aria-label="Write your own version" placeholder="Write your own" maxlength="120" autocomplete="off" />
-                  <button type="submit" aria-label="Add version" disabled>
-                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14" /></svg>
-                  </button>
-                </form>
-                <div class="demo-stepper">
-                  <button type="button" data-step="-1" aria-label="Previous version">
-                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 10H3m6-6-6 6 6 6" /></svg>
-                  </button>
-                  <span data-position></span>
-                  <button type="button" data-step="1" aria-label="Next version">
-                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6" /></svg>
-                  </button>
-                </div>
+                <span class="demo-top-spacer" aria-hidden="true"></span>
               </div>
 
-              <div class="demo-editor">
-                <button type="button" data-read aria-pressed="false" title="Toggle Read mode">
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <path d="M1 10Q10-3 19 10 10 23 1 10Z" /><circle cx="10" cy="10" r="3" />
+              <div class="demo-stage">
+                <aside class="demo-panel" data-alternatives aria-label="Alternatives">
+                  <div class="demo-scopes" role="group" aria-label="Compare versions">
+                    <button type="button" data-scope="word">Word</button>
+                    <button type="button" data-scope="sentence" aria-pressed="true">Sentence</button>
+                    <button type="button" data-scope="paragraph">Paragraph</button>
+                  </div>
+                  <div class="demo-rows" data-rows role="group" aria-label="Alternatives"></div>
+                  <form class="demo-add">
+                    <span class="demo-add-marker" aria-hidden="true"></span>
+                    <input
+                      type="text"
+                      aria-label="Add an alternative or type ??"
+                      placeholder="add alternative, or ??"
+                      maxlength="120"
+                      autocomplete="off"
+                    />
+                  </form>
+                  <p class="demo-panel-hint">return adds · esc closes</p>
+                </aside>
+
+                <div class="demo-editor">
+                  <div class="workbench-page">
+                    <p class="demo-h1"># The twelfth frame</p>
+                    <p>
+                      <button type="button" data-group="sentence"><span data-text>I bought a camera for a dollar.</span></button>
+                    </p>
+                    <p>
+                      There were <button type="button" data-cut>exactly</button> twelve pictures
+                      <span class="demo-phrase"><button type="button" data-cut>on the roll</button>.</span> Eleven showed the same
+                      <button type="button" data-group="word"><span data-text>yellow</span></button> chair
+                      <span class="demo-phrase"><button type="button" data-cut>by the window</button>.</span>
+                    </p>
+                    <p>
+                      <button type="button" data-line title="Click to ghost or revive">I almost threw the negatives away.</button>
+                    </p>
+                    <p>
+                      <button type="button" data-group="paragraph"><span data-text>In the twelfth, I was sitting in it.</span></button>
+                    </p>
+                    <p data-extra hidden></p>
+                  </div>
+
+                  <div class="demo-proofcard" data-proofcard role="status" hidden>
+                    <p class="demo-proof-title">
+                      <span class="name" data-proof-name>Tighten more</span>
+                      <span class="state" data-summary></span>
+                    </p>
+                    <p class="demo-proof-hint" data-proof-hint>Faded words would be ghosted. Click one to revive it.</p>
+                    <div class="demo-proof-actions">
+                      <button type="button" data-accept>Ghost all</button>
+                      <button type="button" data-cancel>Cancel</button>
+                    </div>
+                  </div>
+
+                  <div class="demo-source" data-source role="dialog" aria-label="Markdown source" hidden>
+                    <div class="demo-source-head">
+                      <div class="demo-source-tabs" role="tablist">
+                        <button type="button" role="tab" data-source-view="markdown" aria-selected="true">Markdown</button>
+                        <button type="button" role="tab" data-source-view="saved" aria-selected="false">As saved</button>
+                      </div>
+                      <button type="button" class="demo-source-close" data-source-close aria-label="Close source">Esc</button>
+                    </div>
+                    <pre class="demo-source-body" data-source-body></pre>
+                  </div>
+                </div>
+
+                <aside class="demo-overflow" data-overflow-panel aria-label="Overflow" hidden>
+                  <label class="demo-overflow-title" for="demo-note">Overflow</label>
+                  <textarea id="demo-note" maxlength="240" rows="6" placeholder="Stash a line here">On the back, in my handwriting, was tomorrow’s date.</textarea>
+                  <p class="demo-moved" data-moved hidden>Moved into the draft.</p>
+                  <div class="demo-overflow-foot">
+                    <button type="button" class="demo-overflow-action" data-move>Insert into draft</button>
+                    <p class="demo-panel-hint">ctrl+↵ or click above to use</p>
+                  </div>
+                </aside>
+              </div>
+
+              <div class="demo-bottom">
+                <span class="demo-bottom-spacer" aria-hidden="true"></span>
+                <button
+                  type="button"
+                  class="demo-proof-btn"
+                  data-proof
+                  aria-label="Proof"
+                  aria-pressed="false"
+                  title="Run a sample Proof trim"
+                >
+                  <svg viewBox="0 0 62 26" aria-hidden="true">
+                    <rect x=".9" y=".5" width="60.4" height="25" rx="4.6" />
                   </svg>
-                  <span data-words></span>
-                  <span data-read-label>Read</span>
+                  <span>PROOF</span>
                 </button>
-                <div class="workbench-page">
-                  <p class="demo-h1"># The twelfth frame</p>
-                  <p>
-                    <button type="button" data-group="sentence"><span data-text>I bought a camera for a dollar.</span></button>
-                  </p>
-                  <p>
-                    There were <button type="button" data-cut>exactly</button> twelve pictures
-                    <span class="demo-phrase"><button type="button" data-cut>on the roll</button>.</span> Eleven showed the same
-                    <button type="button" data-group="word"><span data-text>yellow</span></button> chair
-                    <span class="demo-phrase"><button type="button" data-cut>by the window</button>.</span>
-                  </p>
-                  <p><button type="button" data-line>I almost threw the negatives away.</button></p>
-                  <p>
-                    <button type="button" data-group="paragraph"><span data-text>In the twelfth, I was sitting in it.</span></button>
-                  </p>
-                  <p data-extra hidden></p>
-                </div>
-
-                <div class="demo-tools">
-                  <button type="button" data-ghost>
-                    <svg viewBox="0 0 20 20" aria-hidden="true">
-                      <path d="M3 18V9a7 7 0 0 1 14 0v9l-3.5-3-3.5 3-3.5-3Z M8 8v2m4-2v2" />
-                    </svg>
-                    <span>Ghost line</span>
-                  </button>
-                  <button type="button" data-proof>Proof trim</button>
-                  <button type="button" data-overflow aria-pressed="false">
-                    <svg viewBox="0 0 20 20" aria-hidden="true">
-                      <rect x="1.5" y="3" width="17" height="14" rx="2" /><path d="M12 3v14" />
-                    </svg>
-                    Overflow
-                  </button>
-                </div>
-                <div class="demo-review" hidden>
-                  <span data-summary role="status"></span>
-                  <span>Tap faded words to keep them.</span>
-                  <button type="button" data-accept>Ghost all</button>
-                  <button type="button" data-cancel>Cancel</button>
-                </div>
-              </div>
-
-              <div class="demo-panel demo-overflow" hidden>
-                <label for="demo-note">Overflow</label>
-                <textarea id="demo-note" maxlength="240" rows="5" placeholder="Park a line here">On the back, in my handwriting, was tomorrow’s date.</textarea>
-                <p data-moved hidden>The line is at the end of your draft.</p>
-                <button type="button" data-move>Add to draft</button>
+                <button
+                  type="button"
+                  class="demo-chrome-btn wide demo-xyz"
+                  data-overflow
+                  aria-label="Overflow"
+                  aria-pressed="false"
+                  title="Toggle Overflow (Ctrl+Shift+D)"
+                >
+                  <svg viewBox="-13 -9 26 18" aria-hidden="true">
+                    <rect x="-11.37" y="-7.59" width="22.74" height="15.18" rx="2.65" />
+                    <text class="solid" x="0" y="3.46" text-anchor="middle">XYZ</text>
+                  </svg>
+                </button>
               </div>
             </div>
             <span class="demo-status" role="status"></span>
@@ -269,7 +335,7 @@
             </p>
             <div class="specimen is-proof">
               The bakery opens <span class="mark-cut">for&nbsp;business</span> next Tuesday at 8&nbsp;a.m.
-              <span class="specimen-note">In the app, click a faded phrase to keep it.</span>
+              <span class="specimen-note">Faded words stay reversible until you decide what goes.</span>
             </div>
             <p>
               Proof flags wordy sentences and asks before fixing typos. Type <code>??</code> in
