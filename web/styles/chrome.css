@@ -82,6 +82,15 @@ body.is-typing .chrome {
   color: var(--faint);
   white-space: pre;
 }
+/* In narrow windows, stop the word count before the centered top chrome buttons. */
+body:not(.is-read):not(.is-typing) #wordcount {
+  display: block;
+  line-height: 18px;
+  max-width: calc(50% - 58px);
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 #wordcount::after {
   inset: -4px;
 }

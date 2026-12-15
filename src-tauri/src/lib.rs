@@ -65,6 +65,8 @@ fn window_chrome_theme(palette: Option<&OmarchyPalette>) -> (Color, Theme) {
 }
 
 fn sync_windows_theme(app: &AppHandle, palette: Option<&OmarchyPalette>) {
+    let state = app.state::<AppState>();
+    *state.last_theme.lock().unwrap() = palette.cloned();
     let (bg, theme) = window_chrome_theme(palette);
     for (_, window) in app.webview_windows() {
         let _ = window.set_background_color(Some(bg));
@@ -183,6 +185,7 @@ pub struct AppState {
     documents: Mutex<HashMap<String, DocumentState>>,
     pending_saves: Mutex<HashMap<String, oneshot::Sender<bool>>>,
     menu_handles: Mutex<Option<MenuHandles>>,
+    last_theme: Arc<Mutex<Option<OmarchyPalette>>>,
     next_window_id: AtomicU64,
     choosing_open: AtomicBool,
     quitting: AtomicBool,
@@ -197,6 +200,7 @@ impl AppState {
         let settings = Arc::new(AppSettings::default_settings());
         let credentials = Arc::new(Credentials::new(Arc::new(OsSecretStore::new())));
         let ai = Arc::new(AIClient::new(Arc::clone(&credentials), Arc::clone(&settings)));
+        let initial_theme = active_omarchy_palette(&settings);
         Self {
             store,
             settings,
@@ -205,6 +209,7 @@ impl AppState {
             documents: Mutex::new(HashMap::new()),
             pending_saves: Mutex::new(HashMap::new()),
             menu_handles: Mutex::new(None),
+            last_theme: Arc::new(Mutex::new(initial_theme)),
             next_window_id: AtomicU64::new(1),
             choosing_open: AtomicBool::new(false),
             quitting: AtomicBool::new(false),
@@ -1299,6 +1304,38 @@ fn theme_get(state: State<'_, AppState>) -> Option<OmarchyPalette> {
 }
 
 #[tauri::command]
+fn menu_toggle(window: WebviewWindow) {
+    #[cfg(target_os = "linux")]
+    {
+        if window.is_menu_visible().unwrap_or(false) {
+            let _ = window.hide_menu();
+        } else {
+            let _ = window.show_menu();
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = window;
+    }
+}
+
+#[tauri::command]
+fn window_action(app: AppHandle, window: WebviewWindow, action: String) {
+    match action.as_str() {
+        "new" => {
+            let _ = open_document_window(&app, DocumentStart::Blank);
+        }
+        "close" => {
+            let _ = window.close();
+        }
+        "quit" => {
+            request_app_quit(app);
+        }
+        _ => {}
+    }
+}
+
+#[tauri::command]
 async fn settings_save_sound(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -1405,6 +1442,8 @@ pub fn run() {
             settings_save_sound,
             settings_save_omarchy_theme,
             theme_get,
+            menu_toggle,
+            window_action,
             ai_list_models,
             ai_list_models_for,
             ai_test_connection,
@@ -1429,16 +1468,19 @@ pub fn run() {
             {
                 let app_theme = handle.clone();
                 let settings_theme = Arc::clone(&state.settings);
+                let last_theme = Arc::clone(&state.last_theme);
                 tauri::async_runtime::spawn(async move {
-                    let mut last = active_omarchy_palette(&settings_theme);
                     let mut interval =
                         tokio::time::interval(std::time::Duration::from_secs(2));
                     interval.tick().await;
                     loop {
                         interval.tick().await;
                         let current = active_omarchy_palette(&settings_theme);
-                        if current != last {
-                            last = current.clone();
+                        let changed = {
+                            let last = last_theme.lock().unwrap();
+                            *last != current
+                        };
+                        if changed {
                             sync_windows_theme(&app_theme, current.as_ref());
                         }
                     }

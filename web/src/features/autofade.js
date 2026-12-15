@@ -73,7 +73,7 @@ export function createAutoFade({
   };
 }
 
-export function initAutoFade({ editor, ui, lab, cards }) {
+export function initAutoFade({ editor, ui, lab, cards, tooltips }) {
   const canFade = () =>
     !ui.get('read') &&
     !ui.get('panel') &&
@@ -92,6 +92,10 @@ export function initAutoFade({ editor, ui, lab, cards }) {
   editor.on('change', ({ label }) => controller.onEdit(label));
   ui.on((_, patch) => {
     if (OVERLAY_FLAGS.some((name) => name in patch)) controller.wake();
+  });
+  cards?.onOpen?.(() => controller.wake());
+  tooltips?.onNote?.((control) => {
+    if (control?.classList?.contains('chrome')) controller.wake();
   });
 
   document.addEventListener('mousemove', (event) => controller.onPointerMove(event.clientX, event.clientY), { passive: true });

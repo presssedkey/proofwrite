@@ -20,6 +20,7 @@ function shortcutsCard() {
     { keys: 'Ctrl+Return', label: 'In Overflow: use it in the page' },
     { keys: zoomKeys, label: 'Text size (bigger, smaller, reset)' },
     { keys: settingsKey, label: 'Settings (AI service, key, model, sounds)' },
+    ...(!isMac ? [{ keys: 'F10', label: 'Menu bar (show or hide)' }] : []),
   ]) {
     const row = el('div', 'shortcut');
     row.append(el('span', 'label', label), el('span', 'keys', keys));
@@ -33,6 +34,7 @@ export function createCards({ editor }) {
   const card = document.getElementById('card');
   const scrim = document.getElementById('scrim');
   const makers = { shortcuts: shortcutsCard };
+  const openListeners = new Set();
   let showing = null;
 
   function close() {
@@ -47,6 +49,7 @@ export function createCards({ editor }) {
     card.dataset.card = name;
     showing = name;
     document.body.classList.add('is-card');
+    for (const listener of openListeners) listener(name);
   }
 
   scrim.addEventListener('mousedown', (event) => {
@@ -74,5 +77,9 @@ export function createCards({ editor }) {
     /** Opens the card, or closes it if it is the one showing. */
     toggle: (name) => (showing === name ? close() : open(name)),
     showing: () => showing,
+    onOpen(listener) {
+      openListeners.add(listener);
+      return () => openListeners.delete(listener);
+    },
   };
 }

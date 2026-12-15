@@ -34,6 +34,8 @@ const shim = {
   },
   'settings.open': () => null,
   'theme.get': () => null,
+  'menu.toggle': () => null,
+  'window.action': () => null,
   // A stand-in for the AI when running without the desktop shell.
   'ai.start': ({ id }) => {
     const pieces = ['first idea\n', 'second ', 'idea\n', 'third idea\n', 'fourth idea\n', 'fifth idea\n'];
@@ -85,6 +87,10 @@ async function invokeTauri(method, params = {}) {
       return invoke('settings_window_open');
     case 'theme.get':
       return invoke('theme_get');
+    case 'menu.toggle':
+      return invoke('menu_toggle');
+    case 'window.action':
+      return invoke('window_action', { action: params.action });
     case 'clipboard.write':
       return invoke('clipboard_write', { text: params.text, html: params.html ?? null });
     case 'browser.open':

@@ -16,20 +16,22 @@ pub struct OmarchyPalette {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub red: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub green: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub yellow: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub magenta: Option<String>,
 }
 
-/// Normalizes `#rgb`, `#rrggbb`, or `0xrrggbb` into lowercase `#rrggbb`.
+/// Normalizes `#rgb`, `#rrggbb`, `#rrggbbaa`, or `0x...` into lowercase `#rrggbb`.
 pub fn normalize_hex(raw: &str) -> Option<String> {
     let trimmed = raw.trim().trim_matches('"').trim_matches('\'');
     let body = trimmed
         .strip_prefix('#')
         .or_else(|| trimmed.strip_prefix("0x"))
         .or_else(|| trimmed.strip_prefix("0X"))?;
-    if body.len() == 6 && body.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Some(format!("#{}", body.to_ascii_lowercase()));
+    if (body.len() == 6 || body.len() == 8) && body.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Some(format!("#{}", body[..6].to_ascii_lowercase()));
     }
     if body.len() == 3 && body.bytes().all(|b| b.is_ascii_hexdigit()) {
         let mut expanded = String::with_capacity(7);
@@ -120,6 +122,7 @@ pub fn parse_colors_toml(text: &str) -> Option<OmarchyPalette> {
     let accent = get(&["accent", "color4", "color12", "palette.blue", "colors.normal.blue"])
         .unwrap_or_else(|| foreground.clone());
     let red = get(&["color1", "color9", "palette.red", "colors.normal.red"]);
+    let green = get(&["color2", "color10", "palette.green", "colors.normal.green"]);
     let yellow = get(&["color3", "color11", "palette.yellow", "colors.normal.yellow"]);
     let magenta = get(&["color5", "color13", "palette.magenta", "colors.normal.magenta"]);
     Some(OmarchyPalette {
@@ -127,6 +130,7 @@ pub fn parse_colors_toml(text: &str) -> Option<OmarchyPalette> {
         foreground,
         accent,
         red,
+        green,
         yellow,
         magenta,
     })
@@ -143,6 +147,7 @@ pub fn parse_alacritty_toml(text: &str) -> Option<OmarchyPalette> {
         .or_else(|| get("colors.normal.magenta"))
         .unwrap_or_else(|| foreground.clone());
     let red = get("colors.normal.red");
+    let green = get("colors.normal.green");
     let yellow = get("colors.normal.yellow");
     let magenta = get("colors.normal.magenta");
     Some(OmarchyPalette {
@@ -150,6 +155,7 @@ pub fn parse_alacritty_toml(text: &str) -> Option<OmarchyPalette> {
         foreground,
         accent,
         red,
+        green,
         yellow,
         magenta,
     })
@@ -222,10 +228,11 @@ mod tests {
     fn parses_colors_toml_with_comments_and_quotes() {
         let toml = r##"
             # Tokyo Night
-            accent = "#7aa2f7" # primary blue
+            accent = "#7aa2f7ff" # 8-digit hex with alpha
             background = "#1a1b26"
             foreground = '#c0caf5'
             color1 = "#f7768e"
+            color2 = "#9ece6a"
             color3 = "#e0af68"
             color5 = "#bb9af7"
         "##;
@@ -234,6 +241,7 @@ mod tests {
         assert_eq!(palette.foreground, "#c0caf5");
         assert_eq!(palette.accent, "#7aa2f7");
         assert_eq!(palette.red.as_deref(), Some("#f7768e"));
+        assert_eq!(palette.green.as_deref(), Some("#9ece6a"));
         assert_eq!(palette.yellow.as_deref(), Some("#e0af68"));
         assert_eq!(palette.magenta.as_deref(), Some("#bb9af7"));
         assert!(!is_light_hex(&palette.background));

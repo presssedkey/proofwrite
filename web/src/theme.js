@@ -1,6 +1,6 @@
-// Translates an opt-in Omarchy palette ({ background, foreground, accent, red?, yellow?,
-// magenta? }) into Proofwrite's CSS custom properties while preserving readable contrast
-// for both dark and light themes. Clearing restores the built-in midnight palette.
+// Translates an opt-in Omarchy palette ({ background, foreground, accent, red?, green?,
+// yellow?, magenta? }) into Proofwrite's CSS custom properties while preserving readable
+// contrast for both dark and light themes. Clearing restores the built-in midnight palette.
 
 export const THEME_VARS = [
   '--bg',
@@ -27,6 +27,11 @@ export const THEME_VARS = [
   '--paragraph-dot',
   '--ring',
   '--lab',
+  '--lab-bg',
+  '--ok',
+  '--ok-text',
+  '--error-text',
+  '--link-underline',
 ];
 
 function parseHex(hex) {
@@ -74,16 +79,18 @@ export function deriveThemeTokens(palette) {
   const fg = parseHex(palette.foreground);
   if (!bg || !fg) return null;
   const accent = parseHex(palette.accent) ?? fg;
-  const red = parseHex(palette.red) ?? [200, 16, 66];
+  const light = isLight(bg);
+  const red = parseHex(palette.red) ?? (light ? [190, 24, 60] : [200, 16, 66]);
+  const green = parseHex(palette.green) ?? (light ? [34, 134, 78] : [125, 201, 164]);
   const yellow = parseHex(palette.yellow) ?? mix(fg, accent, 0.45);
   const magenta = parseHex(palette.magenta) ?? mix(accent, fg, 0.35);
-  const light = isLight(bg);
 
   // Subtle surface elevation: slightly lifted on dark themes, gently shaded on light themes.
   const panel = mix(bg, fg, light ? 0.045 : 0.035);
   const popover = mix(bg, fg, light ? 0.025 : 0.065);
   const popoverEdge = mix(bg, fg, light ? 0.14 : 0.15);
   const edge = mix(bg, fg, light ? 0.12 : 0.12);
+  const dimText = mix(bg, fg, light ? 0.52 : 0.48);
 
   return {
     light,
@@ -96,7 +103,7 @@ export function deriveThemeTokens(palette) {
       '--popover-edge': toHex(popoverEdge),
       '--dim-icon': toHex(mix(bg, fg, light ? 0.44 : 0.38)),
       '--lit-icon': rgba(fg, light ? 0.72 : 0.62),
-      '--dim-text': toHex(mix(bg, fg, light ? 0.52 : 0.48)),
+      '--dim-text': toHex(dimText),
       '--edge': toHex(edge),
       '--faint': toHex(mix(bg, fg, light ? 0.32 : 0.2)),
       '--faint-lit': toHex(mix(bg, fg, light ? 0.52 : 0.38)),
@@ -112,6 +119,11 @@ export function deriveThemeTokens(palette) {
       '--paragraph-dot': toHex(yellow),
       '--ring': toHex(mix(bg, fg, light ? 0.48 : 0.42)),
       '--lab': toHex(red),
+      '--lab-bg': rgba(red, light ? 0.16 : 0.22),
+      '--ok': toHex(green),
+      '--ok-text': toHex(mix(green, fg, light ? 0.55 : 0.45)),
+      '--error-text': toHex(mix(red, fg, light ? 0.35 : 0.5)),
+      '--link-underline': rgba(dimText, 0.45),
     },
   };
 }

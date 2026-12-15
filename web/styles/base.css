@@ -64,6 +64,11 @@
   --paragraph-dot: #c88d6c;
   --ring: #6c6879;
   --lab: #c81042;
+  --lab-bg: rgba(200, 16, 66, 0.22);
+  --ok: #7dc9a4;
+  --ok-text: #bce4cf;
+  --error-text: #f4b2c2;
+  --link-underline: rgba(133, 123, 130, 0.45);
 
   --mono: "IBM Plex Mono", ui-monospace, Menlo, "DejaVu Sans Mono", "Liberation Mono", monospace;
   --hand: "Caveat", "Bradley Hand", cursive;

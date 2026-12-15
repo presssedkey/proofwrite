@@ -35,6 +35,7 @@ function parse(keys) {
 }
 
 export function initShortcuts({ ui, commands }) {
+  const isMac = /mac/i.test(globalThis.navigator?.platform ?? globalThis.navigator?.userAgent ?? '');
   const table = SHORTCUTS.map((shortcut) => ({ ...shortcut, ...parse(shortcut.keys) }));
   // With Control held a key can arrive as a control character; then the physical key decides.
   const pressed = (event, wanted) => event.key.toLowerCase() === wanted.key || event.code === wanted.code;
@@ -43,6 +44,13 @@ export function initShortcuts({ ui, commands }) {
     'keydown',
     (event) => {
       if (event.altKey) return;
+
+      // On Linux, F10 toggles the hidden GTK menu bar.
+      if (!isMac && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key === 'F10') {
+        event.preventDefault();
+        commands.run('menu-toggle');
+        return;
+      }
 
       // Settings: Cmd+, on macOS, Ctrl+, on Linux.
       if (event.metaKey !== event.ctrlKey && !event.shiftKey && pressed(event, { key: ',', code: 'Comma' })) {
@@ -81,6 +89,32 @@ export function initShortcuts({ ui, commands }) {
       }
 
       if (!event.ctrlKey || event.metaKey) return;
+
+      // On Linux, shortcuts.js owns app-level Ctrl shortcuts so they keep working while the
+      // GTK menu bar is hidden and never double-fire when it is shown.
+      if (!isMac) {
+        if (event.shiftKey && pressed(event, { key: 's', code: 'KeyS' })) {
+          event.preventDefault();
+          commands.run('save-as');
+          return;
+        }
+        if (!event.shiftKey && pressed(event, { key: 'n', code: 'KeyN' })) {
+          event.preventDefault();
+          commands.run('new');
+          return;
+        }
+        if (!event.shiftKey && pressed(event, { key: 'w', code: 'KeyW' })) {
+          event.preventDefault();
+          commands.run('close');
+          return;
+        }
+        if (!event.shiftKey && pressed(event, { key: 'q', code: 'KeyQ' })) {
+          event.preventDefault();
+          commands.run('quit');
+          return;
+        }
+      }
+
       const shortcut = table.find((entry) => entry.shift === event.shiftKey && pressed(event, entry));
       if (!shortcut) return;
       event.preventDefault();

@@ -22,12 +22,31 @@ pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Men
     let recents_submenu = Submenu::with_id(app, "submenu:recent", "Open Recent", true)?;
     populate_recents_submenu(app, &recents_submenu, &settings.recents())?;
 
-    let file_new = MenuItem::with_id(app, "file:new", "New", true, Some("CmdOrCtrl+N"))?;
-    let file_open = MenuItem::with_id(app, "file:open", "Open…", true, Some("CmdOrCtrl+O"))?;
-    let file_close = MenuItem::with_id(app, "file:close", "Close", true, Some("CmdOrCtrl+W"))?;
-    let file_save = MenuItem::with_id(app, "file:save", "Save…", true, Some("CmdOrCtrl+S"))?;
-    let file_save_as =
-        MenuItem::with_id(app, "file:save-as", "Save As…", true, Some("CmdOrCtrl+Shift+S"))?;
+    // On macOS, Cmd shortcuts come through the native menu bar. On Linux, the GTK menu bar
+    // starts hidden and shortcuts.js owns Ctrl shortcuts so they work reliably without
+    // duplicate firing when the menu is revealed with F10.
+    #[cfg(target_os = "macos")]
+    let (new_accel, open_accel, close_accel, save_accel, save_as_accel) = (
+        Some("Cmd+N"),
+        Some("Cmd+O"),
+        Some("Cmd+W"),
+        Some("Cmd+S"),
+        Some("Cmd+Shift+S"),
+    );
+    #[cfg(not(target_os = "macos"))]
+    let (new_accel, open_accel, close_accel, save_accel, save_as_accel): (
+        Option<&str>,
+        Option<&str>,
+        Option<&str>,
+        Option<&str>,
+        Option<&str>,
+    ) = (None, None, None, None, None);
+
+    let file_new = MenuItem::with_id(app, "file:new", "New", true, new_accel)?;
+    let file_open = MenuItem::with_id(app, "file:open", "Open…", true, open_accel)?;
+    let file_close = MenuItem::with_id(app, "file:close", "Close", true, close_accel)?;
+    let file_save = MenuItem::with_id(app, "file:save", "Save…", true, save_accel)?;
+    let file_save_as = MenuItem::with_id(app, "file:save-as", "Save As…", true, save_as_accel)?;
     let file_post = MenuItem::with_id(app, "cmd:post", "Post to X", true, None::<&str>)?;
 
     #[cfg(target_os = "macos")]
@@ -51,8 +70,8 @@ pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Men
     #[cfg(not(target_os = "macos"))]
     let file_menu = {
         let settings_item =
-            MenuItem::with_id(app, "app:settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
-        let quit_item = MenuItem::with_id(app, "app:quit", "Quit Proofwrite", true, Some("CmdOrCtrl+Q"))?;
+            MenuItem::with_id(app, "app:settings", "Settings…", true, None::<&str>)?;
+        let quit_item = MenuItem::with_id(app, "app:quit", "Quit Proofwrite", true, None::<&str>)?;
         Submenu::with_items(
             app,
             "File",

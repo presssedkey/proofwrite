@@ -12,6 +12,7 @@ export function initTooltips() {
   const tip = document.getElementById('tooltip');
   let current = null; // the control under the pointer
   let note = null; // { control, text, ms, timer }: said by a control, and shown whatever the pointer is over
+  const noteListeners = new Set();
 
   function show(control, text) {
     tip.classList.toggle('is-note', Boolean(note));
@@ -78,8 +79,13 @@ export function initTooltips() {
     say(control, text, ms = 4000) {
       unsay();
       note = { control, text, ms, timer: null };
+      for (const listener of noteListeners) listener(control, text);
       if (document.hasFocus()) count();
       refresh();
+    },
+    onNote(listener) {
+      noteListeners.add(listener);
+      return () => noteListeners.delete(listener);
     },
   };
 }

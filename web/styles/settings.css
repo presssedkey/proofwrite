@@ -190,7 +190,7 @@ select:focus {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #7dc9a4;
+  background: var(--ok);
 }
 
 .picker-chevron {
@@ -330,7 +330,7 @@ select:focus {
 }
 
 .picker-option-meta.is-ready {
-  color: #7dc9a4;
+  color: var(--ok);
 }
 
 /* --- Notes, buttons & links --- */
@@ -356,13 +356,13 @@ select:focus {
 }
 
 .test-note.is-ok {
-  border-left-color: #7dc9a4;
-  color: #bce4cf;
+  border-left-color: var(--ok);
+  color: var(--ok-text);
 }
 
 .test-note.is-error {
   border-left-color: var(--lab);
-  color: #f4b2c2;
+  color: var(--error-text);
 }
 
 .action-stack {
@@ -429,7 +429,7 @@ select:focus {
   font: 400 11.5px/1.4 var(--mono);
   cursor: pointer;
   text-decoration: underline;
-  text-decoration-color: rgba(133, 123, 130, 0.45);
+  text-decoration-color: var(--link-underline);
   text-underline-offset: 3px;
   white-space: nowrap;
   transition: color 120ms ease, text-decoration-color 120ms ease;

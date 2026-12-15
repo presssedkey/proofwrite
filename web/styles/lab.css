@@ -171,6 +171,7 @@
   right: 0;
   bottom: 61px;
   width: 500px;
+  max-width: calc(100% - 32px);
   box-sizing: border-box;
   margin: 0 auto;
   padding: 8px 14px 10px;
@@ -205,6 +206,7 @@
 }
 #labcard .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 7px 0 0 1px;
 }
@@ -266,7 +268,7 @@
 }
 /* The fix a walk-through is asking about stands out from the others. */
 #editor [data-mark].is-current {
-  background: rgba(200, 16, 66, 0.22);
+  background: var(--lab-bg);
 }
 
 /* Why a passage is marked, by the passage. */

@@ -7,6 +7,7 @@
   left: 0;
   top: 0;
   width: 376px;
+  max-width: calc(100% - 16px);
   box-sizing: border-box;
   padding: 5px;
   border: 1px solid var(--popover-edge);
@@ -79,6 +80,7 @@ body.is-source #source {
   left: 50%;
   top: 50%;
   width: 500px;
+  max-width: calc(100% - 32px);
   max-height: calc(100% - 96px);
   padding: 22px 26px 24px;
   color: var(--text);
@@ -94,12 +96,19 @@ body.is-source #source {
 #card .shortcut {
   display: flex;
   justify-content: space-between;
-  gap: 24px;
-  height: 31px;
+  align-items: baseline;
+  gap: 16px;
+  min-height: 31px;
   line-height: 31px;
-  white-space: pre;
+}
+#card .shortcut .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 #card .shortcut .keys {
+  flex: none;
+  white-space: pre;
   color: var(--dim-text);
 }
 #card .note {

@@ -100,10 +100,11 @@ const trimmed = () => lab.trimmed();
 const source = createSourceView({ editor, ui, commands, native, trimmed });
 const lab = createLab({ editor, ui, ai, commands, cards });
 initReadMode({ editor, ui, commands });
-initAutoFade({ editor, ui, lab, cards });
 const tooltips = initTooltips();
 initReach({ editor });
 initSharing({ editor, ui, commands, native, tooltips, sound, explosions, trimmed });
+// Wired after sharing so the waking mousemove does not also trigger LinkedIn flee while faded.
+initAutoFade({ editor, ui, lab, cards, tooltips });
 const files = createFiles({ editor, ui, commands, native, tooltips });
 const shortcuts = initShortcuts({ ui, commands });
 // The menu bar's items run the same commands as the keys.
@@ -123,6 +124,10 @@ commands.register('zoom-out', () => setTextSize(textSize - TEXT_SIZE_STEP));
 commands.register('zoom-reset', () => setTextSize(TEXT_SIZE_DEFAULT));
 commands.register('shortcuts', () => cards.toggle('shortcuts'));
 commands.register('settings', () => void native.call('settings.open').catch(() => {}));
+commands.register('menu-toggle', () => void native.call('menu.toggle').catch(() => {}));
+commands.register('new', () => void native.call('window.action', { action: 'new' }).catch(() => {}));
+commands.register('close', () => void native.call('window.action', { action: 'close' }).catch(() => {}));
+commands.register('quit', () => void native.call('window.action', { action: 'quit' }).catch(() => {}));
 document.getElementById('open-shortcuts').addEventListener('click', () => commands.run('shortcuts'));
 
 // One handle on the running app, for the console and for UI scenarios.
