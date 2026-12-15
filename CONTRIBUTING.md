@@ -11,6 +11,19 @@ The goal of this project is to stay small, calm, and focused:
 - **Bug fixes and performance improvements are very welcome.**
 - **New features are unlikely to be accepted.** Proofwrite is intentionally opinionated and minimal, not a general-purpose or extensible editor. If you have an idea that goes beyond fixing a bug or improving performance, please open an issue to discuss it before spending time on a pull request.
 
+## Windows support
+
+Proofwrite currently supports macOS and Linux. Community-maintained Windows forks are welcome.
+
+If you’re interested in bringing Windows support upstream, open an issue before starting a pull request. Your proposal should include:
+
+- A maintainer who actively uses Windows.
+- Automated Windows builds and tests.
+- A plan for packaging, releases, and ongoing maintenance.
+- An explanation of how the port will preserve the macOS and Linux experience.
+
+Small portability fixes are welcome independently of a full Windows port.
+
 ## Submitting Changes
 
 1. Keep pull requests focused on a single fix or improvement.
