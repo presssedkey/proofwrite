@@ -327,10 +327,11 @@ impl ModelOption {
 /// at the top of Settings dropdowns with `(recommended)` whenever available.
 // BEGIN RECOMMENDED_WRITING_FAMILIES
 pub const RECOMMENDED_WRITING_FAMILIES: &[&str] = &[
-    "gpt-6-2-astra",    // Slop Index 22.1 essay slop, 2.2 conciseness, 1605 human Elo · $24.00/1M
+    "gpt-6-luna",       // Slop Index 23.7 essay slop, 1.4 conciseness, 1572 human Elo · $0.30/1M
     "grok-4-7",         // EQ-Bench #10 (2017 Elo, 8.47 slop) · Longform #5 (83.0) · Slop Index 27.1 essay slop, 2.7 conciseness, 1529 human Elo · $4.00/1M
-    "gpt-6-luna",       // Slop Index 23.4 essay slop, 1.4 conciseness, 1562 human Elo · $0.30/1M
-    "gpt-6-1-terra",    // Slop Index 26.3 essay slop, 0.6 conciseness, 1528 human Elo · $3.00/1M
+    "gpt-6-2-astra",    // Slop Index 22.1 essay slop, 2.2 conciseness, 1556 human Elo · $24.00/1M
+    "gpt-6-1-terra",    // Slop Index 27.9 essay slop, 0.5 conciseness, 1591 human Elo · $3.00/1M
+    "claude-fable-5-2", // Slop Index 21.4 essay slop, 9.3 conciseness, 1530 human Elo · $24.00/1M
     "gemini-4-neon",    // Slop Index 23.6 essay slop, 16.1 conciseness, 1531 human Elo · $9.00/1M
 ];
 // END RECOMMENDED_WRITING_FAMILIES
