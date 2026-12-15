@@ -1,4 +1,4 @@
-// The Lab (design spec 6.10). A popover over the LAB button offers a few passes the model
+// Proof (design spec 6.10). A popover over the PROOF button offers a few passes the model
 // can make over the piece: four trims, five kinds of mark, and a hunt for typos.
 //
 // The model never gets to rewrite. For a trim it is asked, of each sentence, what it could
@@ -9,8 +9,8 @@
 // says so. Only the trims and the popover are in the author's clips; the rest is this
 // replica's reading of what the popover promises (spec section 9, items 2 to 5).
 
-import { TRIM_LEVELS, labRequest } from '../ai/prompts.js';
-import { parseLabResponse, arrivedSoFar, mergeTrimAnswers } from '../ai/parse.js';
+import { TRIM_LEVELS, proofRequest } from '../ai/prompts.js';
+import { parseProofResponse, arrivedSoFar, mergeTrimAnswers } from '../ai/parse.js';
 import { offered, offeredHeadings, makeProposal, counts, ghostProposal, makeMarks, applyFixes, followMarks, positionAfterFix, wordsIn } from '../doc/proposal.js';
 import { percentChange, chooseCuts } from '../doc/trim.js';
 import { normalizeBlocks } from '../doc/blocks.js';
@@ -57,7 +57,7 @@ const thin = (said) => said.items.length * 2 < said.sentences;
 /** The line that the card shows for a thin answer. */
 const thinLine = ({ items, sentences }) => `The AI read ${items.length ? `only ${items.length} of the ${sentences}` : 'none of the'} sentences. Choose a level to ask again.`;
 
-/** What the Lab reads of a block: its kind, its words, and which words are ghosted. */
+/** What Proof reads of a block: its kind, its words, and which words are ghosted. */
 function wordsOf(block) {
   let key = block.kind;
   let ghost = null;
@@ -80,12 +80,12 @@ const el = (tag, className, text) => {
   return node;
 };
 
-export function createLab({ editor, ui, ai, commands, cards }) {
-  const menu = document.getElementById('labmenu');
-  const card = document.getElementById('labcard');
+export function createProof({ editor, ui, ai, commands, cards }) {
+  const menu = document.getElementById('proofmenu');
+  const card = document.getElementById('proofcard');
   const scan = document.getElementById('scan');
-  const tip = document.getElementById('labtip');
-  const button = document.getElementById('lab');
+  const tip = document.getElementById('prooftip');
+  const button = document.getElementById('proof');
   const scroller = document.getElementById('scroll');
   const page = document.getElementById('page');
 
@@ -151,7 +151,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
   };
 
   function openMenu() {
-    if (ui.get('lab')) return;
+    if (ui.get('proof')) return;
     menuArea = 'rows';
     menuRowIdx = 0;
     menuLevelIdx = pendingLevelIndex();
@@ -160,12 +160,12 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     syncMenuHighlight();
     menu.classList.remove('is-closing');
     menu.classList.add('is-open');
-    ui.set({ lab: true, read: false });
+    ui.set({ proof: true, read: false });
   }
 
   function closeMenu() {
-    if (!ui.get('lab')) return;
-    ui.set({ lab: false });
+    if (!ui.get('proof')) return;
+    ui.set({ proof: false });
     menu.classList.remove('is-open');
     menu.classList.add('is-closing');
     setTimeout(() => menu.classList.remove('is-closing'), CLOSE_MS);
@@ -186,7 +186,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
 
   function runMenuRow(row) {
     if (row === guide) {
-      cards.open('lab-guide');
+      cards.open('proof-guide');
       return;
     }
     if (isNoAi()) {
@@ -207,7 +207,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     if (row) runMenuRow(row);
   }
 
-  cards.define('lab-guide', () => {
+  cards.define('proof-guide', () => {
     const entry = (label, about) => {
       const made = el('p', 'entry');
       made.append(el('span', 'label', label), el('span', 'about', about));
@@ -217,7 +217,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     return [el('h2', 'title', 'Proof'), ...IDEAS.map(({ label, about }) => entry(label, about)), entry(trims, TRIMS_ABOUT), el('p', 'note', GUIDE_NOTE)];
   });
 
-  button.addEventListener('click', () => (ui.get('lab') ? closeMenu() : openMenu()));
+  button.addEventListener('click', () => (ui.get('proof') ? closeMenu() : openMenu()));
   menu.addEventListener('mousedown', (event) => event.preventDefault()); // the caret stays where it is
   menu.addEventListener('mouseover', (event) => {
     const row = event.target.closest('.row');
@@ -248,14 +248,14 @@ export function createLab({ editor, ui, ai, commands, cards }) {
   document.addEventListener(
     'mousedown',
     (event) => {
-      if (ui.get('lab') && !menu.contains(event.target) && !button.contains(event.target)) closeMenu();
+      if (ui.get('proof') && !menu.contains(event.target) && !button.contains(event.target)) closeMenu();
     },
     true,
   );
   window.addEventListener(
     'keydown',
     (event) => {
-      if (ui.get('lab')) {
+      if (ui.get('proof')) {
         if (event.ctrlKey || event.metaKey || event.altKey) return;
         if (event.key === 'Escape') {
           closeMenu();
@@ -527,7 +527,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     });
   }
 
-  /** Takes the Lab's spans out again, all of them or those of one passage. */
+  /** Takes Proof's spans out again, all of them or those of one passage. */
   function unwrap(id = null) {
     const spans = [...editor.root.querySelectorAll('[data-trim], [data-mark]')].filter((span) => id === null || span.dataset.mark === id);
     if (spans.length === 0) return;
@@ -614,7 +614,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
 
   // --- the passes -----------------------------------------------------------------------------
 
-  /** Puts away whatever the Lab has out: the card, the line, a request, what is in the text. */
+  /** Puts away whatever Proof has out: the card, the line, a request, what is in the text. */
   function putAway() {
     if (!pass) return;
     pass.request?.cancel();
@@ -625,7 +625,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     report();
   }
 
-  /** The same, and the Lab stops asking: an answer about the trims still on its way is called off. */
+  /** The same, and Proof stops asking: an answer about the trims still on its way is called off. */
   function dismiss() {
     putAway();
     stopReading();
@@ -642,7 +642,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
    * with the paragraphs that were offered and the checked answer; it returns what to add
    * to the pass, or a line to show if the answer leaves nothing to do.
    *
-   * The Lab asks once more if it cannot read the answer, if the answer quotes nothing that is
+   * Proof asks once more if it cannot read the answer, if the answer quotes nothing that is
    * in the text, or if the answer ran out of room. The typo pass also asks once more after an
    * empty answer: the models sometimes miss each slip on a page.
    */
@@ -666,7 +666,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     const once = (last) => {
       // Putting the pass away calls the request off, so an answer that arrives is always wanted.
       let answer = '';
-      const request = ai.start(labRequest(kind, offer, { headings }), (text) => {
+      const request = ai.start(proofRequest(kind, offer, { headings }), (text) => {
         answer += text;
         mine.heardAt = performance.now();
       });
@@ -676,7 +676,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
           let said = null;
           let outcome;
           try {
-            said = parseLabResponse(kind, answer, paragraphs);
+            said = parseProofResponse(kind, answer, paragraphs);
             outcome = said.items.length === 0 && said.rejected > 0 ? NOTHING.unmatched : found(paragraphs, said);
           } catch (error) {
             outcome = error.message;
@@ -731,11 +731,11 @@ export function createLab({ editor, ui, ai, commands, cards }) {
    *
    * An answer that speaks of fewer than half the sentences is asked for once more. (The
    * model the app was built against does it now and then: a sentence or two, and it stops.
-   * Kept, that would be all there was to cut at every level.) The Lab then joins the two
-   * answers. If the second request fails, the Lab uses the first answer alone. An answer
+   * Kept, that would be all there was to cut at every level.) Proof then joins the two
+   * answers. If the second request fails, Proof uses the first answer alone. An answer
    * that ran out of room counts as far as it went.
    *
-   * The Lab keeps an answer only if it can read it and it speaks of half of the sentences
+   * Proof keeps an answer only if it can read it and it speaks of half of the sentences
    * or more. Otherwise, the next trim asks again.
    */
   function readTrims(paragraphs, headings = []) {
@@ -749,7 +749,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     /** Asks the model. `first` is the thin answer to the first request, if this is the second request. */
     const ask = (first = null) => {
       entry.answer = '';
-      entry.request = ai.start(labRequest('trim', offer, { headings }), (text) => {
+      entry.request = ai.start(proofRequest('trim', offer, { headings }), (text) => {
         entry.answer += text;
         entry.heard?.();
       });
@@ -757,7 +757,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
         () => {
           let said;
           try {
-            said = parseLabResponse('trim', entry.answer, paragraphs);
+            said = parseProofResponse('trim', entry.answer, paragraphs);
           } catch (error) {
             return first ?? error.message;
           }
@@ -794,7 +794,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     const whole = arrivedSoFar(answer);
     if (whole.length === 0) return null;
     try {
-      return parseLabResponse('trim', JSON.stringify({ sentences: whole }), paragraphs);
+      return parseProofResponse('trim', JSON.stringify({ sentences: whole }), paragraphs);
     } catch {
       return null;
     }
@@ -875,7 +875,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
       arrived = whole.length;
       let items;
       try {
-        items = chooseCuts(paragraphs, parseLabResponse('trim', JSON.stringify({ sentences: whole }), paragraphs).items, { depth });
+        items = chooseCuts(paragraphs, parseProofResponse('trim', JSON.stringify({ sentences: whole }), paragraphs).items, { depth });
       } catch {
         return;
       }
@@ -1027,11 +1027,11 @@ export function createLab({ editor, ui, ai, commands, cards }) {
 
   // A pass is about the text as it was when it was asked for. Marks are about words, and
   // stay through an edit, undo and redo included: those on words it changed go, and the rest
-  // move with their words. Anything else the Lab has out, a trim or a request still on its
+  // move with their words. Anything else Proof has out, a trim or a request still on its
   // way, is put away by any change to the words; what the model said about trimming the
   // piece as it was goes too. A document opened in place of this one takes everything away.
   //
-  // A change that keeps each word in its place is not an edit, and the Lab keeps what it has
+  // A change that keeps each word in its place is not an edit, and Proof keeps what it has
   // out. For example, the alternatives panel makes a group of one from the word that it looks
   // at, and removes the group when it closes. Another alternative shown in the text changes
   // the words, so that is an edit.
@@ -1051,7 +1051,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
 
   /**
    * Puts what the pass shows into the text again. The editor draws again each block that a
-   * change touches, and the Lab's spans in those blocks go.
+   * change touches, and Proof's spans in those blocks go.
    */
   function redraw() {
     if (!pass) return;
@@ -1089,7 +1089,7 @@ export function createLab({ editor, ui, ai, commands, cards }) {
     if (pass?.mode === 'reading' && sweep) startSweep(); // the blocks have moved
   });
 
-  commands.register('lab', () => (ui.get('lab') ? closeMenu() : openMenu()));
+  commands.register('proof', () => (ui.get('proof') ? closeMenu() : openMenu()));
 
   /**
    * The document with the cuts of the trim that is out, except the cuts that the writer

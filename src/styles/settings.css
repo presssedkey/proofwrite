@@ -496,7 +496,7 @@ select:focus {
 }
 
 .test-note.is-error {
-  border-left-color: var(--lab);
+  border-left-color: var(--proof);
   color: var(--error-text);
 }
 

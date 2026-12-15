@@ -53,8 +53,8 @@
   --faint: #26293c;
   --faint-lit: #575763;
   --tip: #5a5b6a;
-  --lab-label: #847c83;
-  --lab-dash: #605f69;
+  --proof-label: #847c83;
+  --proof-dash: #605f69;
   --selection: rgba(var(--accent-rgb), 0.28);
   --hover: rgba(152, 168, 226, 0.1);
   --word-line: rgba(var(--accent-rgb), 0.5);
@@ -63,8 +63,8 @@
   --paragraph-bar: #805448;
   --paragraph-dot: #c88d6c;
   --ring: #6c6879;
-  --lab: #c81042;
-  --lab-bg: rgba(200, 16, 66, 0.22);
+  --proof: #c81042;
+  --proof-bg: rgba(200, 16, 66, 0.22);
   --ok: #7dc9a4;
   --ok-text: #bce4cf;
   --error-text: #f4b2c2;

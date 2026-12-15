@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alternativesRequest, labRequest, LAB_KINDS, TRIM_LEVELS } from '../../src/ai/prompts.js';
-import { LineStream, cleanSuggestion, suggestionFilter, acceptSuggestions, parseLabResponse, arrivedSoFar, mergeTrimAnswers } from '../../src/ai/parse.js';
+import { alternativesRequest, proofRequest, PROOF_KINDS, TRIM_LEVELS } from '../../src/ai/prompts.js';
+import { LineStream, cleanSuggestion, suggestionFilter, acceptSuggestions, parseProofResponse, arrivedSoFar, mergeTrimAnswers } from '../../src/ai/parse.js';
 
 const PARAGRAPH = 'Most of the tension in a first draft comes from wanting every sentence to be final. It never ends.';
 
@@ -135,16 +135,16 @@ test('empty output yields nothing', () => {
   assert.deepEqual(acceptSuggestions(['', '   ', '```'], ['tension'], 5, 'word'), []);
 });
 
-// --- lab requests -------------------------------------------------------------------------
+// --- proof requests -----------------------------------------------------------------------
 
 const PARAGRAPHS = [
   { n: 1, text: 'Writing tools assume you know what to say, which is honestly almost never the case.' },
   { n: 2, text: 'The first draft is basically a way of finding out what I think. So I keep options open.' },
 ];
 
-test('every lab request sends the piece, numbered, and a strict schema', () => {
-  for (const kind of LAB_KINDS) {
-    const request = labRequest(kind, PARAGRAPHS);
+test('every proof request sends the piece, numbered, and a strict schema', () => {
+  for (const kind of PROOF_KINDS) {
+    const request = proofRequest(kind, PARAGRAPHS);
     const user = request.messages.at(-1).content;
     assert.ok(user.includes('[1] Writing tools assume'), kind);
     assert.ok(user.includes('[2] The first draft'), kind);
@@ -159,7 +159,7 @@ test('every lab request sends the piece, numbered, and a strict schema', () => {
 // piece needs it and what it could lose, and the app counts (doc/trim.js). Asked to cut to a
 // number of words, the model the app was built against reasoned for a minute or more.
 test('a trim request offers the piece a sentence at a time, a blank line between paragraphs', () => {
-  const user = labRequest('trim', PARAGRAPHS).messages.at(-1).content;
+  const user = proofRequest('trim', PARAGRAPHS).messages.at(-1).content;
   assert.ok(
     user.endsWith(
       '\n\n[1] Writing tools assume you know what to say, which is honestly almost never the case.\n\n[2] The first draft is basically a way of finding out what I think.\n[3] So I keep options open.',
@@ -169,17 +169,17 @@ test('a trim request offers the piece a sentence at a time, a blank line between
 });
 
 test('a trim request names no amount, and asks of every sentence what it could lose and how much it is needed', () => {
-  const request = labRequest('trim', PARAGRAPHS);
+  const request = proofRequest('trim', PARAGRAPHS);
   const user = request.messages.at(-1).content;
   assert.doesNotMatch(user, /%|\b33\b|\b26\b|\bwords to\b/, 'no percentage, and no count of words to reach');
   assert.match(user, /Do not count/i);
   const item = request.schema.properties.sentences.items;
   assert.deepEqual(Object.keys(item.properties), ['s', 'text', 'need']);
   assert.deepEqual(item.required, ['s', 'text', 'need']);
-  assert.deepEqual(labRequest('trim', PARAGRAPHS, { percent: 50 }), request, 'the level asked for makes no difference to the question');
+  assert.deepEqual(proofRequest('trim', PARAGRAPHS, { percent: 50 }), request, 'the level asked for makes no difference to the question');
 });
 
-test('the four trim levels are the ones on the Lab buttons', () => {
+test('the four trim levels are the ones on the Proof buttons', () => {
   assert.deepEqual(
     TRIM_LEVELS.map((l) => [l.label, l.percent]),
     [['Slight trim', 10], ['Tighten more', 20], ['Even sharper', 30], ['Cut in half', 50]],
@@ -191,21 +191,21 @@ test('editorial passes use medium effort while fast mechanical passes stay low',
   assert.equal(alternativesRequest({ scope: 'sentence', paragraph: PARAGRAPH, start: 0, end: 20 }).effort, 'low');
   assert.equal(alternativesRequest({ scope: 'paragraph', paragraph: PARAGRAPH, start: 0, end: PARAGRAPH.length }).effort, 'medium');
 
-  assert.equal(labRequest('trim', PARAGRAPHS).effort, 'medium');
-  assert.equal(labRequest('weak', PARAGRAPHS).effort, 'medium');
-  assert.equal(labRequest('tone', PARAGRAPHS).effort, 'medium');
-  assert.equal(labRequest('typos', PARAGRAPHS).effort, 'low');
-  assert.equal(labRequest('long', PARAGRAPHS).effort, 'low');
-  assert.equal(labRequest('convoluted', PARAGRAPHS).effort, 'low');
-  assert.equal(labRequest('filler', PARAGRAPHS).effort, 'low');
+  assert.equal(proofRequest('trim', PARAGRAPHS).effort, 'medium');
+  assert.equal(proofRequest('weak', PARAGRAPHS).effort, 'medium');
+  assert.equal(proofRequest('tone', PARAGRAPHS).effort, 'medium');
+  assert.equal(proofRequest('typos', PARAGRAPHS).effort, 'low');
+  assert.equal(proofRequest('long', PARAGRAPHS).effort, 'low');
+  assert.equal(proofRequest('convoluted', PARAGRAPHS).effort, 'low');
+  assert.equal(proofRequest('filler', PARAGRAPHS).effort, 'low');
 });
 
-test('Lab passes interleave read-only headings when provided for trim and marks, but not typos', () => {
+test('Proof passes interleave read-only headings when provided for trim and marks, but not typos', () => {
   const headings = [
     { before: 1, level: 1, text: 'Why drafts stall' },
     { before: 2, level: 2, text: 'Keeping options' },
   ];
-  const trimUser = labRequest('trim', PARAGRAPHS, { headings }).messages.at(-1).content;
+  const trimUser = proofRequest('trim', PARAGRAPHS, { headings }).messages.at(-1).content;
   assert.match(trimUser, /Unnumbered lines starting with #/);
   assert.ok(
     trimUser.endsWith(
@@ -214,32 +214,32 @@ test('Lab passes interleave read-only headings when provided for trim and marks,
     trimUser.slice(-300),
   );
 
-  const toneUser = labRequest('tone', PARAGRAPHS, { headings }).messages.at(-1).content;
+  const toneUser = proofRequest('tone', PARAGRAPHS, { headings }).messages.at(-1).content;
   assert.match(toneUser, /Unnumbered lines starting with #/);
   assert.ok(toneUser.includes('# Why drafts stall\n[1] Writing tools assume'));
   assert.ok(toneUser.includes('## Keeping options\n[2] The first draft'));
 
-  const typoUser = labRequest('typos', PARAGRAPHS, { headings }).messages.at(-1).content;
+  const typoUser = proofRequest('typos', PARAGRAPHS, { headings }).messages.at(-1).content;
   assert.ok(!typoUser.includes('# Why drafts stall'));
 });
 
-test('Lab prompts preserve draft language and include negative precision rules', () => {
-  const typosUser = labRequest('typos', PARAGRAPHS).messages.at(-1).content;
+test('Proof prompts preserve draft language and include negative precision rules', () => {
+  const typosUser = proofRequest('typos', PARAGRAPHS).messages.at(-1).content;
   assert.match(typosUser, /strictly in the language of the draft/i);
   assert.match(typosUser, /regional spelling/i);
   assert.match(typosUser, /domain\/technical terms/i);
 
-  const fillerUser = labRequest('filler', PARAGRAPHS).messages.at(-1).content;
+  const fillerUser = proofRequest('filler', PARAGRAPHS).messages.at(-1).content;
   assert.match(fillerUser, /dialogue\/quotes/i);
   assert.match(fillerUser, /strictly in the language of the draft/i);
   assert.match(fillerUser, /Never pad the list/i);
 });
 
-// --- lab responses ------------------------------------------------------------------------
+// --- proof responses ----------------------------------------------------------------------
 
 /** What a trim answer is read as, with each cut as the words it takes. */
 const readTrim = (sentences, paragraphs = PARAGRAPHS) => {
-  const { items, rejected } = parseLabResponse('trim', JSON.stringify({ sentences }), paragraphs);
+  const { items, rejected } = parseProofResponse('trim', JSON.stringify({ sentences }), paragraphs);
   const text = (n) => paragraphs.find((p) => p.n === n).text;
   return { rejected, items: items.map((item) => ({ s: item.s, n: item.n, need: item.need, sentence: text(item.n).slice(item.start, item.end), cuts: item.runs.map((run) => text(item.n).slice(run.start, run.end)), fixes: item.caseFixes })) };
 };
@@ -287,10 +287,10 @@ test('a sentence that was not offered, or is spoken of twice, is passed over', (
   assert.deepEqual(items.map((item) => [item.s, item.need, item.cuts]), [[3, 2, []]]);
 });
 
-// Now and then the model stops after a sentence or two, and the Lab asks again. What the
+// Now and then the model stops after a sentence or two, and Proof asks again. What the
 // two answers say between them is used, the later one's word on a sentence both speak of.
 test('two thin trim answers are taken together, the later one on a sentence both speak of', () => {
-  const read = (sentences) => parseLabResponse('trim', JSON.stringify({ sentences }), PARAGRAPHS);
+  const read = (sentences) => parseProofResponse('trim', JSON.stringify({ sentences }), PARAGRAPHS);
   const first = read([
     { s: 1, text: 'Writing tools assume you know what to say.', need: 4 },
     { s: 3, text: 'So I keep options open.', need: 2 },
@@ -409,7 +409,7 @@ test('how much a sentence is needed is held to 1 to 5; where it is not said, the
 });
 
 test('a trim answer comes with how many sentences were asked about, so that one that leaves most out can be told', () => {
-  const read = parseLabResponse('trim', JSON.stringify({ sentences: [{ s: 2, text: 'The first draft is a way of finding out what I think.', need: 3 }] }), PARAGRAPHS);
+  const read = parseProofResponse('trim', JSON.stringify({ sentences: [{ s: 2, text: 'The first draft is a way of finding out what I think.', need: 3 }] }), PARAGRAPHS);
   assert.equal(read.sentences, 3);
   assert.equal(read.items.length, 1);
 });
@@ -428,15 +428,15 @@ test('a number the model puts before a sentence, as the draft has it, is not tak
 
 test('json inside a markdown fence or with words around it is still read', () => {
   const body = JSON.stringify({ sentences: [{ s: 1, text: 'Writing tools assume you know what to say.', need: 3 }] });
-  assert.equal(parseLabResponse('trim', '```json\n' + body + '\n```', PARAGRAPHS).items.length, 1);
-  assert.equal(parseLabResponse('trim', 'Here you go:\n' + body + '\nHope that helps.', PARAGRAPHS).items.length, 1);
+  assert.equal(parseProofResponse('trim', '```json\n' + body + '\n```', PARAGRAPHS).items.length, 1);
+  assert.equal(parseProofResponse('trim', 'Here you go:\n' + body + '\nHope that helps.', PARAGRAPHS).items.length, 1);
 });
 
 test('when a model self-corrects and emits two JSON objects, the corrected last object is read', () => {
   const first = JSON.stringify({ sentences: [{ s: 1, text: 'Reworded completely.', need: 2 }] });
   const second = JSON.stringify({ sentences: [{ s: 1, text: 'Writing tools assume you know what to say.', need: 4 }] });
   const raw = `${first}\n\nWait, that violates deletion-only. Corrected output:\n\n${second}`;
-  const parsed = parseLabResponse('trim', raw, PARAGRAPHS);
+  const parsed = parseProofResponse('trim', raw, PARAGRAPHS);
   assert.equal(parsed.rejected, 0);
   assert.equal(parsed.items.length, 1);
   assert.equal(parsed.items[0].need, 4);
@@ -444,7 +444,7 @@ test('when a model self-corrects and emits two JSON objects, the corrected last 
 
 test('prose, broken json and the wrong shape are errors', () => {
   for (const raw of ['I cut a few words for you.', '{"sentences": [', '{"cuts": []}', '{"paragraphs": []}', '[]', '', '{"sentences": "none"}']) {
-    assert.throws(() => parseLabResponse('trim', raw, PARAGRAPHS), /expected form/i, raw);
+    assert.throws(() => parseProofResponse('trim', raw, PARAGRAPHS), /expected form/i, raw);
   }
 });
 
@@ -458,7 +458,7 @@ test('marks must quote the text exactly; others are counted as rejected', () => 
       { n: 1, text: '', reason: 'empty' },
     ],
   });
-  const { items, rejected } = parseLabResponse('filler', raw, PARAGRAPHS);
+  const { items, rejected } = parseProofResponse('filler', raw, PARAGRAPHS);
   assert.equal(rejected, 3);
   const hedge = PARAGRAPHS[0].text.indexOf('honestly almost never');
   const filler = PARAGRAPHS[1].text.indexOf('basically');
@@ -470,13 +470,13 @@ test('marks must quote the text exactly; others are counted as rejected', () => 
 
 test('marks may quote with straight quotes where the text has curly ones', () => {
   const paragraphs = [{ n: 1, text: 'It’s “fine”, she said.' }];
-  const { items } = parseLabResponse('weak', JSON.stringify({ marks: [{ n: 1, text: 'It\'s "fine"', reason: 'vague' }] }), paragraphs);
+  const { items } = parseProofResponse('weak', JSON.stringify({ marks: [{ n: 1, text: 'It\'s "fine"', reason: 'vague' }] }), paragraphs);
   assert.deepEqual(items, [{ n: 1, start: 0, end: 11, reason: 'vague' }]);
 });
 
 test('overlapping marks keep the first', () => {
   const raw = JSON.stringify({ marks: [{ n: 2, text: 'basically a way', reason: 'a' }, { n: 2, text: 'a way of finding', reason: 'b' }] });
-  const { items } = parseLabResponse('filler', raw, PARAGRAPHS);
+  const { items } = parseProofResponse('filler', raw, PARAGRAPHS);
   assert.equal(items.length, 1);
   assert.equal(items[0].reason, 'a');
 });
@@ -484,7 +484,7 @@ test('overlapping marks keep the first', () => {
 test('a repeated quote marks the next occurrence each time', () => {
   const paragraphs = [{ n: 1, text: 'really good, really fast, really cheap' }];
   const raw = JSON.stringify({ marks: [{ n: 1, text: 'really', reason: 'x' }, { n: 1, text: 'really', reason: 'y' }] });
-  assert.deepEqual(parseLabResponse('filler', raw, paragraphs).items.map((i) => i.start), [0, 13]);
+  assert.deepEqual(parseProofResponse('filler', raw, paragraphs).items.map((i) => i.start), [0, 13]);
 });
 
 test('typo fixes need the passage verbatim and a different replacement', () => {
@@ -497,7 +497,7 @@ test('typo fixes need the passage verbatim and a different replacement', () => {
       { n: 1, find: 'lazy', replace: 'idle', reason: 'not there' },
     ],
   });
-  const { items, rejected } = parseLabResponse('typos', raw, paragraphs);
+  const { items, rejected } = parseProofResponse('typos', raw, paragraphs);
   assert.equal(rejected, 2);
   assert.deepEqual(items, [
     { n: 1, start: 0, end: 3, replace: 'The', reason: 'spelling' },
@@ -509,13 +509,13 @@ test('typo fixes need the passage verbatim and a different replacement', () => {
 // draft shows it ("[2] Teh format"), and gives the replacement the same way.
 test('a passage quoted with its paragraph number is read without the number', () => {
   const paragraphs = [{ n: 1, text: 'Why we stoped.' }, { n: 2, text: 'Teh format was simple.' }];
-  const typos = parseLabResponse('typos', JSON.stringify({ fixes: [{ n: 2, find: '[2] Teh format', replace: '[2] The format', reason: 'typo' }] }), paragraphs);
+  const typos = parseProofResponse('typos', JSON.stringify({ fixes: [{ n: 2, find: '[2] Teh format', replace: '[2] The format', reason: 'typo' }] }), paragraphs);
   assert.equal(typos.rejected, 0);
   assert.deepEqual(typos.items, [{ n: 2, start: 0, end: 10, replace: 'The format', reason: 'typo' }]);
-  const marks = parseLabResponse('weak', JSON.stringify({ marks: [{ n: 1, text: '[1] Why we stoped.', reason: 'x' }] }), paragraphs);
+  const marks = parseProofResponse('weak', JSON.stringify({ marks: [{ n: 1, text: '[1] Why we stoped.', reason: 'x' }] }), paragraphs);
   assert.deepEqual(marks.items, [{ n: 1, start: 0, end: 14, reason: 'x' }]);
   // Another paragraph's number is not taken off.
-  assert.equal(parseLabResponse('weak', JSON.stringify({ marks: [{ n: 1, text: '[2] Why we stoped.', reason: 'x' }] }), paragraphs).rejected, 1);
+  assert.equal(parseProofResponse('weak', JSON.stringify({ marks: [{ n: 1, text: '[2] Why we stoped.', reason: 'x' }] }), paragraphs).rejected, 1);
 });
 
 // Found with glm-5.3: a number in front written another way ("1. Why we stoped").
@@ -528,7 +528,7 @@ test('a passage numbered the other usual ways is read without the number too', (
     ],
   });
   assert.deepEqual(
-    parseLabResponse('typos', raw, paragraphs).items.map(({ n, start, end, replace }) => ({ n, start, end, replace })),
+    parseProofResponse('typos', raw, paragraphs).items.map(({ n, start, end, replace }) => ({ n, start, end, replace })),
     [
       { n: 1, start: 0, end: 13, replace: 'Why we stopped' },
       { n: 2, start: 0, end: 3, replace: 'The' },
@@ -536,7 +536,7 @@ test('a passage numbered the other usual ways is read without the number too', (
   );
   // Found with muse-spark-open: the number on a line of its own, and a line break after.
   const lines = JSON.stringify({ fixes: [{ n: 1, find: '1\nWhy we stoped.\n', replace: '1\nWhy we stopped.\n', reason: 'c' }] });
-  assert.deepEqual(parseLabResponse('typos', lines, paragraphs).items.map(({ start, end, replace }) => ({ start, end, replace })), [{ start: 0, end: 14, replace: 'Why we stopped.' }]);
+  assert.deepEqual(parseProofResponse('typos', lines, paragraphs).items.map(({ start, end, replace }) => ({ start, end, replace })), [{ start: 0, end: 14, replace: 'Why we stopped.' }]);
 });
 
 // Found with muse-spark-open: the right passage under the wrong paragraph number (14 for a
@@ -551,11 +551,11 @@ test('a passage under the wrong paragraph number is taken from the one paragraph
       { n: 1, find: '2', replace: 'stopped', reason: 'a number, not a passage: not looked for elsewhere' },
     ],
   });
-  const { items, rejected } = parseLabResponse('typos', raw, [...paragraphs, { n: 4, text: 'In 2026.' }]);
+  const { items, rejected } = parseProofResponse('typos', raw, [...paragraphs, { n: 4, text: 'In 2026.' }]);
   assert.deepEqual(items.map(({ n, start, end }) => ({ n, start, end })), [{ n: 1, start: 7, end: 13 }, { n: 2, start: 3, end: 10 }]);
   assert.equal(rejected, 2);
   // Marks too.
-  const marks = parseLabResponse('filler', JSON.stringify({ marks: [{ n: 1, text: 'really good', reason: 'x' }, { n: 2, text: 'Why we', reason: 'y' }] }), paragraphs);
+  const marks = parseProofResponse('filler', JSON.stringify({ marks: [{ n: 1, text: 'really good', reason: 'x' }, { n: 2, text: 'Why we', reason: 'y' }] }), paragraphs);
   assert.deepEqual(marks.items.map(({ n, start }) => ({ n, start })), [{ n: 3, start: 2 }, { n: 1, start: 0 }]);
 });
 
@@ -571,7 +571,7 @@ test('a typo fix that changes more than a few words is not a fix', () => {
       { n: 1, find: 'was not useless', replace: 'was\nnot useless', reason: 'a line break: a paragraph has none' },
     ],
   });
-  const { items, rejected } = parseLabResponse('typos', raw, paragraphs);
+  const { items, rejected } = parseProofResponse('typos', raw, paragraphs);
   assert.deepEqual(items.map((item) => item.replace), ['the meeting', 'really']);
   assert.equal(rejected, 2);
 });
@@ -583,26 +583,26 @@ test('a typo fix that changes more than a few words is not a fix', () => {
 // lose, it mostly answers at once (1 to 11 tokens of thought), and now and then thinks first:
 // 1,281 tokens over 491 words. Given no room for that it answers nothing. Marking passes
 // thought for up to 400 on 164 words.
-test('a Lab pass leaves the model room to think, as well as to answer', () => {
+test('a Proof pass leaves the model room to think, as well as to answer', () => {
   const paragraphs = Array.from({ length: 7 }, (_, i) => ({ n: i + 1, text: Array.from({ length: 81 }, () => 'word').join(' ') })); // 567 words
   const words = 567;
   const answer = (kind) => Math.ceil(paragraphs.reduce((sum, p) => sum + p.text.length, 0) / (kind === 'trim' ? 3 : 4));
   {
     // A trim's answer is every sentence over again, with two numbers beside each.
-    const room = labRequest('trim', paragraphs).maxTokens;
+    const room = proofRequest('trim', paragraphs).maxTokens;
     assert.ok(room >= answer('trim') + 12 * paragraphs.length + 2000 + 6 * words, `a trim of ${words} words: ${room}`);
   }
   for (const kind of ['typos', 'weak', 'filler']) {
-    const room = labRequest(kind, paragraphs).maxTokens;
-    assert.ok(room >= 1000 + 4 * words && room < labRequest('trim', paragraphs).maxTokens, `${kind}: ${room}`);
+    const room = proofRequest(kind, paragraphs).maxTokens;
+    assert.ok(room >= 1000 + 4 * words && room < proofRequest('trim', paragraphs).maxTokens, `${kind}: ${room}`);
   }
   // A short piece still gets a floor to think in.
-  assert.ok(labRequest('trim', [{ n: 1, text: 'Six words to cut down here.' }]).maxTokens >= 2000);
+  assert.ok(proofRequest('trim', [{ n: 1, text: 'Six words to cut down here.' }]).maxTokens >= 2000);
 });
 
-test('however long the piece, a Lab pass asks for no more than a model will give', () => {
+test('however long the piece, a Proof pass asks for no more than a model will give', () => {
   const long = Array.from({ length: 600 }, (_, i) => ({ n: i + 1, text: Array.from({ length: 84 }, () => 'word').join(' ') })); // 50,400 words
-  for (const kind of LAB_KINDS) assert.ok(labRequest(kind, long).maxTokens <= 32000, kind);
+  for (const kind of PROOF_KINDS) assert.ok(proofRequest(kind, long).maxTokens <= 32000, kind);
 });
 
 // --- an answer still on its way ---------------------------------------------------------------

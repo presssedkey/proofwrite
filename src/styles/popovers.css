@@ -49,7 +49,7 @@
 /* A card stands over the page as the clip's source view does: the page behind is not
    dimmed, and a click anywhere off the card puts it away. Under the source view the page
    still answers to the pointer, as it does in the clip; the cards that are this app's own
-   (the shortcuts, the Lab's guide) have a scrim to take that click. Edge, corners and
+   (the shortcuts, the Proof guide) have a scrim to take that click. Edge, corners and
    shadow are measured from the clip. */
 #scrim {
   position: fixed;
@@ -115,7 +115,7 @@ body.is-source #source {
   margin: 14px 0 0;
   color: var(--dim-text);
 }
-/* An entry of the Lab's guide: what an idea is called, and what it does. */
+/* An entry of the Proof guide: what an idea is called, and what it does. */
 #card .entry {
   margin: 0 0 9px;
 }

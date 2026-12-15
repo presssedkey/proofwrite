@@ -3,7 +3,7 @@
 // can be reached from the original by deleting tokens, and reports exactly which stretches
 // were deleted. A text that was reworded in any way is refused. What a level of trim then
 // takes, of what the sentences could lose and of the sentences themselves, is chosen at the
-// foot of this file; those stretches are what the Lab fades.
+// foot of this file; those stretches are what Proof fades.
 
 import { countWords, sentences } from './text.js';
 
@@ -162,7 +162,7 @@ export function wordStats(text, runs, caseFixes = []) {
   return { before: countWords(text), after: countWords(applyCuts(text, runs, caseFixes)) };
 }
 
-/** The whole-number percentage shown on the Lab card: 535 to 480 is -10. */
+/** The whole-number percentage shown on the Proof card: 535 to 480 is -10. */
 export function percentChange(before, after) {
   if (!before) return 0;
   return Math.round(((after - before) / before) * 100) || 0;

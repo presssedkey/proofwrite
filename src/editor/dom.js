@@ -34,7 +34,7 @@ export function createBlockElement(block) {
   return p;
 }
 
-// Spans the Lab adds while a proposal is showing. They are not part of the document.
+// Spans Proof adds while a proposal is showing. They are not part of the document.
 const TRANSIENT = ['trim', 'mark'];
 const isTransient = (el) => TRANSIENT.some((name) => name in el.dataset);
 

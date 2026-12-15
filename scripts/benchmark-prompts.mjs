@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Local prompt benchmark for Proofwrite's AI Alternatives and Lab passes.
+ * Local prompt benchmark for Proofwrite's AI Alternatives and Proof passes.
  *
  * Uses the editor's real block parser, context builders, prompt builders, response
  * parsers, and trim cut selector so prompt iterations can be measured objectively
@@ -26,8 +26,8 @@ import { textOf } from '../src/doc/blocks.js';
 import { countWords } from '../src/doc/text.js';
 import { offered, offeredHeadings, alternativesContext, makeProposal, counts, wordsIn } from '../src/doc/proposal.js';
 import { chooseCuts, percentChange } from '../src/doc/trim.js';
-import { alternativesRequest, labRequest, TRIM_LEVELS } from '../src/ai/prompts.js';
-import { acceptSuggestions, parseLabResponse } from '../src/ai/parse.js';
+import { alternativesRequest, proofRequest, TRIM_LEVELS } from '../src/ai/prompts.js';
+import { acceptSuggestions, parseProofResponse } from '../src/ai/parse.js';
 
 const PROVIDER_CONFIG = {
   openrouter: { wire: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', env: ['OPENROUTER_API_KEY'] },
@@ -131,17 +131,17 @@ export function buildBenchmarkCases(corpus = BENCHMARK_CORPUS) {
         expect: doc.expect ?? {},
       });
     }
-    for (const kind of doc.lab ?? []) {
+    for (const kind of doc.proof ?? []) {
       const paragraphs = offered(blocks, { headings: kind === 'typos' });
       const headings = kind === 'typos' ? [] : offeredHeadings(blocks, paragraphs);
       const offer = paragraphs.map(({ n, text }) => ({ n, text }));
-      const request = labRequest(kind, offer, { headings });
+      const request = proofRequest(kind, offer, { headings });
       cases.push({
-        id: `${doc.id}:lab:${kind}`,
+        id: `${doc.id}:proof:${kind}`,
         docId: doc.id,
         lang: doc.lang,
         genre: doc.genre,
-        family: 'lab',
+        family: 'proof',
         task: kind,
         blocks,
         paragraphs,
@@ -181,11 +181,11 @@ export function scoreAlternatives(spec, rawText) {
   };
 }
 
-/** Scores a raw model response for a Lab pass using Proofwrite's real parser and trim math. */
-export function scoreLab(spec, rawText) {
+/** Scores a raw model response for a Proof pass using Proofwrite's real parser and trim math. */
+export function scoreProof(spec, rawText) {
   let parsed;
   try {
-    parsed = parseLabResponse(spec.task, rawText, spec.paragraphs);
+    parsed = parseProofResponse(spec.task, rawText, spec.paragraphs);
   } catch (error) {
     return {
       ok: false,
@@ -269,7 +269,7 @@ export function summarizeResults(entries) {
   const alts = entries.filter((e) => e.family === 'alternatives');
   const trims = entries.filter((e) => e.task === 'trim');
   const typos = entries.filter((e) => e.task === 'typos');
-  const marks = entries.filter((e) => e.family === 'lab' && e.task !== 'trim' && e.task !== 'typos');
+  const marks = entries.filter((e) => e.family === 'proof' && e.task !== 'trim' && e.task !== 'typos');
 
   return {
     totalCases: entries.length,
@@ -843,7 +843,7 @@ export async function runBenchmark({ cases, provider, model, apiKey = '', baseUr
           baseUrl,
           request: spec.request,
         });
-        const score = spec.family === 'alternatives' ? scoreAlternatives(spec, content) : scoreLab(spec, content);
+        const score = spec.family === 'alternatives' ? scoreAlternatives(spec, content) : scoreProof(spec, content);
         results[idx] = { id: spec.id, docId: spec.docId, lang: spec.lang, family: spec.family, task: spec.task, latencyMs, score, raw: content };
         if (!quiet) process.stderr.write(`[${idx + 1}/${cases.length}] ${spec.id}: ${score.ok ? 'ok' : 'FAIL'} (${latencyMs} ms)\n`);
       } catch (error) {

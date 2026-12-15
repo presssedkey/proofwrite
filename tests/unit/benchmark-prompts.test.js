@@ -4,7 +4,7 @@ import { BENCHMARK_CORPUS } from '../../scripts/benchmark-corpus.mjs';
 import {
   buildBenchmarkCases,
   scoreAlternatives,
-  scoreLab,
+  scoreProof,
   summarizeResults,
   formatDryRunTable,
   formatScorecard,
@@ -17,7 +17,7 @@ import {
 import { formatLiveEvalSection, mergeEvalIntoReport } from '../../scripts/ci-eval-recommended.mjs';
 import { formatMarkdownReport } from '../../scripts/update-recommended-models.mjs';
 
-test('benchmark corpus builds valid alternatives and lab cases across EN and ES drafts', () => {
+test('benchmark corpus builds valid alternatives and proof cases across EN and ES drafts', () => {
   const cases = buildBenchmarkCases(BENCHMARK_CORPUS);
   assert.ok(cases.length >= 25, `expected rich benchmark suite, got ${cases.length}`);
   assert.ok(cases.some((c) => c.lang === 'en'));
@@ -36,7 +36,7 @@ test('benchmark corpus builds valid alternatives and lab cases across EN and ES 
   assert.ok(paraAlt.request.messages.at(-1).content.includes('Al leer en voz alta saltan de inmediato'));
 
   // Trim and mark passes on headed drafts include read-only headings.
-  const trimCase = cases.find((c) => c.id === 'en-essay:lab:trim');
+  const trimCase = cases.find((c) => c.id === 'en-essay:proof:trim');
   assert.ok(trimCase);
   assert.equal(trimCase.headings.length, 2);
   assert.equal(trimCase.request.effort, 'medium');
@@ -64,10 +64,10 @@ test('scoreAlternatives measures acceptance, language match, and slop hits', () 
   assert.equal(scored.slopHits, 2);
 });
 
-test('scoreLab evaluates typos recall, domain false positives, dialogue false positives, and trim levels', () => {
+test('scoreProof evaluates typos recall, domain false positives, dialogue false positives, and trim levels', () => {
   const cases = buildBenchmarkCases(BENCHMARK_CORPUS);
-  const techTypos = cases.find((c) => c.id === 'en-technical:lab:typos');
-  const typoScore = scoreLab(
+  const techTypos = cases.find((c) => c.id === 'en-technical:proof:typos');
+  const typoScore = scoreProof(
     techTypos,
     JSON.stringify({
       fixes: [
@@ -82,8 +82,8 @@ test('scoreLab evaluates typos recall, domain false positives, dialogue false po
   assert.equal(typoScore.domainFalsePositives, 0);
   assert.equal(typoScore.langMatchRate, 1);
 
-  const narrFiller = cases.find((c) => c.id === 'en-narrative:lab:filler');
-  const fillerScore = scoreLab(
+  const narrFiller = cases.find((c) => c.id === 'en-narrative:proof:filler');
+  const fillerScore = scoreProof(
     narrFiller,
     JSON.stringify({
       marks: [
@@ -97,8 +97,8 @@ test('scoreLab evaluates typos recall, domain false positives, dialogue false po
 
   const summary = summarizeResults([
     { family: 'alternatives', task: 'sentence', latencyMs: 400, score: { ok: true, acceptanceRate: 1, slopHits: 0, langMatchRate: 1 } },
-    { family: 'lab', task: 'typos', latencyMs: 600, score: typoScore },
-    { family: 'lab', task: 'filler', latencyMs: 500, score: fillerScore },
+    { family: 'proof', task: 'typos', latencyMs: 600, score: typoScore },
+    { family: 'proof', task: 'filler', latencyMs: 500, score: fillerScore },
   ]);
   const card = formatScorecard(summary, { provider: 'openrouter', model: 'test-model' });
   assert.ok(card.includes('Prompt Benchmark — openrouter/test-model'));

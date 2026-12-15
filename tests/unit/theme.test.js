@@ -30,7 +30,7 @@ test('deriveThemeTokens builds every CSS variable for dark and light Omarchy pal
   assert.equal(dark.vars['--bg'], '#1a1b26');
   assert.equal(dark.vars['--text-rgb'], '192, 202, 245');
   assert.equal(dark.vars['--accent-rgb'], '122, 162, 247');
-  assert.equal(dark.vars['--lab'], '#f7768e');
+  assert.equal(dark.vars['--proof'], '#f7768e');
   assert.equal(dark.vars['--ok'], '#9ece6a');
 
   const light = deriveThemeTokens({

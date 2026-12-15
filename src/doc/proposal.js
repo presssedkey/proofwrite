@@ -1,4 +1,4 @@
-// What a pass of the Lab proposes (design spec 6.10), held beside the document and never
+// What a Proof pass proposes (design spec 6.10), held beside the document and never
 // part of it until the writer says so: the passages a trim would cut, the passages a
 // marking pass points at, the fixes the typo pass would make.
 //
@@ -62,7 +62,7 @@ export function offered(blocks, { headings = false } = {}) {
 
 /**
  * Visible headings in `blocks`, placed relative to `paragraphs` (from `offered(blocks)`),
- * so Lab passes that skip headings can still show them as read-only section context.
+ * so Proof passes that skip headings can still show them as read-only section context.
  * @returns {Array<{before: number | null, level: number, text: string}>}
  */
 export function offeredHeadings(blocks, paragraphs) {

@@ -17,7 +17,7 @@ import { initGhost } from './features/ghost.js';
 import { initEmphasis } from './features/emphasis.js';
 import { createOverflow } from './features/overflow.js';
 import { createSourceView } from './features/sourceview.js';
-import { createLab } from './features/lab.js';
+import { createProof } from './features/proof.js';
 import { initSharing } from './features/share.js';
 import { initReach } from './features/reach.js';
 import { createFiles } from './features/files.js';
@@ -97,15 +97,15 @@ initGhost({ editor, commands });
 initEmphasis({ editor, commands });
 const overflow = createOverflow({ editor, ui, commands });
 // While a trim is out, the Markdown tab and Post to X use the piece with the trim's cuts made.
-const trimmed = () => lab.trimmed();
+const trimmed = () => proof.trimmed();
 const source = createSourceView({ editor, ui, commands, native, trimmed });
-const lab = createLab({ editor, ui, ai, commands, cards });
+const proof = createProof({ editor, ui, ai, commands, cards });
 initReadMode({ editor, ui, commands });
 const tooltips = initTooltips();
 initReach({ editor });
 initSharing({ editor, ui, commands, native, tooltips, sound, explosions, trimmed });
 // Wired after sharing so the waking mousemove does not also trigger LinkedIn flee while faded.
-initAutoFade({ editor, ui, lab, cards, tooltips });
+initAutoFade({ editor, ui, proof, cards, tooltips });
 const files = createFiles({ editor, ui, commands, native, tooltips });
 const shortcuts = initShortcuts({ ui, commands });
 // The menu bar's items run the same commands as the keys.
@@ -133,7 +133,7 @@ commands.register('quit', () => void native.call('window.action', { action: 'qui
 document.getElementById('open-shortcuts').addEventListener('click', () => commands.run('shortcuts'));
 
 // One handle on the running app, for the console and for UI scenarios.
-window.proofwrite = { editor, ui, native, commands, ai, decor, sound, explosions, alternatives, panel, menu, cards, overflow, source, lab, tooltips, files };
+window.proofwrite = { editor, ui, native, commands, ai, decor, sound, explosions, alternatives, panel, menu, cards, overflow, source, proof, tooltips, files };
 
 // Everything is listening: now the document.
 files.show(start);

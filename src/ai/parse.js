@@ -1,5 +1,5 @@
 // Reading what the model sends back. Nothing here trusts the answer: suggestions are
-// cleaned and de-duplicated, and Lab results are checked against the text they claim to
+// cleaned and de-duplicated, and Proof results are checked against the text they claim to
 // be about before the app will act on them.
 
 import { trimUnits, sentenceCuts } from '../doc/trim.js';
@@ -92,7 +92,7 @@ export function acceptSuggestions(lines, existing, count, scope) {
   return lines.map(accept).filter((text) => text !== null);
 }
 
-// --- Lab answers ----------------------------------------------------------------------------
+// --- Proof answers --------------------------------------------------------------------------
 
 const UNREADABLE = 'The AI did not answer in the expected form.';
 
@@ -255,7 +255,7 @@ function slipOf(entries, units) {
 
 /**
  * Joins two trim answers about the same piece. The result has each sentence that one of the
- * answers speaks of. Where both speak of a sentence, the second answer wins. (The Lab asks
+ * answers speaks of. Where both speak of a sentence, the second answer wins. (Proof asks
  * again when an answer leaves out most of the piece.)
  */
 export function mergeTrimAnswers(first, second) {
@@ -272,8 +272,8 @@ const unbroken = (text) => (typeof text === 'string' ? text.replace(/^[\r\n]+|[\
 /**
  * Where a quoted passage is: `{ n, quote, replace }`, or null if no one paragraph has it.
  * Some models put the paragraph number in front of the passage, as the draft shows it, and
- * in front of the replacement too. Then the Lab takes the number off. Some models give the
- * wrong paragraph number. Then the Lab uses the one paragraph that has the passage.
+ * in front of the replacement too. Then Proof takes the number off. Some models give the
+ * wrong paragraph number. Then Proof uses the one paragraph that has the passage.
  */
 function place(byNumber, n, given, replacement) {
   const quote = unbroken(given);
@@ -286,7 +286,7 @@ function place(byNumber, n, given, replacement) {
     const text = byNumber.get(n);
     if (text !== undefined && locate(text, one.quote, 0) >= 0) return { n, ...one };
   }
-  // The Lab looks in other paragraphs only for a passage with a word in it: a number or a
+  // Proof looks in other paragraphs only for a passage with a word in it: a number or a
   // mark could be anywhere.
   for (const one of usable.filter((other) => /\p{L}{2}/u.test(other.quote))) {
     const holders = [...byNumber].filter(([, text]) => locate(text, one.quote, 0) >= 0);
@@ -317,7 +317,7 @@ function wordsChanged(before, after) {
 const needOf = (value) => (Number.isInteger(value) ? Math.min(5, Math.max(1, value)) : 5);
 
 /**
- * Checks a Lab answer against the paragraphs it was asked about.
+ * Checks a Proof answer against the paragraphs it was asked about.
  *
  * - 'trim':  items are { s, n, start, end, need, runs, caseFixes }, one for each sentence the
  *            model spoke of: where it stands in its paragraph, how much the piece needs it,
@@ -330,7 +330,7 @@ const needOf = (value) => (Number.isInteger(value) ? Math.min(5, Math.max(1, val
  * Anything that does not check out is left out and counted in `rejected`.
  * @throws if the answer is not JSON of the expected shape at all
  */
-export function parseLabResponse(kind, rawText, paragraphs) {
+export function parseProofResponse(kind, rawText, paragraphs) {
   const data = readJSON(rawText);
   const byNumber = new Map(paragraphs.map((p) => [p.n, p.text]));
   const items = [];

@@ -15,7 +15,7 @@ export const SHORTCUTS = [
   { keys: 'Ctrl+I', command: 'italic', label: 'Italic, or not', feature: true },
   { keys: 'Ctrl+Shift+X', command: 'stash', label: 'Stash in Overflow', feature: true },
   { keys: 'Ctrl+Shift+D', command: 'overflow', label: 'Overflow panel', feature: true },
-  { keys: 'Ctrl+Shift+L', command: 'lab', label: 'Proof (trim, typos, marks)', feature: true },
+  { keys: 'Ctrl+Shift+L', command: 'proof', label: 'Proof (trim, typos, marks)', feature: true },
   { keys: 'Ctrl+U', command: 'source', label: 'The piece as Markdown, and its file', feature: true },
   { keys: 'Ctrl+S', command: 'save', label: 'Save' },
   { keys: 'Ctrl+O', command: 'open', label: 'Open' },

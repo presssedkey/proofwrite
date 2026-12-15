@@ -7,7 +7,7 @@ const flags = {
   alternates: true, // underlines, dots and margin bars showing
   panel: false, // alternatives panel open
   overflow: false,
-  lab: false,
+  proof: false,
   source: false,
   sound: true,
 };

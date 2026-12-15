@@ -7,7 +7,7 @@ export const TYPING_KEYSTROKES = 2;
 export const WAKE_DISTANCE = 12;
 export const TYPING_LABELS = new Set(['type', 'return', 'delete', 'join', 'edit']);
 
-const OVERLAY_FLAGS = ['read', 'panel', 'lab', 'overflow', 'source'];
+const OVERLAY_FLAGS = ['read', 'panel', 'proof', 'overflow', 'source'];
 
 /**
  * Pure state machine for chrome auto-fade so the rules can be tested without a DOM.
@@ -73,14 +73,14 @@ export function createAutoFade({
   };
 }
 
-export function initAutoFade({ editor, ui, lab, cards, tooltips }) {
+export function initAutoFade({ editor, ui, proof, cards, tooltips }) {
   const canFade = () =>
     !ui.get('read') &&
     !ui.get('panel') &&
-    !ui.get('lab') &&
+    !ui.get('proof') &&
     !ui.get('overflow') &&
     !ui.get('source') &&
-    !lab.pass() &&
+    !proof.pass() &&
     !cards.showing() &&
     document.activeElement === editor.root;
 

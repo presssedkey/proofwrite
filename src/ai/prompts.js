@@ -1,5 +1,5 @@
 // What the app asks the model. Pure functions: they take text and return the messages,
-// limits and (for the Lab) the JSON shape the answer must have. Nothing here talks to the
+// limits and (for Proof) the JSON shape the answer must have. Nothing here talks to the
 // network; the shell does that with the key the page never sees.
 
 import { countWords } from '../doc/text.js';
@@ -20,8 +20,8 @@ export const TRIM_LEVELS = [
   { id: 'half', label: 'Cut in half', percent: 50 },
 ];
 
-export const LAB_KINDS = ['typos', 'weak', 'long', 'convoluted', 'tone', 'filler', 'trim'];
-const LAB_EFFORT = {
+export const PROOF_KINDS = ['typos', 'weak', 'long', 'convoluted', 'tone', 'filler', 'trim'];
+const PROOF_EFFORT = {
   trim: 'medium',
   typos: 'low',
   weak: 'medium',
@@ -137,7 +137,7 @@ export function alternativesRequest({ scope, paragraph, start, end, existing = [
   };
 }
 
-// --- the Lab ------------------------------------------------------------------------------
+// --- Proof --------------------------------------------------------------------------------
 
 const object = (properties) => ({
   type: 'object',
@@ -217,7 +217,7 @@ const MOST_TOKENS = 32000;
 const room = (answer, thinking) => Math.min(MOST_TOKENS, Math.max(600, answer) + thinking);
 
 /**
- * A request for one Lab pass over the document.
+ * A request for one Proof pass over the document.
  *
  * A trim is one question whatever the level: of every sentence, what it could lose and how
  * much the piece needs it. How much is then cut is counted by the app (doc/trim.js), so
@@ -225,18 +225,18 @@ const room = (answer, thinking) => Math.min(MOST_TOKENS, Math.max(600, answer) +
  * model that reasons spends a minute or more on the arithmetic for each level, and on a
  * draft of any length comes back far short.
  *
- * @param kind one of LAB_KINDS
+ * @param kind one of PROOF_KINDS
  * @param paragraphs [{ n, text }]: the paragraphs offered to the model, numbered
  * @param options optional `{ headings?: Array<{ before: number | null, level: number, text: string }> }`
  * @returns {{messages, maxTokens: number, effort: string, schema: object}}
  */
-export function labRequest(kind, paragraphs, options = {}) {
+export function proofRequest(kind, paragraphs, options = {}) {
   const headings = kind === 'typos' ? [] : (options?.headings ?? []).filter((h) => h?.text);
   const hasHeadings = headings.length > 0;
   const draft = numbered(paragraphs, headings);
   const words = paragraphs.reduce((sum, p) => sum + countWords(p.text), 0);
   const chars = paragraphs.reduce((sum, p) => sum + p.text.length, 0);
-  const effort = LAB_EFFORT[kind] ?? 'low';
+  const effort = PROOF_EFFORT[kind] ?? 'low';
 
   if (kind === 'trim') {
     const units = trimUnits(paragraphs);
@@ -302,7 +302,7 @@ export function labRequest(kind, paragraphs, options = {}) {
   }
 
   const mark = MARK_TASKS[kind];
-  if (!mark) throw new Error(`unknown Lab pass: ${kind}`);
+  if (!mark) throw new Error(`unknown Proof pass: ${kind}`);
   const limit = Math.max(3, Math.min(12, Math.ceil(paragraphs.length * 0.75)));
   return {
     messages: [

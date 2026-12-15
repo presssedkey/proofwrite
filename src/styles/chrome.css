@@ -148,21 +148,21 @@ body.is-typing #save {
 
 /* --- the Proof button ------------------------------------------------------------------- */
 
-#lab {
+#proof {
   left: calc(50% - 31px);
   bottom: 19px;
   width: 62px;
   height: 26px;
-  color: var(--lab-label);
+  color: var(--proof-label);
   font: 400 10px/26px var(--mono);
   letter-spacing: 1.74px;
   text-indent: 1.74px;
   text-align: center;
 }
-#lab svg {
+#proof svg {
   position: absolute;
   inset: 0;
-  color: var(--lab-dash);
+  color: var(--proof-dash);
   stroke-width: 1;
   stroke-linecap: butt;
   /* Three on, ~two off; gap adjusted so thirty-two dashes close the loop cleanly. */
@@ -170,13 +170,13 @@ body.is-typing #save {
   stroke-dashoffset: 0.16;
   transition: color 150ms ease;
 }
-#lab span {
+#proof span {
   position: relative;
 }
-#lab.is-hovered,
-#lab.is-hovered svg,
-body.is-lab #lab,
-body.is-lab #lab svg {
+#proof.is-hovered,
+#proof.is-hovered svg,
+body.is-proof #proof,
+body.is-proof #proof svg {
   color: var(--accent);
 }
 

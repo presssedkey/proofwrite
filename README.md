@@ -35,7 +35,7 @@ Cross-platform desktop writing studio for **macOS** and **Linux** ([proofwrite.a
 │   ├── index.html        # Editor window
 │   ├── settings.html     # Native Settings window (Cmd+, on macOS / Ctrl+, on Linux)
 │   ├── fonts/            # Bundled IBM Plex Mono & Caveat fonts
-│   ├── styles/           # Editor, chrome, panels, popovers, lab, and settings CSS
+│   ├── styles/           # Editor, chrome, panels, popovers, proof, and settings CSS
 │   └── *.js, doc/, ...   # Editor model, features, FX, and Tauri v2 IPC bridge (native.js)
 ├── src-tauri/            # Tauri v2 Rust shell
 │   ├── tauri.conf.json   # App config, file associations, macOS & Linux bundle targets

@@ -17,7 +17,7 @@ export const BENCHMARK_CORPUS = [
       { scope: 'sentence', find: 'Leaving two or three rough options beside a word lets the draft keep moving without committing too early.' },
       { scope: 'paragraph', find: 'Most of the friction in a first draft comes from wanting every sentence to sound finished before you even know what you think. In reality, writing is basically a way of discovering the shape of an argument while you are still moving.' },
     ],
-    lab: ['trim', 'weak', 'long', 'tone', 'filler'],
+    proof: ['trim', 'weak', 'long', 'tone', 'filler'],
     expect: {
       toneKeywords: ['optimization', 'cognitive throughput', 'iterative prose composition'],
       fillerKeywords: ['basically', 'kind of', 'honestly', 'In reality'],
@@ -38,7 +38,7 @@ export const BENCHMARK_CORPUS = [
       { scope: 'sentence', find: 'Cuando te detienes en cada coma para pulir un adjetivo, pierdes el pulso de la idea principal.' },
       { scope: 'paragraph', find: 'Casi toda la tensión de un primer borrador nace de querer que cada frase suene definitiva desde el primer intento. En realidad, escribir es básicamente una forma de averiguar qué piensas mientras avanzas.' },
     ],
-    lab: ['trim', 'weak', 'tone', 'filler'],
+    proof: ['trim', 'weak', 'tone', 'filler'],
     expect: {
       toneKeywords: ['sinergias redaccionales', 'alto impacto'],
       fillerKeywords: ['En realidad', 'básicamente', 'por así decirlo'],
@@ -55,7 +55,7 @@ export const BENCHMARK_CORPUS = [
     alternatives: [
       { scope: 'word', find: 'buffering' },
     ],
-    lab: ['typos', 'convoluted'],
+    proof: ['typos', 'convoluted'],
     expect: {
       typos: {
         mustFind: ['Teh', 'the the', 'seperate'],
@@ -74,7 +74,7 @@ export const BENCHMARK_CORPUS = [
     alternatives: [
       { scope: 'sentence', find: 'En principio creo que podríamos cerrar el alcance el jueves, pero necesito confirmar con diseño antes de bloquear la fecha.' },
     ],
-    lab: ['typos', 'filler', 'trim'],
+    proof: ['typos', 'filler', 'trim'],
     expect: {
       typos: {
         mustFind: ['habia', 'el el', ' ,'],
@@ -94,7 +94,7 @@ export const BENCHMARK_CORPUS = [
       { scope: 'word', find: 'clicked' },
       { scope: 'sentence', find: 'The station clock clicked past seven while the last commuter folded his umbrella.' },
     ],
-    lab: ['filler', 'tone'],
+    proof: ['filler', 'tone'],
     expect: {
       dialogueQuotes: ['I kind of thought maybe we should just take the next train'],
     },
@@ -110,7 +110,7 @@ export const BENCHMARK_CORPUS = [
     alternatives: [
       { scope: 'word', find: 'despacio' },
     ],
-    lab: ['convoluted', 'filler', 'tone'],
+    proof: ['convoluted', 'filler', 'tone'],
     expect: {
       dialogueQuotes: ['La verdad es que yo casi prefiero esperar al de las nueve'],
     },
@@ -126,7 +126,7 @@ export const BENCHMARK_CORPUS = [
     alternatives: [
       { scope: 'sentence', find: 'When a draft feels heavy, the problem is rarely the vocabulary.' },
     ],
-    lab: ['typos', 'filler', 'convoluted'],
+    proof: ['typos', 'filler', 'convoluted'],
     expect: {
       typos: {
         mustFind: [],
@@ -159,7 +159,7 @@ export const BENCHMARK_CORPUS = [
         ],
       },
     ],
-    lab: ['trim', 'weak'],
+    proof: ['trim', 'weak'],
     expect: {},
   },
 ];

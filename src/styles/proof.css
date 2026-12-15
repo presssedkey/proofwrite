@@ -1,11 +1,11 @@
-/* The Lab (design spec 6.10): the popover over the LAB button, the card that reports on a
+/* Proof (design spec 6.10): the popover over the PROOF button, the card that reports on a
    pass, the line that reads down the page, and how a proposal looks in the text.
    Measurements are from the clip. */
 
 /* --- the popover -------------------------------------------------------------------------- */
 
 /* It stands on the bottom edge of the button, covering it, and opens outwards from there. */
-#labmenu {
+#proofmenu {
   position: fixed;
   z-index: 40;
   left: 0;
@@ -21,19 +21,19 @@
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
   visibility: hidden;
 }
-#labmenu.is-open,
-#labmenu.is-closing {
+#proofmenu.is-open,
+#proofmenu.is-closing {
   visibility: visible;
 }
 /* The reveal clips the shadow too, which is why the shadow arrives when it is over. */
-#labmenu.is-open {
-  animation: lab-open 270ms cubic-bezier(0.16, 1, 0.3, 1);
+#proofmenu.is-open {
+  animation: proof-open 270ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-#labmenu.is-closing {
-  animation: lab-close 150ms cubic-bezier(0.7, 0, 0.84, 0) forwards;
+#proofmenu.is-closing {
+  animation: proof-close 150ms cubic-bezier(0.7, 0, 0.84, 0) forwards;
   pointer-events: none;
 }
-@keyframes lab-open {
+@keyframes proof-open {
   from {
     clip-path: inset(100% 50% 0 50% round 12px);
   }
@@ -41,7 +41,7 @@
     clip-path: inset(0 0 0 0 round 12px);
   }
 }
-@keyframes lab-close {
+@keyframes proof-close {
   from {
     clip-path: inset(0 0 0 0 round 12px);
     opacity: 1;
@@ -52,7 +52,7 @@
   }
 }
 
-#labmenu .row {
+#proofmenu .row {
   display: flex;
   justify-content: space-between;
   height: 32.5px;
@@ -64,10 +64,10 @@
   white-space: pre;
   cursor: pointer;
 }
-#labmenu .row.is-current {
+#proofmenu .row.is-current {
   background: rgba(var(--text-rgb), 0.09);
 }
-#labmenu .note {
+#proofmenu .note {
   position: relative;
   top: -0.5px;
   color: var(--dim-text);
@@ -75,28 +75,28 @@
 }
 /* The clip's browser sets each line of text on a whole pixel, so with lines 32.5px apart
    every other one stands half a pixel lower. */
-#labmenu .guide .label,
-#labmenu .idea:nth-child(even) .label {
+#proofmenu .guide .label,
+#proofmenu .idea:nth-child(even) .label {
   position: relative;
   top: 0.5px;
 }
 /* The rules, and the half pixels that put every line on the clip's own pixel. */
-#labmenu hr {
+#proofmenu hr {
   height: 1px;
   margin: 6px 16px 6.5px;
   border: 0;
   background: var(--popover-edge);
 }
-#labmenu hr:last-of-type {
+#proofmenu hr:last-of-type {
   margin: 5.5px 16px 8px;
 }
 
-#labmenu .levels {
+#proofmenu .levels {
   display: flex;
   gap: 4px;
   padding: 0 12px;
 }
-#labmenu .level {
+#proofmenu .level {
   position: relative;
   flex: 1 1 0;
   min-width: 0;
@@ -112,30 +112,30 @@
   cursor: pointer;
 }
 /* The name stands in the same place with or without an amount under it. */
-#labmenu .level .name,
-#labmenu .level .amount {
+#proofmenu .level .name,
+#proofmenu .level .amount {
   position: absolute;
   left: 0;
   right: 0;
   top: 6.8px;
 }
-#labmenu .level .amount {
+#proofmenu .level .amount {
   top: 22.8px;
   color: var(--dim-text);
   font-size: 11px;
 }
-#labmenu .level.is-hovered {
+#proofmenu .level.is-hovered {
   background: rgba(var(--text-rgb), 0.09);
 }
-#labmenu .level.is-pending {
+#proofmenu .level.is-pending {
   border-color: var(--accent);
   color: var(--accent);
 }
-#labmenu.is-no-ai .idea,
-#labmenu.is-no-ai .levels {
+#proofmenu.is-no-ai .idea,
+#proofmenu.is-no-ai .levels {
   opacity: 0.48;
 }
-#labmenu .setup-bar {
+#proofmenu .setup-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -145,10 +145,10 @@
   color: var(--dim-text);
   font: 400 12px/18px var(--mono);
 }
-#labmenu .setup-bar[hidden] {
+#proofmenu .setup-bar[hidden] {
   display: none;
 }
-#labmenu .setup-link {
+#proofmenu .setup-link {
   padding: 0;
   border: 0;
   background: none;
@@ -158,13 +158,13 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
-#labmenu .setup-link:hover {
+#proofmenu .setup-link:hover {
   color: var(--text);
 }
 
 /* --- the card ----------------------------------------------------------------------------- */
 
-#labcard {
+#proofcard {
   position: fixed;
   z-index: 35;
   left: 0;
@@ -183,34 +183,34 @@
   font: 400 12px/19.5px var(--mono);
   visibility: hidden;
 }
-#labcard.is-open {
+#proofcard.is-open {
   visibility: visible;
 }
-#labcard p {
+#proofcard p {
   height: 19.5px;
   margin: 0;
   white-space: pre;
 }
-#labcard .name {
+#proofcard .name {
   font-weight: 700;
 }
 /* With the space before it, 12px after the name. */
-#labcard .state {
+#proofcard .state {
   margin-left: 4.8px;
   color: var(--accent);
 }
-#labcard .hint {
+#proofcard .hint {
   color: var(--dim-text);
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#labcard .actions {
+#proofcard .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: 7px 0 0 1px;
 }
-#labcard .actions button {
+#proofcard .actions button {
   height: 22px;
   box-sizing: border-box;
   margin: 0;
@@ -222,7 +222,7 @@
   font: 400 12px/20px var(--mono);
   cursor: pointer;
 }
-#labcard .actions button.is-hovered {
+#proofcard .actions button.is-hovered {
   background: rgba(var(--text-rgb), 0.09);
 }
 
@@ -236,7 +236,7 @@
   top: 0;
   width: 100%;
   height: 1.5px;
-  background: var(--lab);
+  background: var(--proof);
   pointer-events: none;
   visibility: hidden;
 }
@@ -260,7 +260,7 @@
    The same underline shows the cut a walk-through is asking about. */
 #editor [data-mark],
 #editor [data-trim].is-current {
-  text-decoration: underline 1.5px var(--lab);
+  text-decoration: underline 1.5px var(--proof);
   text-underline-offset: 5px;
 }
 #editor [data-mark] {
@@ -268,11 +268,11 @@
 }
 /* The fix a walk-through is asking about stands out from the others. */
 #editor [data-mark].is-current {
-  background: var(--lab-bg);
+  background: var(--proof-bg);
 }
 
 /* Why a passage is marked, by the passage. */
-#labtip {
+#prooftip {
   position: fixed;
   z-index: 36;
   left: 0;
@@ -290,6 +290,6 @@
   pointer-events: none;
   visibility: hidden;
 }
-#labtip.is-showing {
+#prooftip.is-showing {
   visibility: visible;
 }

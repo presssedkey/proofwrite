@@ -225,13 +225,13 @@ test('a paragraph cut whole is ghosted whole, and the blank lines around it stay
 });
 
 test('what was ghosted before stays ghosted, and a cut either side of it reads with one space', () => {
-  const blocks = B('<p>Open the Lab. It reads the page. <span data-ghost>You decide.</span> It never rewrites.</p>');
+  const blocks = B('<p>Open Proof. It reads the page. <span data-ghost>You decide.</span> It never rewrites.</p>');
   const paragraphs = offered(blocks);
   const { text } = paragraphs[0];
   const at = (sentence) => ({ start: text.indexOf(sentence), end: text.indexOf(sentence) + sentence.length });
   const proposal = makeProposal(paragraphs, [{ n: 1, runs: [{ index: 0, ...at('It reads the page.') }, { index: 1, ...at('It never rewrites.') }], caseFixes: [] }]);
-  assert.equal(H(ghostProposal(blocks, proposal)), '<p>Open the Lab. <span data-ghost>It reads the page.</span> <span data-ghost>You decide.</span> <span data-ghost>It never rewrites.</span></p>');
-  assert.equal(reads(ghostProposal(blocks, proposal, new Set(['c2']))), 'Open the Lab. It never rewrites.');
+  assert.equal(H(ghostProposal(blocks, proposal)), '<p>Open Proof. <span data-ghost>It reads the page.</span> <span data-ghost>You decide.</span> <span data-ghost>It never rewrites.</span></p>');
+  assert.equal(reads(ghostProposal(blocks, proposal, new Set(['c2']))), 'Open Proof. It never rewrites.');
 });
 
 test('the piece reads with no space before a stop or a comma that a cut leaves', () => {
