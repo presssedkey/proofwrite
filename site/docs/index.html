@@ -104,16 +104,25 @@
           <button class="copy-btn" type="button" data-copy="doc-aur">Copy</button>
         </div>
 
-        <h3>Hyprland window rule (Omarchy)</h3>
+        <h3>Omarchy &amp; Hyprland integration</h3>
         <p>
-          Add this rule to your Hyprland config (e.g. <code>~/.config/hypr/hyprland.conf</code> or
-          your Omarchy window rules file) so the 450×410 Settings dialog floats neatly instead of
-          tiling full-height:
+          Proofwrite adapts to Omarchy and Hyprland out of the box with no manual config needed:
         </p>
-        <div class="cmd-box">
-          <code id="doc-hypr">windowrulev2 = float, title:^(Settings)$, class:^(proofwrite)$</code>
-          <button class="copy-btn" type="button" data-copy="doc-hypr">Copy</button>
-        </div>
+        <ul>
+          <li>
+            <strong>Live Omarchy theme sync (on by default)</strong>: Automatically reads
+            <code>~/.config/omarchy/current/theme/colors.toml</code> (with
+            <code>alacritty.toml</code> fallback) and updates open windows live when you switch
+            themes. Uncheck <strong>Follow Omarchy theme</strong> in Settings (<kbd>Ctrl+,</kbd>)
+            anytime to switch back to Proofwrite's built-in midnight palette.
+          </li>
+          <li>
+            <strong>Clean Hyprland windows</strong>: Hides the GTK menu bar by default (press
+            <kbd>F10</kbd> to show or hide it), tiles comfortably down to <code>420px</code> wide,
+            and opens Settings as a fixed-size <code>450×410</code> window so Hyprland floats it
+            automatically.
+          </li>
+        </ul>
 
         <h2 id="install-linux">Linux Installation (Debian, Ubuntu, Fedora, AppImage)</h2>
         <p>
@@ -170,13 +179,16 @@
           press <kbd>Ctrl+Return</kbd> inside Overflow to insert them at your cursor.
         </p>
 
-        <h3>Read mode, Source view &amp; Zoom</h3>
+        <h3>Read mode, Source view, Copy as HTML &amp; Zoom</h3>
         <p>
+          Edge controls automatically fade out while you type and return when your pointer moves.
           Click the word count in the top-left corner—or press <kbd>Ctrl+Shift+R</kbd>—to hide all
           underlines and controls for uninterrupted reading. Press <kbd>Ctrl+U</kbd> to inspect your
-          piece as clean Markdown, the raw saved file, or readable plain text. Adjust text size with
-          <kbd>Cmd+</kbd> / <kbd>Cmd-</kbd> / <kbd>Cmd+0</kbd> on macOS (<kbd>Ctrl+</kbd> /
-          <kbd>Ctrl-</kbd> / <kbd>Ctrl+0</kbd> on Linux).
+          piece as clean Markdown, the raw saved file, or readable plain text, or press
+          <kbd>Ctrl+Shift+C</kbd> (<kbd>Cmd+Shift+C</kbd> on macOS) to copy clean semantic HTML for
+          rich-text editors. Adjust text size with <kbd>Cmd+</kbd> / <kbd>Cmd-</kbd> /
+          <kbd>Cmd+0</kbd> on macOS (<kbd>Ctrl+</kbd> / <kbd>Ctrl-</kbd> / <kbd>Ctrl+0</kbd> on
+          Linux).
         </p>
 
         <h2 id="proof">Proof Passes</h2>
@@ -272,7 +284,9 @@
             <tr><td><kbd>Cmd+N</kbd> / <kbd>Ctrl+N</kbd></td><td>New window</td></tr>
             <tr><td><kbd>Cmd+,</kbd> / <kbd>Ctrl+,</kbd></td><td>Open Settings</td></tr>
             <tr><td><kbd>Cmd+</kbd> / <kbd>Cmd-</kbd> / <kbd>Cmd+0</kbd></td><td>Text zoom in, out, reset (<code>Ctrl</code> on Linux)</td></tr>
+            <tr><td><kbd>Ctrl+Shift+C</kbd> / <kbd>Cmd+Shift+C</kbd></td><td>Copy as HTML (headings, bold, italic; honors active trims)</td></tr>
             <tr><td><kbd>Ctrl+Shift+P</kbd></td><td>Post to X</td></tr>
+            <tr><td><kbd>F10</kbd></td><td>Show or hide menu bar (Linux)</td></tr>
             <tr><td><kbd>Ctrl+?</kbd></td><td>Show keyboard shortcuts card</td></tr>
           </tbody>
         </table>
@@ -297,8 +311,12 @@ Overflow text.
         <h2 id="linux-tips">Omarchy &amp; Linux Notes</h2>
         <ul>
           <li>
-            <strong>Hyprland / Omarchy Settings window</strong>: Float the 450×410 Settings window
-            with <code>windowrulev2 = float, title:^(Settings)$, class:^(proofwrite)$</code>.
+            <strong>Hyprland / Omarchy theme &amp; window integration</strong>: Follows your active
+            Omarchy theme automatically (reads <code>colors.toml</code> / <code>alacritty.toml</code>;
+            uncheck <strong>Follow Omarchy theme</strong> in Settings to return to the midnight
+            palette), hides the GTK menu bar by default (<kbd>F10</kbd> toggles it), tiles down to
+            <code>420px</code>, and opens Settings as a fixed-size <code>450×410</code> window that
+            Hyprland floats automatically.
           </li>
           <li>
             <strong>Wayland &amp; NVIDIA blank frames</strong>: If WebKitGTK 4.1 shows blank frames

@@ -124,8 +124,8 @@ case "$METHOD" in
     run_sudo pacman -U --needed --noconfirm "${TMPDIR}/${ASSET}"
     info "Installed Proofwrite ${TAG} via pacman."
     if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || [ -d "${HOME}/.local/share/omarchy" ]; then
-      printf '\nTip for Omarchy / Hyprland: float the Settings window by adding this rule:\n'
-      printf '  windowrulev2 = float, title:^(Settings)$, class:^(proofwrite)$\n\n'
+      printf '\nOmarchy / Hyprland: Proofwrite follows your active Omarchy theme by default\n'
+      printf '(toggle off in Settings with Ctrl+,), and hides the GTK menu bar (F10 toggles it).\n\n'
     fi
     ;;
 

@@ -103,7 +103,7 @@ impl AppSettings {
             .interface
             .get("omarchyTheme")
             .and_then(|v| v.as_bool())
-            .unwrap_or(false)
+            .unwrap_or(true)
     }
 
     pub fn text_size(&self) -> f64 {
@@ -307,8 +307,14 @@ mod tests {
         assert_eq!(reloaded.ai_model(), None);
         assert_eq!(reloaded.ai_format().as_deref(), Some("anthropic"));
         assert!(!reloaded.sound_enabled());
+        assert!(reloaded.omarchy_theme_enabled());
         assert_eq!(reloaded.interface().get("read"), Some(&json!(true)));
         assert!(!reloaded.interface().contains_key("nested"));
+
+        let mut opt_out = HashMap::new();
+        opt_out.insert("omarchyTheme".into(), json!(false));
+        reloaded.update_interface(opt_out);
+        assert!(!reloaded.omarchy_theme_enabled());
     }
 
     #[test]
