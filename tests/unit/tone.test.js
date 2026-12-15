@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ToneSession } from '../../web/src/doc/tone.js';
+import { ToneSession } from '../../src/doc/tone.js';
 
 // Replays the tick sequences measured from the source clips. A variant is named by its
 // position here; the session only needs keys it can compare.

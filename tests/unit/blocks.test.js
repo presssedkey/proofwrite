@@ -18,8 +18,8 @@ import {
   carryCaret,
   marksAt,
   normalizeBlocks,
-} from '../../web/src/doc/blocks.js';
-import { htmlToBlocks, blocksToHtml } from '../../web/src/doc/format.js';
+} from '../../src/doc/blocks.js';
+import { htmlToBlocks, blocksToHtml } from '../../src/doc/format.js';
 
 const B = (html) => htmlToBlocks(html);
 const H = (blocks) => blocksToHtml(blocks);
@@ -476,7 +476,7 @@ test('every place in a paragraph group is inside it', () => {
 
 // --- bold and italic ---------------------------------------------------------------------------
 
-import { markPlan, setMark, typedEmphasis, atMarkedEdge, extractRuns, insertRuns } from '../../web/src/doc/blocks.js';
+import { markPlan, setMark, typedEmphasis, atMarkedEdge, extractRuns, insertRuns } from '../../src/doc/blocks.js';
 
 const P = (...runs) => ({ kind: 'p', runs: runs.map((r) => (typeof r === 'string' ? { text: r } : r)) });
 const caretAt = (block, offset) => ({ start: at(block, offset), end: at(block, offset), collapsed: true });

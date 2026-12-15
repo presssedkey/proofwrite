@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createAutoFade, TYPING_KEYSTROKES, WAKE_DISTANCE } from '../../web/src/features/autofade.js';
+import { createAutoFade, TYPING_KEYSTROKES, WAKE_DISTANCE } from '../../src/features/autofade.js';
 
 test('fades after consecutive typing edits and ignores non-typing labels', () => {
   const events = [];

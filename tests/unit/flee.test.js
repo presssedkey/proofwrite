@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fleeTo, isNear, NEAR } from '../../web/src/fx/flee.js';
+import { fleeTo, isNear, NEAR } from '../../src/fx/flee.js';
 
 const BOUNDS = { left: 18, top: 18, right: 1530, bottom: 958 };
 /** How far apart, to the thousandth of a pixel (the arithmetic is not exact). */

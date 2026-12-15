@@ -1,6 +1,6 @@
 ---
 name: Proofwrite Website
-description: Editorial dark-paper design system for proofwrite.app (site/ only; web/ is locked to Write_On)
+description: Editorial dark-paper design system for proofwrite.app (site/ only; src/ is locked to Write_On)
 colors:
   midnight-ink: "#050a1c"
   midnight-paper: "#0a0f1f"
@@ -117,7 +117,7 @@ components:
 
 **Creative North Star: "Midnight Notebook"**
 
-Governs `site/` (`proofwrite.app`) only. Does **not** govern `web/`, which preserves Jason Fried's `Write_On` spec (`web/**` is excluded in `.impeccable/config.json`).
+Governs `site/` (`proofwrite.app`) only. Does **not** govern `src/`, which preserves Jason Fried's `Write_On` spec (`src/**` is excluded in `.impeccable/config.json`).
 
 **Key Characteristics:**
 - `700px` prose column (`960px` outer wrapper, `820px` workbench).
@@ -160,6 +160,6 @@ Use `xs` (`4px`) for micro badges, `sm` (`6px`) for keycaps and chips, `md` (`8p
 - **Do** scope workbench underlines to `[data-text]` and keep `.ai-pill[hidden]` hidden.
 
 ### Don't:
-- **Don't** redesign or restyle `web/`. The desktop app preserves Jason Fried's `Write_On` visual spec.
+- **Don't** redesign or restyle `src/`. The desktop app preserves Jason Fried's `Write_On` visual spec.
 - **Don't** add decorative kickers above `<h2>` headings (only the hero attribution pill above `<h1>` is intentional).
 - **Don't** nest bordered cards, drop UI text below `11.5px`, or add external font CDNs or build steps to `site/`.

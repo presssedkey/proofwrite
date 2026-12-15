@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { offered, offeredHeadings, alternativesContext, makeProposal, counts, ghostProposal, makeMarks, applyFixes, followMarks, positionAfterFix } from '../../web/src/doc/proposal.js';
-import { alignDeletion } from '../../web/src/doc/trim.js';
-import { htmlToBlocks, blocksToHtml, plainText } from '../../web/src/doc/format.js';
-import { textOf, normalizeBlocks, insertText, deleteRange, splitBlock, mergeBackward } from '../../web/src/doc/blocks.js';
+import { offered, offeredHeadings, alternativesContext, makeProposal, counts, ghostProposal, makeMarks, applyFixes, followMarks, positionAfterFix } from '../../src/doc/proposal.js';
+import { alignDeletion } from '../../src/doc/trim.js';
+import { htmlToBlocks, blocksToHtml, plainText } from '../../src/doc/format.js';
+import { textOf, normalizeBlocks, insertText, deleteRange, splitBlock, mergeBackward } from '../../src/doc/blocks.js';
 
 const B = (html) => htmlToBlocks(html);
 const H = (blocks) => blocksToHtml(blocks);

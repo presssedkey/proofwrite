@@ -9,7 +9,7 @@ import {
   scopeOfSelection,
   articleFor,
   fixArticle,
-} from '../../web/src/doc/text.js';
+} from '../../src/doc/text.js';
 
 const slice = (text, range) => (range ? text.slice(range.start, range.end) : null);
 

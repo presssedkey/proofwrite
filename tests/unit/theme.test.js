@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deriveThemeTokens, applyTheme, clearTheme, THEME_VARS } from '../../web/src/theme.js';
+import { deriveThemeTokens, applyTheme, clearTheme, THEME_VARS } from '../../src/theme.js';
 
 function relativeLuminance(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => {

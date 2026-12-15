@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wobblePath, seededRandom } from '../../web/src/editor/wobble.js';
+import { wobblePath, seededRandom } from '../../src/editor/wobble.js';
 
 const points = (d) => [...d.matchAll(/[ML]\s*(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
 

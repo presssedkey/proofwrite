@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { History } from '../../web/src/doc/history.js';
+import { History } from '../../src/doc/history.js';
 
 test('a new history has nothing to undo or redo', () => {
   const h = new History();

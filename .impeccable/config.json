@@ -9,7 +9,7 @@
   "detector": {
     "ignoreRules": [],
     "ignoreFiles": [
-      "web/**"
+      "src/**"
     ],
     "ignoreValues": []
   }

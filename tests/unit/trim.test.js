@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tokenize, alignDeletion, applyCuts, wordStats, percentChange, trimUnits, sentenceCuts, chooseCuts } from '../../web/src/doc/trim.js';
-import { countWords } from '../../web/src/doc/text.js';
+import { tokenize, alignDeletion, applyCuts, wordStats, percentChange, trimUnits, sentenceCuts, chooseCuts } from '../../src/doc/trim.js';
+import { countWords } from '../../src/doc/text.js';
 
 const cutTexts = (original, result) => result.runs.map((r) => original.slice(r.start, r.end));
 

@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "identifier": "app.proofwrite.desktop",
   "build": {
-    "frontendDist": "../web"
+    "frontendDist": "../src"
   },
   "app": {
     "withGlobalTauri": true,

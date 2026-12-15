@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newId } from '../../web/src/doc/ids.js';
-import { makeGroup, addVariant, removeVariant, setVariantText, setActive, isAI, cloneGroups, tidyGroup } from '../../web/src/doc/model.js';
+import { newId } from '../../src/doc/ids.js';
+import { makeGroup, addVariant, removeVariant, setVariantText, setActive, isAI, cloneGroups, tidyGroup } from '../../src/doc/model.js';
 
 test('ids are seven base-36 characters', () => {
   for (let i = 0; i < 200; i++) assert.match(newId(), /^[0-9a-z]{7}$/);

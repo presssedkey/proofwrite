@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSound } from '../../web/src/fx/sound.js';
+import { createSound } from '../../src/fx/sound.js';
 
 /** Stands in for an AudioContext: counts what is asked of it. */
 function fakeContext() {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alternativesRequest, labRequest, LAB_KINDS, TRIM_LEVELS } from '../../web/src/ai/prompts.js';
-import { LineStream, cleanSuggestion, suggestionFilter, acceptSuggestions, parseLabResponse, arrivedSoFar, mergeTrimAnswers } from '../../web/src/ai/parse.js';
+import { alternativesRequest, labRequest, LAB_KINDS, TRIM_LEVELS } from '../../src/ai/prompts.js';
+import { LineStream, cleanSuggestion, suggestionFilter, acceptSuggestions, parseLabResponse, arrivedSoFar, mergeTrimAnswers } from '../../src/ai/parse.js';
 
 const PARAGRAPH = 'Most of the tension in a first draft comes from wanting every sentence to be final. It never ends.';
 

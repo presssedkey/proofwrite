@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sampleState } from '../../web/src/sample.js';
+import { sampleState } from '../../src/sample.js';
 
 // The sample is hand-written HTML in the file format, so a small regex reader is enough here.
 function groupElements(html) {

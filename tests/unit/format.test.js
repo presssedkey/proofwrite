@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { htmlToBlocks, blocksToHtml, blocksToMarkdown, markdownToBlocks, serialize, readable, sourceLines, parse, plainText, richHtml, suggestedName } from '../../web/src/doc/format.js';
-import { sampleState } from '../../web/src/sample.js';
-import { isId, newId } from '../../web/src/doc/ids.js';
+import { htmlToBlocks, blocksToHtml, blocksToMarkdown, markdownToBlocks, serialize, readable, sourceLines, parse, plainText, richHtml, suggestedName } from '../../src/doc/format.js';
+import { sampleState } from '../../src/sample.js';
+import { isId, newId } from '../../src/doc/ids.js';
 
 // A small document with the same shape as the file in the author's clip: a blank first
 // line, a heading that is a sentence group, a word group with an AI variant, a paragraph

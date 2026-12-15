@@ -21,13 +21,13 @@ import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { BENCHMARK_CORPUS } from './benchmark-corpus.mjs';
 import { toModelFamily } from './update-recommended-models.mjs';
-import { htmlToBlocks } from '../web/src/doc/format.js';
-import { textOf } from '../web/src/doc/blocks.js';
-import { countWords } from '../web/src/doc/text.js';
-import { offered, offeredHeadings, alternativesContext, makeProposal, counts, wordsIn } from '../web/src/doc/proposal.js';
-import { chooseCuts, percentChange } from '../web/src/doc/trim.js';
-import { alternativesRequest, labRequest, TRIM_LEVELS } from '../web/src/ai/prompts.js';
-import { acceptSuggestions, parseLabResponse } from '../web/src/ai/parse.js';
+import { htmlToBlocks } from '../src/doc/format.js';
+import { textOf } from '../src/doc/blocks.js';
+import { countWords } from '../src/doc/text.js';
+import { offered, offeredHeadings, alternativesContext, makeProposal, counts, wordsIn } from '../src/doc/proposal.js';
+import { chooseCuts, percentChange } from '../src/doc/trim.js';
+import { alternativesRequest, labRequest, TRIM_LEVELS } from '../src/ai/prompts.js';
+import { acceptSuggestions, parseLabResponse } from '../src/ai/parse.js';
 
 const PROVIDER_CONFIG = {
   openrouter: { wire: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', env: ['OPENROUTER_API_KEY'] },
