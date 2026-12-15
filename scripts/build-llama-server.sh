@@ -39,6 +39,14 @@ TARGET="${1:-$(detect_host_triple)}"
 if [ "${TARGET}" = "universal-apple-darwin" ]; then
   "$0" aarch64-apple-darwin
   "$0" x86_64-apple-darwin
+  UNI_BIN="${OUT_DIR}/proofwrite-llama-server-universal-apple-darwin"
+  lipo -create \
+    "${OUT_DIR}/proofwrite-llama-server-aarch64-apple-darwin" \
+    "${OUT_DIR}/proofwrite-llama-server-x86_64-apple-darwin" \
+    -output "${UNI_BIN}"
+  chmod 755 "${UNI_BIN}"
+  echo "Created universal macOS sidecar: ${UNI_BIN}"
+  ls -lh "${UNI_BIN}"
   exit 0
 fi
 
@@ -116,9 +124,15 @@ case "${TARGET}" in
       -DGGML_F16C=ON
       -DGGML_AVX512=OFF
     )
+    if [ "${LLAMA_VULKAN:-0}" = "1" ]; then
+      CMAKE_ARGS+=(-DGGML_VULKAN=ON)
+    fi
     ;;
   aarch64-unknown-linux-gnu)
     CMAKE_ARGS+=()
+    if [ "${LLAMA_VULKAN:-0}" = "1" ]; then
+      CMAKE_ARGS+=(-DGGML_VULKAN=ON)
+    fi
     ;;
   *)
     echo "Unsupported target triple: ${TARGET}" >&2

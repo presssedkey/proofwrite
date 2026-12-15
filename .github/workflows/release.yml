@@ -184,18 +184,30 @@ jobs:
       - name: Build Universal macOS app & .dmg
         env:
           CI: 'true'
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-        run: npm run build -- --target universal-apple-darwin --bundles app,dmg -c src-tauri/tauri.local-ai.conf.json
+          APPLE_CERTIFICATE: ${{ needs.verify.outputs.require_signing == 'true' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ needs.verify.outputs.require_signing == 'true' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ needs.verify.outputs.require_signing == 'true' && secrets.APPLE_SIGNING_IDENTITY || '' }}
+          APPLE_ID: ${{ needs.verify.outputs.require_signing == 'true' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ needs.verify.outputs.require_signing == 'true' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ needs.verify.outputs.require_signing == 'true' && secrets.APPLE_TEAM_ID || '' }}
+          APPLE_API_KEY: ${{ needs.verify.outputs.require_signing == 'true' && secrets.APPLE_API_KEY || '' }}
+          APPLE_API_ISSUER: ${{ needs.verify.outputs.require_signing == 'true' && secrets.APPLE_API_ISSUER || '' }}
+        run: |
+          for var in \
+            APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY \
+            APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID \
+            APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_PATH; do
+            if [ -z "${!var:-}" ]; then
+              unset "$var"
+            fi
+          done
+          if [ "${{ needs.verify.outputs.require_signing }}" != "true" ]; then
+            unset APPLE_API_KEY_PATH
+          fi
+          npm run build -- --target universal-apple-darwin --bundles app,dmg -c src-tauri/tauri.local-ai.conf.json
 
       - name: Verify macOS signature & notarization
-        if: steps.apple_env.outputs.signed == 'true'
+        if: needs.verify.outputs.require_signing == 'true' && steps.apple_env.outputs.signed == 'true'
         run: |
           APP_PATH="$(find src-tauri/target/universal-apple-darwin/release/bundle/macos -maxdepth 1 -name '*.app' | head -n 1)"
           DMG_PATH="$(find src-tauri/target/universal-apple-darwin/release/bundle/dmg -maxdepth 1 -name '*.dmg' | head -n 1)"
@@ -299,13 +311,94 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+      - name: Stage compiled Linux binaries for Arch packaging
+        run: |
+          mkdir -p arch-payload
+          cp src-tauri/target/release/proofwrite arch-payload/proofwrite
+          cp src-tauri/binaries/proofwrite-llama-server-x86_64-unknown-linux-gnu arch-payload/proofwrite-llama-server
+
       - name: Upload compiled Linux binary for Arch packaging
         uses: actions/upload-artifact@v7
         with:
           name: linux-binary
-          path: |
-            src-tauri/target/release/proofwrite
-            src-tauri/binaries/proofwrite-llama-server-x86_64-unknown-linux-gnu
+          path: arch-payload/*
+          if-no-files-found: error
+
+  build-linux-arm64:
+    name: Build Linux ARM64 (.deb, .rpm, .AppImage)
+    needs: verify
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install Linux ARM64 build & bundling dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            xdg-utils \
+            rpm \
+            cmake
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Cache static llama-server sidecar (Linux aarch64)
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/binaries/proofwrite-llama-server-aarch64-unknown-linux-gnu
+          key: llama-server-v1.1.1-linux-aarch64-${{ hashFiles('scripts/build-llama-server.sh') }}
+
+      - name: Build static llama-server sidecar (Linux aarch64)
+        run: scripts/build-llama-server.sh aarch64-unknown-linux-gnu
+
+      - name: Build Linux ARM64 bundles
+        env:
+          CI: 'true'
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: npm run build -- --bundles deb,rpm,appimage -c src-tauri/tauri.local-ai.conf.json
+
+      - name: Collect Linux ARM64 release artifacts
+        run: |
+          mkdir -p dist
+          VERSION="${{ needs.verify.outputs.version }}"
+          DEB_PATH="$(find src-tauri/target/release/bundle/deb -maxdepth 1 -name '*.deb' | head -n 1)"
+          RPM_PATH="$(find src-tauri/target/release/bundle/rpm -maxdepth 1 -name '*.rpm' | head -n 1)"
+          APPIMAGE_PATH="$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' | head -n 1)"
+
+          test -n "$DEB_PATH"
+          test -n "$RPM_PATH"
+          test -n "$APPIMAGE_PATH"
+
+          cp "$DEB_PATH" "dist/Proofwrite_${VERSION}_arm64.deb"
+          cp "$RPM_PATH" "dist/Proofwrite_${VERSION}_aarch64.rpm"
+          cp "$APPIMAGE_PATH" "dist/Proofwrite_${VERSION}_aarch64.AppImage"
+          ls -lh dist/
+
+      - name: Upload Linux ARM64 release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-linux-arm64
+          path: dist/*
           if-no-files-found: error
 
   build-arch:
@@ -328,6 +421,8 @@ jobs:
           chmod +x arch-build/payload/proofwrite
           if [ -f arch-build/payload/proofwrite-llama-server-x86_64-unknown-linux-gnu ]; then
             mv arch-build/payload/proofwrite-llama-server-x86_64-unknown-linux-gnu arch-build/payload/proofwrite-llama-server
+          fi
+          if [ -f arch-build/payload/proofwrite-llama-server ]; then
             chmod +x arch-build/payload/proofwrite-llama-server
           fi
           cp packaging/linux/proofwrite.desktop arch-build/payload/proofwrite.desktop
@@ -344,7 +439,7 @@ jobs:
             pacman -Sy --noconfirm --needed binutils fakeroot file zstd
             useradd -m builder
             chown -R builder:builder /work
-            su - builder -c "cd /work && makepkg -f --noconfirm"
+            su - builder -c "cd /work && makepkg -fd --noconfirm"
           '
           mkdir -p dist
           cp arch-build/proofwrite-*-x86_64.pkg.tar.zst dist/
@@ -359,7 +454,7 @@ jobs:
 
   publish:
     name: Generate checksums, packaging & publish release
-    needs: [verify, build-macos, build-linux, build-arch]
+    needs: [verify, build-macos, build-linux, build-linux-arm64, build-arch]
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -404,7 +499,7 @@ jobs:
           ### Quick Install
           - **macOS (Universal — Apple Silicon & Intel)**: Download \`Proofwrite_${VERSION}_universal.dmg\` below, or run \`brew install --cask presssedkey/tap/proofwrite\`.
           - **Omarchy / Arch Linux**: Run \`curl -fsSL https://proofwrite.app/install.sh | sh\` or download \`proofwrite-${VERSION}-1-x86_64.pkg.tar.zst\`.
-          - **Linux (Debian / Ubuntu / Fedora / AppImage)**: Run \`curl -fsSL https://proofwrite.app/install.sh | sh\` or download the matching \`.deb\`, \`.rpm\`, or \`.AppImage\` below.
+          - **Linux (Debian / Ubuntu / Fedora / AppImage — x86_64 & ARM64)**: Run \`curl -fsSL https://proofwrite.app/install.sh | sh\` or download the matching \`.deb\`, \`.rpm\`, or \`.AppImage\` below.
 
           All binaries are verified against \`SHA256SUMS.txt\`. Website & docs: https://proofwrite.app/
 
@@ -442,4 +537,33 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "Update proofwrite to ${TAG}"
             git push origin HEAD
+          fi
+
+      - name: Update AUR proofwrite-bin (optional)
+        if: needs.verify.outputs.publish == 'true'
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          if [ -z "$AUR_SSH_PRIVATE_KEY" ]; then
+            echo "AUR_SSH_PRIVATE_KEY secret not set; skipping AUR push."
+            exit 0
+          fi
+          mkdir -p "${HOME}/.ssh"
+          chmod 700 "${HOME}/.ssh"
+          KEY_PATH="${RUNNER_TEMP}/aur_id_ed25519"
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          ssh-keyscan -t ed25519,rsa aur.archlinux.org >> "${HOME}/.ssh/known_hosts" 2>/dev/null
+          GIT_SSH_COMMAND="ssh -i ${KEY_PATH} -o IdentitiesOnly=yes" \
+            git clone ssh://aur@aur.archlinux.org/proofwrite-bin.git aur-repo
+          cp dist/PKGBUILD aur-repo/PKGBUILD
+          cp dist/.SRCINFO aur-repo/.SRCINFO
+          cd aur-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add PKGBUILD .SRCINFO
+          if ! git diff --cached --quiet; then
+            git commit -m "Update proofwrite-bin to ${TAG}"
+            GIT_SSH_COMMAND="ssh -i ${KEY_PATH} -o IdentitiesOnly=yes" git push origin HEAD:master
           fi

@@ -43,9 +43,9 @@ The release workflow signs and notarizes the Universal macOS `.dmg` automaticall
 3. GitHub Actions (`Build & Publish Release`) runs tests, builds:
    - `Proofwrite_<ver>_universal.dmg` (macOS Apple Silicon + Intel, signed & notarized)
    - `proofwrite-<ver>-1-x86_64.pkg.tar.zst` (Omarchy / Arch native package)
-   - `Proofwrite_<ver>_amd64.deb` (Debian / Ubuntu)
-   - `Proofwrite_<ver>_x86_64.rpm` (Fedora / RHEL)
-   - `Proofwrite_<ver>_x86_64.AppImage` (Universal Linux)
+   - `Proofwrite_<ver>_amd64.deb` & `Proofwrite_<ver>_arm64.deb` (Debian / Ubuntu)
+   - `Proofwrite_<ver>_x86_64.rpm` & `Proofwrite_<ver>_aarch64.rpm` (Fedora / RHEL)
+   - `Proofwrite_<ver>_x86_64.AppImage` & `Proofwrite_<ver>_aarch64.AppImage` (Universal Linux)
    - `SHA256SUMS.txt`, `proofwrite.rb` (Homebrew Cask), `PKGBUILD` & `.SRCINFO` (AUR `proofwrite-bin`)
 4. Once published, the website automatically hydrates the new version, download links, and file sizes from GitHub Releases.
 
@@ -61,4 +61,4 @@ Trigger **Actions → Build & Publish Release → Run workflow** with `publish_r
 3. Future releases automatically commit and push `Casks/proofwrite.rb` to the tap.
 
 ### AUR (`yay -S proofwrite-bin`)
-Each release attaches a ready-to-push `PKGBUILD` and `.SRCINFO`. Push them to `ssh://aur@aur.archlinux.org/proofwrite-bin.git` to publish updates to Omarchy and Arch AUR helpers.
+Each release attaches a ready-to-push `PKGBUILD` and `.SRCINFO`. To push updates automatically on every release, add an SSH key registered on your AUR account as `AUR_SSH_PRIVATE_KEY` in `presssedkey/proofwrite` secrets; otherwise push the attached files to `ssh://aur@aur.archlinux.org/proofwrite-bin.git` manually.
