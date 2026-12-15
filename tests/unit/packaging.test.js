@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { generatePackaging, normalizeVersion, renderTemplate } from '../../scripts/generate-packaging.mjs';
-import { detectPlatform } from '../../site/site.js';
+import { detectPlatform, initShortcutFilter } from '../../site/site.js';
 
 test('normalizeVersion strips leading v and rejects invalid strings', () => {
   assert.equal(normalizeVersion('v0.1.0'), '0.1.0');
@@ -66,9 +66,51 @@ test('generatePackaging creates SHA256SUMS, Homebrew cask, and AUR metadata', as
   }
 });
 
-test('detectPlatform identifies macOS, Omarchy/Arch, Linux, and mobile browsers', () => {
+test('detectPlatform groups Linux distributions under one download tab', () => {
   assert.equal(detectPlatform({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5)', platform: 'MacIntel' }).detectedOs, 'macos');
-  assert.equal(detectPlatform({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64; Omarchy)', platform: 'Linux x86_64' }).detectedOs, 'omarchy');
-  assert.equal(detectPlatform({ userAgent: 'Mozilla/5.0 (X11; Ubuntu; Linux x86_64)', platform: 'Linux x86_64' }).detectedOs, 'linux');
+  for (const distro of ['Omarchy', 'Arch', 'Ubuntu', 'Debian', 'Fedora', '']) {
+    const platform = detectPlatform({ userAgent: `Mozilla/5.0 (X11; Linux x86_64; ${distro})`, platform: 'Linux x86_64' });
+    assert.equal(platform.os, 'linux');
+    assert.equal(platform.detectedOs, 'linux');
+  }
+});
+
+test('mobile and unknown browsers keep the default order without claiming an OS match', () => {
+  for (const nav of [
+    { userAgent: 'Mozilla/5.0 (Linux; Android 14)' },
+    { userAgent: 'Mozilla/5.0 (Windows NT 10.0)' },
+    { userAgent: 'Mozilla/5.0 (X11; FreeBSD amd64)' },
+    { platform: 'MacIntel', maxTouchPoints: 5 },
+    { userAgentData: { platform: 'Linux', mobile: true } },
+  ]) {
+    const platform = detectPlatform(nav);
+    assert.equal(platform.os, 'macos');
+    assert.equal(platform.detectedOs, null);
+  }
   assert.equal(detectPlatform({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', platform: 'iPhone' }).mobile, true);
+});
+
+test('Guide defaults to the detected shortcuts and lets the reader switch platforms or compare both', () => {
+  for (const detected of ['macos', 'linux', null]) {
+    const fragments = ['macos', 'linux', 'both'].map((keys) => ({ dataset: { keys } }));
+    const visible = () => fragments.filter((el) => !el.hidden).map((el) => el.dataset.keys);
+    const radios = {
+      'input[value="macos"]': {},
+      'input[value="linux"]': {},
+      'input[value="both"]': {},
+    };
+    const switcher = {
+      hidden: true,
+      querySelector: (selector) => radios[selector],
+      addEventListener(type, listener) { this[type] = listener; },
+    };
+    initShortcutFilter(detected, { querySelector: () => switcher, querySelectorAll: () => fragments });
+    assert.equal(switcher.hidden, false);
+    assert.equal(radios[`input[value="${detected ?? 'both'}"]`].checked, true);
+    assert.deepEqual(visible(), detected ? [detected] : ['macos', 'linux', 'both']);
+    for (const value of ['linux', 'macos', 'both']) {
+      switcher.change({ target: { value } });
+      assert.deepEqual(visible(), value === 'both' ? ['macos', 'linux', 'both'] : [value]);
+    }
+  }
 });
