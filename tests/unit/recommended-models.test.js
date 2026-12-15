@@ -163,5 +163,14 @@ gemini-2.5-flash,1134.1,11.74,7042,42.68,44.71,6.38
     });
     assert.ok(report.includes('`grok-4-7`'));
     assert.ok(report.includes('`old-model`'));
+    assert.ok(report.includes('npm run bench:prompts -- --live --provider <provider> --model grok-4-7'));
+
+    const unchangedReport = formatMarkdownReport({
+      ranked,
+      added: [],
+      removed: ['old-model'],
+      date: '2026-12-10',
+    });
+    assert.ok(!unchangedReport.includes('bench:prompts'));
   });
 });

@@ -1690,15 +1690,17 @@ fn words_of_error(error: &Value, key: Option<&str>) -> Option<String> {
 }
 
 /// Picks the default model for a CLI provider when the user has not explicitly saved one.
-/// For Grok CLI, Cursor-managed sessions expose fast high-precision writing models alongside
-/// `grok-4.7` (which is ~2.7x slower via CLI and can time out on long trims), so prefer
-/// `gpt-6.1-terra` or `gpt-6-luna` when present and fall back to `default` for direct xAI.
+/// `models` is already sorted and tagged by `annotate_models` using `RECOMMENDED_WRITING_FAMILIES`.
+/// For Grok CLI, Cursor-managed sessions expose top recommended non-Grok models alongside `grok-*`
+/// (which are much slower via CLI and can time out on long trims), so prefer the highest-ranked
+/// recommended non-Grok model when present and fall back to `default` for direct xAI sessions.
 fn default_cli_model(id: ProviderId, models: &[ModelOption]) -> String {
     if id == ProviderId::GrokCli {
-        for preferred in ["gpt-6.1-terra", "gpt-6-luna"] {
-            if let Some(found) = models.iter().find(|m| m.id == preferred) {
-                return found.id.clone();
-            }
+        if let Some(found) = models
+            .iter()
+            .find(|m| m.recommended && !m.id.to_ascii_lowercase().starts_with("grok-"))
+        {
+            return found.id.clone();
         }
     }
     let def = id.default_model();
@@ -1970,33 +1972,44 @@ mod tests {
     }
 
     #[test]
-    fn grok_cli_default_prefers_fast_recommended_model_when_available() {
-        let cursor_models = vec![
-            ModelOption::new("default", "Account default"),
-            ModelOption::new("grok-4.7", "grok-4.7 (default)"),
-            ModelOption::new("gpt-6-luna", "gpt-6-luna"),
-            ModelOption::new("gpt-6.1-terra", "gpt-6.1-terra"),
-        ];
+    fn grok_cli_default_follows_recommended_families_when_available() {
+        let cursor_models = annotate_models(
+            ProviderId::GrokCli,
+            vec![
+                ModelOption::new("default", "Account default"),
+                ModelOption::new("grok-4.7", "grok-4.7 (default)"),
+                ModelOption::new("gpt-6-luna", "gpt-6-luna"),
+                ModelOption::new("gpt-6.1-terra", "gpt-6.1-terra"),
+                ModelOption::new("gpt-6.2-astra", "gpt-6.2-astra"),
+            ],
+        );
         assert_eq!(
             default_cli_model(ProviderId::GrokCli, &cursor_models),
-            "gpt-6.1-terra"
+            "gpt-6.2-astra"
         );
 
-        let luna_only = vec![
-            ModelOption::new("default", "Account default"),
-            ModelOption::new("grok-4.7", "grok-4.7"),
-            ModelOption::new("gpt-6-luna", "gpt-6-luna"),
-        ];
+        let without_astra = annotate_models(
+            ProviderId::GrokCli,
+            vec![
+                ModelOption::new("default", "Account default"),
+                ModelOption::new("grok-4.7", "grok-4.7"),
+                ModelOption::new("gpt-6.1-terra", "gpt-6.1-terra"),
+                ModelOption::new("gpt-6-luna", "gpt-6-luna"),
+            ],
+        );
         assert_eq!(
-            default_cli_model(ProviderId::GrokCli, &luna_only),
+            default_cli_model(ProviderId::GrokCli, &without_astra),
             "gpt-6-luna"
         );
 
-        let xai_only = vec![
-            ModelOption::new("default", "Account default"),
-            ModelOption::new("grok-4.7", "Grok 4.7"),
-            ModelOption::new("grok-4.6", "Grok 4.6"),
-        ];
+        let xai_only = annotate_models(
+            ProviderId::GrokCli,
+            vec![
+                ModelOption::new("default", "Account default"),
+                ModelOption::new("grok-4.7", "Grok 4.7"),
+                ModelOption::new("grok-4.6", "Grok 4.6"),
+            ],
+        );
         assert_eq!(
             default_cli_model(ProviderId::GrokCli, &xai_only),
             "default"
