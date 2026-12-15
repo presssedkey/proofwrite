@@ -52,13 +52,15 @@
           "libwebkit2gtk-4.1-0",
           "libgtk-3-0"
         ],
-        "section": "editors"
+        "section": "editors",
+        "desktopTemplate": "../packaging/linux/proofwrite.desktop"
       },
       "rpm": {
         "depends": [
           "webkit2gtk4.1",
           "gtk3"
-        ]
+        ],
+        "desktopTemplate": "../packaging/linux/proofwrite.desktop"
       },
       "appimage": {
         "bundleMediaFramework": false

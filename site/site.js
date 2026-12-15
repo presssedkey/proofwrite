@@ -46,7 +46,9 @@ function classifyAssets(assets = []) {
     archPkg: pick((n) => n.endsWith('.pkg.tar.zst')),
     linuxDeb: pick((n) => n.endsWith('.deb') && (n.includes('amd64') || n.includes('x86_64'))) || pick((n) => n.endsWith('.deb')),
     linuxRpm: pick((n) => n.endsWith('.rpm') && n.includes('x86_64')) || pick((n) => n.endsWith('.rpm')),
-    linuxAppImage: pick((n) => n.endsWith('.appimage')),
+    linuxAppImage:
+      pick((n) => n.endsWith('.appimage') && (n.includes('x86_64') || n.includes('amd64'))) ||
+      pick((n) => n.endsWith('.appimage')),
     checksums: pick((n) => n === 'sha256sums.txt' || n.endsWith('sha256sums.txt')),
     aurPkgbuild: pick((n) => n === 'pkgbuild'),
     homebrewCask: pick((n) => n === 'proofwrite.rb'),

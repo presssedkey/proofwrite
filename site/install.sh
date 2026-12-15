@@ -35,9 +35,16 @@ case "$OS" in
 esac
 
 case "$ARCH" in
-  x86_64|amd64) ARCH_NORM="x86_64" ;;
+  x86_64|amd64)
+    ARCH_NORM="x86_64"
+    DEB_ARCH="amd64"
+    ;;
+  aarch64|arm64)
+    ARCH_NORM="aarch64"
+    DEB_ARCH="arm64"
+    ;;
   *)
-    die "unsupported Linux architecture: $ARCH (prebuilt Linux packages currently target x86_64; build from source with 'npm run build')"
+    die "unsupported Linux architecture: $ARCH (prebuilt Linux packages target x86_64 and aarch64; build from source with 'npm run build')"
     ;;
 esac
 
@@ -114,10 +121,15 @@ detect_method() {
 }
 
 METHOD="$(detect_method)"
+if [ "$METHOD" = "arch" ] && [ "$ARCH_NORM" != "x86_64" ] && [ -z "${INSTALL_METHOD:-}" ]; then
+  warn "Native Arch package is currently x86_64-only; falling back to AppImage for ${ARCH_NORM}."
+  METHOD="appimage"
+fi
 info "Installing Proofwrite ${TAG} via ${METHOD} (${ARCH_NORM})..."
 
 case "$METHOD" in
   arch)
+    [ "$ARCH_NORM" = "x86_64" ] || die "Arch package is only built for x86_64 (use INSTALL_METHOD=appimage on ${ARCH_NORM})"
     ASSET="proofwrite-${VER}-1-x86_64.pkg.tar.zst"
     curl -fL --progress-bar "${DL_BASE}/${ASSET}" -o "${TMPDIR}/${ASSET}"
     verify_file "${TMPDIR}/${ASSET}"
@@ -130,7 +142,7 @@ case "$METHOD" in
     ;;
 
   deb)
-    ASSET="Proofwrite_${VER}_amd64.deb"
+    ASSET="Proofwrite_${VER}_${DEB_ARCH}.deb"
     curl -fL --progress-bar "${DL_BASE}/${ASSET}" -o "${TMPDIR}/${ASSET}"
     verify_file "${TMPDIR}/${ASSET}"
     run_sudo apt-get update -qq
@@ -139,7 +151,7 @@ case "$METHOD" in
     ;;
 
   rpm)
-    ASSET="Proofwrite_${VER}_x86_64.rpm"
+    ASSET="Proofwrite_${VER}_${ARCH_NORM}.rpm"
     curl -fL --progress-bar "${DL_BASE}/${ASSET}" -o "${TMPDIR}/${ASSET}"
     verify_file "${TMPDIR}/${ASSET}"
     if command -v dnf >/dev/null 2>&1; then
@@ -153,10 +165,12 @@ case "$METHOD" in
     ;;
 
   appimage)
-    ASSET="Proofwrite_${VER}_x86_64.AppImage"
+    ASSET="Proofwrite_${VER}_${ARCH_NORM}.AppImage"
     BIN_DIR="${XDG_BIN_HOME:-${HOME}/.local/bin}"
-    APP_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}/applications"
-    ICON_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}/icons/hicolor/scalable/apps"
+    DATA_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}"
+    APP_DIR="${DATA_DIR}/applications"
+    ICON_THEME_DIR="${DATA_DIR}/icons/hicolor"
+    ICON_DIR="${ICON_THEME_DIR}/scalable/apps"
     mkdir -p "$BIN_DIR" "$APP_DIR" "$ICON_DIR"
 
     curl -fL --progress-bar "${DL_BASE}/${ASSET}" -o "${TMPDIR}/${ASSET}"
@@ -175,7 +189,14 @@ Type=Application
 Categories=Office;TextEditor;Utility;
 MimeType=text/markdown;text/plain;
 StartupWMClass=proofwrite
+Keywords=markdown;writing;editor;notes;
 EOF
+    if command -v update-desktop-database >/dev/null 2>&1; then
+      update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
+    fi
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+      gtk-update-icon-cache -f -t "$ICON_THEME_DIR" >/dev/null 2>&1 || true
+    fi
 
     info "Installed AppImage to ${BIN_DIR}/proofwrite"
     case ":${PATH}:" in

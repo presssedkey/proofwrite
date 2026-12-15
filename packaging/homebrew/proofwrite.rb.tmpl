@@ -11,6 +11,9 @@ cask "proofwrite" do
   depends_on macos: ">= :big_sur"
 
   app "Proofwrite.app"
+  command_wrapper "proofwrite",
+                  executable: "/usr/bin/open",
+                  args:       ["-a", "#{appdir}/Proofwrite.app"]
 
   zap trash: [
     "~/Library/Application Support/proofwrite",

@@ -25,14 +25,17 @@ test('generatePackaging creates SHA256SUMS, Homebrew cask, and AUR metadata', as
     const dmgContent = Buffer.from('fake-macos-dmg-bytes');
     const archContent = Buffer.from('fake-arch-pkg-bytes');
     const debContent = Buffer.from('fake-deb-bytes');
+    const armDebContent = Buffer.from('fake-arm64-deb-bytes');
 
     await writeFile(path.join(dir, 'Proofwrite_0.1.0_universal.dmg'), dmgContent);
     await writeFile(path.join(dir, 'proofwrite-0.1.0-1-x86_64.pkg.tar.zst'), archContent);
     await writeFile(path.join(dir, 'Proofwrite_0.1.0_amd64.deb'), debContent);
+    await writeFile(path.join(dir, 'Proofwrite_0.1.0_arm64.deb'), armDebContent);
 
     const dmgHash = createHash('sha256').update(dmgContent).digest('hex');
     const archHash = createHash('sha256').update(archContent).digest('hex');
     const debHash = createHash('sha256').update(debContent).digest('hex');
+    const armDebHash = createHash('sha256').update(armDebContent).digest('hex');
 
     await generatePackaging({ version: 'v0.1.0', distDir: dir });
 
@@ -40,11 +43,15 @@ test('generatePackaging creates SHA256SUMS, Homebrew cask, and AUR metadata', as
     assert.match(sums, new RegExp(`${dmgHash}  Proofwrite_0\\.1\\.0_universal\\.dmg`));
     assert.match(sums, new RegExp(`${archHash}  proofwrite-0\\.1\\.0-1-x86_64\\.pkg\\.tar\\.zst`));
     assert.match(sums, new RegExp(`${debHash}  Proofwrite_0\\.1\\.0_amd64\\.deb`));
+    assert.match(sums, new RegExp(`${armDebHash}  Proofwrite_0\\.1\\.0_arm64\\.deb`));
 
     const cask = await readFile(path.join(dir, 'proofwrite.rb'), 'utf8');
     assert.match(cask, /version "0\.1\.0"/);
     assert.match(cask, new RegExp(`sha256 "${dmgHash}"`));
     assert.match(cask, /Proofwrite_0\.1\.0_universal\.dmg/);
+    assert.match(cask, /command_wrapper "proofwrite"/);
+    assert.match(cask, /executable: "\/usr\/bin\/open"/);
+    assert.match(cask, /args:\s+\["-a", "#\{appdir\}\/Proofwrite\.app"\]/);
     assert.match(cask, /~\/Library\/Application Support\/proofwrite/);
 
     const pkgbuild = await readFile(path.join(dir, 'PKGBUILD'), 'utf8');
