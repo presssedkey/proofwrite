@@ -611,96 +611,93 @@ impl AIClient {
             )
         });
 
-        let mut providers = Vec::new();
-
-        // 1. CLI Subscription providers
-        providers.push(self.cli_provider_status(ProviderId::ClaudeCli, claude_probe));
-        providers.push(self.cli_provider_status(ProviderId::CodexCli, codex_probe));
-        providers.push(self.cli_provider_status(ProviderId::AntigravityCli, agy_probe));
-        providers.push(self.cli_provider_status(ProviderId::GeminiCli, gemini_cli_probe));
-        providers.push(self.cli_provider_status(ProviderId::GrokCli, grok_cli_probe));
-
-        // 2. 1-click browser sign-in
-        providers.push(self.keyed_provider_status(
-            ProviderId::Openrouter,
-            "browser",
-            openrouter_key,
-            false,
-            true,
-            None,
-        ));
-
-        // 3. Direct API keys
-        providers.push(self.keyed_provider_status(
-            ProviderId::Anthropic,
-            "api",
-            anthropic_key,
-            false,
-            false,
-            None,
-        ));
-        providers.push(self.keyed_provider_status(
-            ProviderId::Openai,
-            "api",
-            openai_key,
-            false,
-            false,
-            None,
-        ));
-        providers.push(self.keyed_provider_status(
-            ProviderId::Gemini,
-            "api",
-            gemini_key,
-            false,
-            false,
-            None,
-        ));
-        providers.push(self.keyed_provider_status(
-            ProviderId::Grok,
-            "api",
-            grok_key,
-            false,
-            false,
-            None,
-        ));
-        providers.push(self.keyed_provider_status(
-            ProviderId::Deepseek,
-            "api",
-            deepseek_key,
-            false,
-            false,
-            None,
-        ));
-        providers.push(self.keyed_provider_status(
-            ProviderId::Moonshot,
-            "api",
-            moonshot_key,
-            false,
-            false,
-            None,
-        ));
-        providers.push(self.keyed_provider_status(
-            ProviderId::Zai,
-            "api",
-            zai_key,
-            false,
-            false,
-            None,
-        ));
-        providers.push(self.keyed_provider_status(
-            ProviderId::Custom,
-            "api",
-            custom_key,
-            custom_kept,
-            false,
-            Some(env_custom_model),
-        ));
-
-        // 4. Local models
         let builtin_snapshot = self.local_runtime.status_snapshot();
-        providers.push(self.builtin_provider_status(&builtin_snapshot));
-        providers.push(self.local_provider_status(ProviderId::Ollama, ollama_probe));
-        providers.push(self.local_provider_status(ProviderId::Lmstudio, lmstudio_probe));
+        let providers = vec![
+            // 1. CLI Subscription providers
+            self.cli_provider_status(ProviderId::ClaudeCli, claude_probe),
+            self.cli_provider_status(ProviderId::CodexCli, codex_probe),
+            self.cli_provider_status(ProviderId::AntigravityCli, agy_probe),
+            self.cli_provider_status(ProviderId::GeminiCli, gemini_cli_probe),
+            self.cli_provider_status(ProviderId::GrokCli, grok_cli_probe),
+            // 2. 1-click browser sign-in
+            self.keyed_provider_status(
+                ProviderId::Openrouter,
+                "browser",
+                openrouter_key,
+                false,
+                true,
+                None,
+            ),
+            // 3. Direct API keys
+            self.keyed_provider_status(
+                ProviderId::Anthropic,
+                "api",
+                anthropic_key,
+                false,
+                false,
+                None,
+            ),
+            self.keyed_provider_status(
+                ProviderId::Openai,
+                "api",
+                openai_key,
+                false,
+                false,
+                None,
+            ),
+            self.keyed_provider_status(
+                ProviderId::Gemini,
+                "api",
+                gemini_key,
+                false,
+                false,
+                None,
+            ),
+            self.keyed_provider_status(
+                ProviderId::Grok,
+                "api",
+                grok_key,
+                false,
+                false,
+                None,
+            ),
+            self.keyed_provider_status(
+                ProviderId::Deepseek,
+                "api",
+                deepseek_key,
+                false,
+                false,
+                None,
+            ),
+            self.keyed_provider_status(
+                ProviderId::Moonshot,
+                "api",
+                moonshot_key,
+                false,
+                false,
+                None,
+            ),
+            self.keyed_provider_status(
+                ProviderId::Zai,
+                "api",
+                zai_key,
+                false,
+                false,
+                None,
+            ),
+            self.keyed_provider_status(
+                ProviderId::Custom,
+                "api",
+                custom_key,
+                custom_kept,
+                false,
+                Some(env_custom_model),
+            ),
+            // 4. Local models
+            self.builtin_provider_status(&builtin_snapshot),
+            self.local_provider_status(ProviderId::Ollama, ollama_probe),
+            self.local_provider_status(ProviderId::Lmstudio, lmstudio_probe),
+        ];
 
         let effective = if selected == ProviderId::Auto {
             pick_auto_provider(&providers)
@@ -1648,12 +1645,9 @@ fn pick_auto_provider(providers: &[ProviderStatus]) -> Option<ProviderId> {
         ProviderId::Builtin,
         ProviderId::Custom,
     ];
-    for id in order {
-        if providers.iter().any(|p| p.id == id && p.ready) {
-            return Some(id);
-        }
-    }
-    None
+    order
+        .into_iter()
+        .find(|&id| providers.iter().any(|p| p.id == id && p.ready))
 }
 
 fn build_headers(

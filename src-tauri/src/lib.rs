@@ -942,15 +942,17 @@ fn is_allowed_browser_url(parsed: &Url) -> bool {
     if parsed.scheme() != "https" {
         return false;
     }
-    match (parsed.host_str(), parsed.path()) {
-        (Some("x.com"), "/intent/post") => true,
-        (Some("x.com"), "/jasonfried/status/2105403067793584590") => true,
-        (Some("github.com"), "/joeysim/write-on-replica") => true,
-        (Some("github.com"), "/presssedkey/proofwrite") => true,
-        (Some("github.com"), "/presssedkey/proofwrite/blob/main/LICENSE") => true,
-        (Some("proofwrite.app"), "" | "/") => true,
-        _ => false,
-    }
+    matches!(
+        (parsed.host_str(), parsed.path()),
+        (Some("x.com"), "/intent/post" | "/jasonfried/status/2105403067793584590")
+            | (
+                Some("github.com"),
+                "/joeysim/write-on-replica"
+                    | "/presssedkey/proofwrite"
+                    | "/presssedkey/proofwrite/blob/main/LICENSE"
+            )
+            | (Some("proofwrite.app"), "" | "/")
+    )
 }
 
 fn open_about_card(app: &AppHandle) {
