@@ -20,6 +20,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { BENCHMARK_CORPUS } from './benchmark-corpus.mjs';
+import { toModelFamily } from './update-recommended-models.mjs';
 import { htmlToBlocks } from '../web/src/doc/format.js';
 import { textOf } from '../web/src/doc/blocks.js';
 import { countWords } from '../web/src/doc/text.js';
@@ -597,6 +598,110 @@ async function callCliModel({ provider, model, request }) {
   throw new Error(`Unsupported CLI provider: ${provider}`);
 }
 
+const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
+const CANONICAL_VENDORS = ['openai/', 'anthropic/', 'google/', 'x-ai/', 'deepseek/', 'moonshotai/', 'z-ai/', 'qwen/', 'mistralai/', 'meta-llama/'];
+
+export const GATE_THRESHOLDS = {
+  minPassRate: 0.9,
+  minAltAcceptance: 0.95,
+  maxSlopHits: 0,
+  minTrimCoverage: 0.9,
+  maxTrimRejected: 2,
+  minTyposRecall: 0.9,
+  maxTyposDomainFp: 1,
+  minMarksValidRate: 0.95,
+  maxDialogueFp: 0,
+  minMarksLangMatch: 0.85,
+};
+
+/** Evaluates a benchmark summary against Proofwrite's quality gates for recommended models. */
+export function evaluateGate(summary, thresholds = GATE_THRESHOLDS) {
+  const failures = [];
+  const passRate = summary.totalCases > 0 ? summary.succeeded / summary.totalCases : 0;
+  if (passRate < thresholds.minPassRate) {
+    failures.push(`completion ${summary.succeeded}/${summary.totalCases} (${Math.round(passRate * 100)}% < ${Math.round(thresholds.minPassRate * 100)}%)`);
+  }
+  if (summary.alternatives.cases > 0) {
+    if ((summary.alternatives.avgAcceptanceRate ?? 0) < thresholds.minAltAcceptance) {
+      failures.push(`alternatives acceptance ${summary.alternatives.avgAcceptanceRate} < ${thresholds.minAltAcceptance}`);
+    }
+    if (summary.alternatives.totalSlopHits > thresholds.maxSlopHits) {
+      failures.push(`alternatives slop hits ${summary.alternatives.totalSlopHits} > ${thresholds.maxSlopHits}`);
+    }
+  }
+  if (summary.trim.cases > 0) {
+    if ((summary.trim.avgCoverage ?? 0) < thresholds.minTrimCoverage) {
+      failures.push(`trim coverage ${summary.trim.avgCoverage} < ${thresholds.minTrimCoverage}`);
+    }
+    if (summary.trim.totalRejected > thresholds.maxTrimRejected) {
+      failures.push(`trim rejected cuts ${summary.trim.totalRejected} > ${thresholds.maxTrimRejected}`);
+    }
+  }
+  if (summary.typos.cases > 0) {
+    if (summary.typos.avgRecall !== null && summary.typos.avgRecall < thresholds.minTyposRecall) {
+      failures.push(`typos recall ${summary.typos.avgRecall} < ${thresholds.minTyposRecall}`);
+    }
+    if (summary.typos.domainFalsePositives > thresholds.maxTyposDomainFp) {
+      failures.push(`typos domain FP ${summary.typos.domainFalsePositives} > ${thresholds.maxTyposDomainFp}`);
+    }
+  }
+  if (summary.marks.cases > 0) {
+    if ((summary.marks.avgValidRate ?? 0) < thresholds.minMarksValidRate) {
+      failures.push(`marks valid rate ${summary.marks.avgValidRate} < ${thresholds.minMarksValidRate}`);
+    }
+    if (summary.marks.dialogueFalsePositives > thresholds.maxDialogueFp) {
+      failures.push(`marks dialogue FP ${summary.marks.dialogueFalsePositives} > ${thresholds.maxDialogueFp}`);
+    }
+    if (summary.marks.avgLangMatchRate !== null && summary.marks.avgLangMatchRate < thresholds.minMarksLangMatch) {
+      failures.push(`marks lang match ${summary.marks.avgLangMatchRate} < ${thresholds.minMarksLangMatch}`);
+    }
+  }
+  return { passed: failures.length === 0, failures };
+}
+
+/**
+ * Picks the cleanest OpenRouter model ID matching a normalized family slug (e.g.
+ * `gpt-6-2-astra` -> `openai/gpt-6.2-astra`), preferring untagged canonical vendor IDs.
+ */
+export function pickOpenRouterModelId(family, models) {
+  const target = toModelFamily(family) ?? String(family || '').trim().toLowerCase();
+  if (!target) return null;
+  const matches = [];
+  for (const entry of models || []) {
+    const id = typeof entry === 'string' ? entry : entry?.id;
+    if (!id || typeof id !== 'string') continue;
+    // Skip tagged routing aliases like `:free`, `:exacto`, `:nitro`, `:floor`, `:beta`.
+    if (id.includes(':')) continue;
+    if (toModelFamily(id) !== target) continue;
+    const afterSlash = id.includes('/') ? id.slice(id.lastIndexOf('/') + 1) : id;
+    const normalizedBase = afterSlash.toLowerCase().replace(/[._\s]+/g, '-');
+    const exactBase = normalizedBase === target ? 0 : 1;
+    const canonicalVendor = CANONICAL_VENDORS.some((v) => id.toLowerCase().startsWith(v)) ? 0 : 1;
+    const nonPreview = /-(preview|exp|beta|latest)$/i.test(normalizedBase) ? 1 : 0;
+    const nonTier = /-(pro|prime)$/i.test(normalizedBase) ? 1 : 0;
+    matches.push({ id, rank: [canonicalVendor, exactBase, nonPreview, nonTier, id.length] });
+  }
+  if (matches.length === 0) return null;
+  matches.sort((a, b) => {
+    for (let i = 0; i < a.rank.length; i++) {
+      if (a.rank[i] !== b.rank[i]) return a.rank[i] - b.rank[i];
+    }
+    return a.id.localeCompare(b.id);
+  });
+  return matches[0].id;
+}
+
+/** Fetches the live OpenRouter model catalog once. */
+export async function fetchOpenRouterModels({ apiKey = '' } = {}) {
+  const headers = { 'User-Agent': 'proofwrite-benchmark/1.0 (+https://proofwrite.app)' };
+  const key = apiKey || process.env.OPENROUTER_API_KEY;
+  if (key) headers.authorization = `Bearer ${key}`;
+  const res = await fetch(OPENROUTER_MODELS_URL, { headers, signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status} fetching OpenRouter models`);
+  const json = await res.json();
+  return Array.isArray(json?.data) ? json.data : [];
+}
+
 async function callModel({ provider, model, apiKey, baseUrl, request }) {
   if (CLI_PROVIDERS.has(provider)) {
     return callCliModel({ provider, model, request });
@@ -648,26 +753,95 @@ async function callModel({ provider, model, apiKey, baseUrl, request }) {
     headers = {
       'content-type': 'application/json',
       authorization: `Bearer ${key}`,
+      ...(provider === 'openrouter' ? { 'HTTP-Referer': 'https://proofwrite.app', 'X-Title': 'Proofwrite Benchmark' } : {}),
     };
   }
 
-  const began = performance.now();
-  const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
-  const text = await res.text();
-  const latencyMs = Math.round(performance.now() - began);
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 300)}`);
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const began = performance.now();
+      const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
+      const text = await res.text();
+      const latencyMs = Math.round(performance.now() - began);
+      if (!res.ok) {
+        // Adapt around providers/models that reject reasoning_effort or max_tokens.
+        if (res.status === 400 || res.status === 422) {
+          if (body.reasoning_effort && /reasoning_effort/i.test(text)) {
+            delete body.reasoning_effort;
+            continue;
+          }
+          if (body.max_tokens && /max_completion_tokens/i.test(text)) {
+            body.max_completion_tokens = body.max_tokens;
+            delete body.max_tokens;
+            continue;
+          }
+        }
+        const err = new Error(`HTTP ${res.status}: ${text.slice(0, 300)}`);
+        if (res.status === 429 || res.status >= 500) {
+          lastError = err;
+          if (attempt < 3) {
+            const retryAfter = Number(res.headers.get('retry-after'));
+            const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1500 * 2 ** (attempt - 1);
+            await new Promise((r) => setTimeout(r, Math.min(waitMs, 15000)));
+            continue;
+          }
+        }
+        throw err;
+      }
 
-  const json = JSON.parse(text);
-  const content =
-    cfg.wire === 'anthropic'
-      ? (json.content ?? []).filter((b) => b.type === 'text').map((b) => b.text).join('')
-      : json.choices?.[0]?.message?.content ?? '';
-  return { content, latencyMs };
+      const json = JSON.parse(text);
+      const content =
+        cfg.wire === 'anthropic'
+          ? (json.content ?? []).filter((b) => b.type === 'text').map((b) => b.text).join('')
+          : json.choices?.[0]?.message?.content ?? '';
+      return { content, latencyMs };
+    } catch (err) {
+      lastError = err;
+      const transient = err?.name === 'TimeoutError' || err?.name === 'AbortError' || /fetch failed|ECONNRESET|ETIMEDOUT/i.test(String(err?.message));
+      if (!transient || attempt === 3) break;
+      await new Promise((r) => setTimeout(r, 1500 * 2 ** (attempt - 1)));
+    }
+  }
+  throw lastError;
+}
+
+/** Runs all `cases` against `provider`/`model` with bounded concurrency and returns `{ summary, gate, results }`. */
+export async function runBenchmark({ cases, provider, model, apiKey = '', baseUrl = '', concurrency = 4, quiet = false }) {
+  const results = new Array(cases.length);
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < cases.length) {
+      const idx = cursor++;
+      const spec = cases[idx];
+      try {
+        const { content, latencyMs } = await callModel({
+          provider,
+          model,
+          apiKey,
+          baseUrl,
+          request: spec.request,
+        });
+        const score = spec.family === 'alternatives' ? scoreAlternatives(spec, content) : scoreLab(spec, content);
+        results[idx] = { id: spec.id, docId: spec.docId, lang: spec.lang, family: spec.family, task: spec.task, latencyMs, score, raw: content };
+        if (!quiet) process.stderr.write(`[${idx + 1}/${cases.length}] ${spec.id}: ${score.ok ? 'ok' : 'FAIL'} (${latencyMs} ms)\n`);
+      } catch (error) {
+        results[idx] = { id: spec.id, docId: spec.docId, lang: spec.lang, family: spec.family, task: spec.task, latencyMs: null, score: { ok: false, error: error.message } };
+        if (!quiet) process.stderr.write(`[${idx + 1}/${cases.length}] ${spec.id}: ERROR ${error.message}\n`);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, cases.length) }, worker));
+
+  const summary = summarizeResults(results);
+  const gate = evaluateGate(summary);
+  return { summary, gate, results };
 }
 
 function parseArgs(argv) {
   const flags = {
     live: false,
+    gate: false,
     provider: 'openrouter',
     model: '',
     apiKey: '',
@@ -684,6 +858,7 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === '--live') flags.live = true;
     else if (arg === '--dry-run') flags.live = false;
+    else if (arg === '--gate') flags.gate = true;
     else if (arg === '--json') flags.json = true;
     else if (arg === '--provider' && argv[i + 1]) flags.provider = argv[++i];
     else if (arg === '--model' && argv[i + 1]) flags.model = argv[++i];
@@ -729,37 +904,40 @@ async function main() {
     throw new Error('Pass --model <id> with --live (e.g. --provider openrouter --model openai/gpt-6-luna)');
   }
 
-  const results = new Array(cases.length);
-  let cursor = 0;
-  const worker = async () => {
-    while (cursor < cases.length) {
-      const idx = cursor++;
-      const spec = cases[idx];
-      try {
-        const { content, latencyMs } = await callModel({
-          provider: flags.provider,
-          model: flags.model,
-          apiKey: flags.apiKey,
-          baseUrl: flags.baseUrl,
-          request: spec.request,
-        });
-        const score = spec.family === 'alternatives' ? scoreAlternatives(spec, content) : scoreLab(spec, content);
-        results[idx] = { id: spec.id, docId: spec.docId, lang: spec.lang, family: spec.family, task: spec.task, latencyMs, score, raw: content };
-        process.stderr.write(`[${idx + 1}/${cases.length}] ${spec.id}: ${score.ok ? 'ok' : 'FAIL'} (${latencyMs} ms)\n`);
-      } catch (error) {
-        results[idx] = { id: spec.id, docId: spec.docId, lang: spec.lang, family: spec.family, task: spec.task, latencyMs: null, score: { ok: false, error: error.message } };
-        process.stderr.write(`[${idx + 1}/${cases.length}] ${spec.id}: ERROR ${error.message}\n`);
-      }
+  let resolvedModel = flags.model;
+  if (flags.provider === 'openrouter' && resolvedModel && !resolvedModel.includes('/')) {
+    const catalog = await fetchOpenRouterModels({ apiKey: flags.apiKey });
+    const picked = pickOpenRouterModelId(resolvedModel, catalog);
+    if (!picked) {
+      throw new Error(`Could not resolve family "${resolvedModel}" in OpenRouter's live model catalog`);
     }
-  };
-  await Promise.all(Array.from({ length: Math.min(flags.concurrency, cases.length) }, worker));
+    process.stderr.write(`Resolved OpenRouter family "${resolvedModel}" -> "${picked}"\n`);
+    resolvedModel = picked;
+  }
 
-  const summary = summarizeResults(results);
-  const payload = { date: new Date().toISOString(), provider: flags.provider, model: flags.model, summary, results };
+  const { summary, gate, results } = await runBenchmark({
+    cases,
+    provider: flags.provider,
+    model: resolvedModel,
+    apiKey: flags.apiKey,
+    baseUrl: flags.baseUrl,
+    concurrency: flags.concurrency,
+  });
+
+  const payload = { date: new Date().toISOString(), provider: flags.provider, model: resolvedModel, summary, gate, results };
   if (flags.out) await fs.writeFile(flags.out, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
 
-  if (flags.json) console.log(JSON.stringify(payload, null, 2));
-  else console.log(`\n${formatScorecard(summary, { provider: flags.provider, model: flags.model })}`);
+  if (flags.json) {
+    console.log(JSON.stringify(payload, null, 2));
+  } else {
+    console.log(`\n${formatScorecard(summary, { provider: flags.provider, model: resolvedModel })}`);
+    if (flags.gate) {
+      console.log(`\nGate: ${gate.passed ? 'PASS' : `FAIL (${gate.failures.join('; ')})`}`);
+    }
+  }
+  if (flags.gate && !gate.passed) {
+    process.exitCode = 2;
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -490,6 +490,7 @@ function parseCliArgs(argv) {
     allowLargeChurn: false,
     json: false,
     reportFile: null,
+    summaryFile: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -499,6 +500,9 @@ function parseCliArgs(argv) {
     else if (arg === '--json') flags.json = true;
     else if (arg === '--report-file' && argv[i + 1]) {
       flags.reportFile = argv[i + 1];
+      i += 1;
+    } else if (arg === '--summary-file' && argv[i + 1]) {
+      flags.summaryFile = argv[i + 1];
       i += 1;
     }
   }
@@ -555,6 +559,9 @@ async function main() {
 
   if (flags.reportFile) {
     await fs.writeFile(flags.reportFile, formatMarkdownReport({ ranked, added, removed }), 'utf8');
+  }
+  if (flags.summaryFile) {
+    await fs.writeFile(flags.summaryFile, `${JSON.stringify({ updated: wrote, changed, added, removed, ranked }, null, 2)}\n`, 'utf8');
   }
 
   if (flags.json) {
