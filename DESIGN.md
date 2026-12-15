@@ -8,6 +8,7 @@ colors:
   warm-cream: "#f5d1c0"
   cream-bright: "#fff2eb"
   rose-ash: "#a8999e"
+  ghost-ink: "#96868b"
   indigo-muted: "#9a96ab"
   indigo-accent: "#817cd4"
   indigo-hover: "#9792e4"
@@ -16,6 +17,7 @@ colors:
   mauve-sentence: "#c29abe"
   terracotta-paragraph: "#c88d6c"
   proof-crimson: "#c81042"
+  proof-ink: "#f08da7"
   proof-blush: "#ffdce5"
   edge-hairline: "#1f2334"
   edge-lit: "#2e3450"
@@ -121,12 +123,12 @@ Governs `site/` (`proofwrite.app`) only. Does **not** govern `src/`, which prese
 
 **Key Characteristics:**
 - `700px` prose column (`960px` outer wrapper, `820px` workbench).
-- Self-hosted `IBM Plex Mono` for prose/UI; `Caveat` only for hero accent, Overflow, Guide title, and specimen notes.
+- Self-hosted `IBM Plex Mono` for prose/UI; `Caveat` only for the hero accent, editor tabs and prompts, Overflow, Guide title, and specimen notes.
 - Flat tonal surfaces, `1px` full borders, no side stripes or nested cards, WCAG AA (`>= 4.5:1`) everywhere.
 
 ## Colors
 
-**The Scoped Accent Rule.** Use `indigo-accent` / `indigo-ink` for words, primary actions, and focus rings; `mauve-sentence` for sentence underlines; `terracotta-paragraph` for paragraph margin dots; `proof-crimson` / `proof-blush` strictly for Proof trim passes. Neutral surfaces step from `midnight-ink` to `midnight-paper` to `midnight-popover` with `warm-cream` body ink and `rose-ash` / `indigo-muted` secondary inks (`>= 6:1`).
+**The Scoped Accent Rule.** Use `indigo-accent` / `indigo-ink` for words, primary actions, focus rings, and inline-version specimen notes; `mauve-sentence` for sentence underlines; `terracotta-paragraph` for paragraph margin dots and ghost specimen notes; `proof-crimson` / `proof-ink` / `proof-blush` strictly for Proof trim passes and Proof specimen notes. Neutral surfaces step from `midnight-ink` to `midnight-paper` to `midnight-popover` with uniform `edge-hairline` card borders, `warm-cream` body ink, and `rose-ash` / `indigo-muted` secondary inks (`>= 6:1`).
 
 ## Typography
 
@@ -147,9 +149,12 @@ Use `xs` (`4px`) for micro badges, `sm` (`6px`) for keycaps and chips, `md` (`8p
 ## Components
 
 - **Header**: Unpinned `74px` bar (`44px` icon + `19px` brand, 3 links: `Guide`, `Source`, bordered `Download`).
+- **Footer**: The 30px logo and Proofwrite name link home together. The first navigation link leads to the other page, Guide on the homepage and Home on the Guide. Shortcuts, Source, and Releases follow in that order. Center the affiliation note 24px below the links. Keep the license link in the Guide FAQ.
 - **Buttons**: `button-primary` for main CTAs; `button-secondary` for secondary actions.
-- **Workbench**: Simulated editor with `PROOF`/`Overflow` chips, `[data-text]` underlines, margin-dot paragraph group, ghost line, and Overflow drawer.
+- **Workbench**: Interactive story with a left alternatives panel, an editable Overflow panel on the right, and edge controls for Read, Ghost line, and a sample Proof trim. Stack panels at 760px. Show one in-place sentence swap on first view unless the visitor interacts or prefers reduced motion.
 - **Command Box**: Flex row with scrollable `<code>` and non-overlapping `Copy` button.
+- **Downloads**: Put the detected platform first and select it. Keep macOS and Linux as the only tabs. Group Arch and Omarchy under Linux. Show checksums only when the release includes a checksum file.
+- **Guide shortcuts**: Use the download tab styling for the macOS, Linux, and Both radio options. Default to Both when the platform is unknown or mobile. Apply the selection to tables and inline shortcuts throughout the Guide.
 
 ## Do's and Don'ts
 
@@ -157,7 +162,7 @@ Use `xs` (`4px`) for micro badges, `sm` (`6px`) for keycaps and chips, `md` (`8p
 - **Do** restrict this design system to `site/` (`proofwrite.app`).
 - **Do** keep all text and badge contrast at or above `4.5:1`.
 - **Do** use sentence case headings, plain periods instead of em-dashes, and full `1px` borders instead of side stripes.
-- **Do** scope workbench underlines to `[data-text]` and keep `.ai-pill[hidden]` hidden.
+- **Do** scope alternative underlines to `[data-text]` and keep version dots out of the text flow.
 
 ### Don't:
 - **Don't** redesign or restyle `src/`. The desktop app preserves Jason Fried's `Write_On` visual spec.
