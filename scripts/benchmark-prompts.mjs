@@ -702,6 +702,28 @@ export async function fetchOpenRouterModels({ apiKey = '' } = {}) {
   return Array.isArray(json?.data) ? json.data : [];
 }
 
+function rateLimitWaitMs(res, bodyText, attempt) {
+  const retryAfter = Number(res.headers.get('retry-after'));
+  if (Number.isFinite(retryAfter) && retryAfter > 0) return Math.min(retryAfter * 1000 + 500, 65000);
+  let resetRaw = res.headers.get('x-ratelimit-reset');
+  if (!resetRaw) {
+    try {
+      const parsed = JSON.parse(bodyText);
+      resetRaw = parsed?.error?.metadata?.headers?.['X-RateLimit-Reset'] ?? parsed?.error?.metadata?.headers?.['x-ratelimit-reset'];
+    } catch {
+      // ignore non-JSON error bodies
+    }
+  }
+  const resetNum = Number(resetRaw);
+  if (Number.isFinite(resetNum) && resetNum > 0) {
+    // OpenRouter sends epoch milliseconds; standard headers may send epoch seconds.
+    const resetMs = resetNum > 1e12 ? resetNum : resetNum * 1000;
+    const delta = resetMs - Date.now();
+    if (delta > 0 && delta <= 65000) return delta + 750;
+  }
+  return Math.min(2000 * 2 ** (attempt - 1), 20000);
+}
+
 async function callModel({ provider, model, apiKey, baseUrl, request }) {
   if (CLI_PROVIDERS.has(provider)) {
     return callCliModel({ provider, model, request });
@@ -758,7 +780,7 @@ async function callModel({ provider, model, apiKey, baseUrl, request }) {
   }
 
   let lastError;
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= 4; attempt++) {
     try {
       const began = performance.now();
       const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
@@ -780,10 +802,9 @@ async function callModel({ provider, model, apiKey, baseUrl, request }) {
         const err = new Error(`HTTP ${res.status}: ${text.slice(0, 300)}`);
         if (res.status === 429 || res.status >= 500) {
           lastError = err;
-          if (attempt < 3) {
-            const retryAfter = Number(res.headers.get('retry-after'));
-            const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1500 * 2 ** (attempt - 1);
-            await new Promise((r) => setTimeout(r, Math.min(waitMs, 15000)));
+          if (attempt < 4) {
+            const waitMs = res.status === 429 ? rateLimitWaitMs(res, text, attempt) : 1500 * 2 ** (attempt - 1);
+            await new Promise((r) => setTimeout(r, waitMs));
             continue;
           }
         }
@@ -799,7 +820,7 @@ async function callModel({ provider, model, apiKey, baseUrl, request }) {
     } catch (err) {
       lastError = err;
       const transient = err?.name === 'TimeoutError' || err?.name === 'AbortError' || /fetch failed|ECONNRESET|ETIMEDOUT/i.test(String(err?.message));
-      if (!transient || attempt === 3) break;
+      if (!transient || attempt === 4) break;
       await new Promise((r) => setTimeout(r, 1500 * 2 ** (attempt - 1)));
     }
   }

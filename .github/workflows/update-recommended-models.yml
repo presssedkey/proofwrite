@@ -70,6 +70,7 @@ jobs:
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
+          set -o pipefail
           node scripts/ci-eval-recommended.mjs --model "${{ inputs.eval_model }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Evaluate newly added models via OpenRouter
@@ -78,6 +79,7 @@ jobs:
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
+          set -o pipefail
           node scripts/ci-eval-recommended.mjs \
             --summary-file /tmp/recommended-models-summary.json \
             --report-file /tmp/recommended-models-report.md | tee -a "$GITHUB_STEP_SUMMARY"

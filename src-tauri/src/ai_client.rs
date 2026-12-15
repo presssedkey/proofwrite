@@ -1973,6 +1973,26 @@ mod tests {
 
     #[test]
     fn grok_cli_default_follows_recommended_families_when_available() {
+        let mut rec_first = ModelOption::new("alpha-writer", "Alpha Writer");
+        rec_first.recommended = true;
+        let mut rec_second = ModelOption::new("beta-writer", "Beta Writer");
+        rec_second.recommended = true;
+        let mut grok_rec = ModelOption::new("grok-4.7", "grok-4.7 (default)");
+        grok_rec.recommended = true;
+
+        // Skips recommended grok-* variants and picks the highest-ranked non-Grok recommended model.
+        let synthetic = vec![
+            ModelOption::new("default", "Account default"),
+            grok_rec.clone(),
+            rec_first.clone(),
+            rec_second.clone(),
+        ];
+        assert_eq!(
+            default_cli_model(ProviderId::GrokCli, &synthetic),
+            "alpha-writer"
+        );
+
+        // Integrates dynamically with live annotate_models / RECOMMENDED_WRITING_FAMILIES ordering.
         let cursor_models = annotate_models(
             ProviderId::GrokCli,
             vec![
@@ -1983,25 +2003,17 @@ mod tests {
                 ModelOption::new("gpt-6.2-astra", "gpt-6.2-astra"),
             ],
         );
+        let expected = cursor_models
+            .iter()
+            .find(|m| m.recommended && !m.id.to_ascii_lowercase().starts_with("grok-"))
+            .map(|m| m.id.as_str())
+            .unwrap_or("default");
         assert_eq!(
             default_cli_model(ProviderId::GrokCli, &cursor_models),
-            "gpt-6.2-astra"
+            expected
         );
 
-        let without_astra = annotate_models(
-            ProviderId::GrokCli,
-            vec![
-                ModelOption::new("default", "Account default"),
-                ModelOption::new("grok-4.7", "grok-4.7"),
-                ModelOption::new("gpt-6.1-terra", "gpt-6.1-terra"),
-                ModelOption::new("gpt-6-luna", "gpt-6-luna"),
-            ],
-        );
-        assert_eq!(
-            default_cli_model(ProviderId::GrokCli, &without_astra),
-            "gpt-6-luna"
-        );
-
+        // Direct xAI accounts with only Grok models stay on account default.
         let xai_only = annotate_models(
             ProviderId::GrokCli,
             vec![
