@@ -134,7 +134,7 @@ kbd {
   display: inline-block;
   padding: 2px 7px;
   border: 1px solid var(--edge-lit);
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--popover);
   color: var(--text);
   font-size: 12.5px;
@@ -207,7 +207,7 @@ kbd {
 .nav-cta {
   padding: 6px 14px;
   border: 1px solid rgba(var(--accent-rgb), 0.55);
-  border-radius: 7px;
+  border-radius: 8px;
   color: var(--text) !important;
   background: rgba(var(--accent-rgb), 0.14);
 }
@@ -1039,7 +1039,7 @@ kbd {
 .docs-content pre {
   padding: 16px 18px;
   border: 1px solid var(--edge);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--bg-elevated);
   overflow-x: auto;
   font-size: 13px;
