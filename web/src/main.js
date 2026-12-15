@@ -68,10 +68,11 @@ document.documentElement.spellcheck = false;
 // Start as the app was left, with the document the shell has for this window. The controls
 // stay out of sight until this is known, so that none of them flashes by on the way into
 // read mode.
-const [saved, start, initialTheme] = await Promise.all([
+const [saved, start, initialTheme, info] = await Promise.all([
   native.call('settings.get').catch(() => ({})),
   native.call('doc.start').catch(() => ({ kind: 'welcome' })),
   native.call('theme.get').catch(() => null),
+  native.call('app.info').catch(() => ({})),
 ]);
 applyTheme(document.documentElement, initialTheme);
 ui.set(Object.fromEntries(REMEMBERED.filter((name) => typeof saved?.[name] === 'boolean').map((name) => [name, saved[name]])));
@@ -89,7 +90,7 @@ const explosions = createExplosions({ canvas: document.getElementById('fx') });
 const alternatives = createAlternatives({ editor, ui, decor, sound, explosions });
 const panel = createPanel({ editor, ui, alternatives, commands, decor });
 const menu = createContextMenu({ editor, ui, alternatives, commands });
-const cards = createCards({ editor });
+const cards = createCards({ editor, native, version: info?.version ?? '' });
 const ai = createAIClient(native);
 initAIAlternatives({ editor, panel, alternatives, ai, commands });
 initGhost({ editor, commands });
@@ -123,6 +124,7 @@ commands.register('zoom-in', () => setTextSize(textSize + TEXT_SIZE_STEP));
 commands.register('zoom-out', () => setTextSize(textSize - TEXT_SIZE_STEP));
 commands.register('zoom-reset', () => setTextSize(TEXT_SIZE_DEFAULT));
 commands.register('shortcuts', () => cards.toggle('shortcuts'));
+commands.register('about', () => cards.toggle('about'));
 commands.register('settings', () => void native.call('settings.open').catch(() => {}));
 commands.register('menu-toggle', () => void native.call('menu.toggle').catch(() => {}));
 commands.register('new', () => void native.call('window.action', { action: 'new' }).catch(() => {}));

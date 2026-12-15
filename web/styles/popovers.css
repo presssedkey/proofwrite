@@ -129,6 +129,107 @@ body.is-source #source {
   line-height: 19px;
 }
 
+/* About & Credits card */
+#card .about-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+#card .about-mark {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+#card .about-mark-bg {
+  fill: var(--bg);
+  stroke: var(--popover-edge);
+  stroke-width: 24;
+}
+#card .about-mark-letter {
+  fill: var(--text);
+  font-family: var(--mono);
+  font-size: 470px;
+  font-weight: 700;
+}
+#card .about-mark-wave {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 24;
+  stroke-linecap: round;
+}
+#card .about-mark-dot {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 14;
+}
+#card .about-mark-dot.solid {
+  fill: var(--accent);
+  stroke: none;
+}
+#card .about-title-wrap {
+  min-width: 0;
+}
+#card .about-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+#card .about-name {
+  margin: 0;
+  color: var(--accent);
+  font: 400 26px/28px var(--hand);
+}
+#card .about-version {
+  color: var(--dim-text);
+  font-size: 11.5px;
+}
+#card .about-tagline {
+  margin: 3px 0 0;
+  color: var(--dim-text);
+  font-size: 12px;
+  line-height: 18px;
+}
+#card .about-section-title {
+  margin: 0 0 10px;
+}
+#card .card-link {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--link-underline, rgba(129, 124, 212, 0.55));
+  text-underline-offset: 3px;
+  transition: color 120ms ease, text-decoration-color 120ms ease;
+}
+#card .card-link:hover {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+#card .about-independence {
+  margin-top: 12px;
+  font-size: 11.5px;
+  line-height: 18px;
+}
+#card .about-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+  font-size: 12px;
+}
+#card .about-footer .card-link {
+  color: var(--dim-text);
+}
+#card .about-footer .card-link:hover {
+  color: var(--accent);
+}
+#card .about-sep {
+  color: var(--dim-text);
+  opacity: 0.5;
+}
+
 /* --- the source view ---------------------------------------------------------------------- */
 
 /* The piece as Markdown and the file as saved, in a card 70px clear of the top and bottom of

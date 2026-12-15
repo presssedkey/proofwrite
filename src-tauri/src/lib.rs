@@ -191,6 +191,7 @@ pub struct AppState {
     quitting: AtomicBool,
     allow_exit: AtomicBool,
     launched: AtomicBool,
+    pending_about: AtomicBool,
     queued_opens: Mutex<Vec<PathBuf>>,
 }
 
@@ -215,6 +216,7 @@ impl AppState {
             quitting: AtomicBool::new(false),
             allow_exit: AtomicBool::new(false),
             launched: AtomicBool::new(false),
+            pending_about: AtomicBool::new(false),
             queued_opens: Mutex::new(Vec::new()),
         }
     }
@@ -890,6 +892,9 @@ fn app_ready(window: WebviewWindow, state: State<'_, AppState>) {
     }
     let _ = window.show();
     let _ = window.set_focus();
+    if state.pending_about.swap(false, Ordering::SeqCst) {
+        let _ = window.emit("proofwrite://menu-command", json!({ "name": "about" }));
+    }
 }
 
 #[tauri::command]
@@ -923,14 +928,49 @@ fn clipboard_write(app: AppHandle, text: String, html: Option<String>) -> Result
     result.map_err(|e| format!("the text could not be copied: {e}"))
 }
 
+fn is_allowed_browser_url(parsed: &Url) -> bool {
+    if parsed.scheme() != "https" {
+        return false;
+    }
+    match (parsed.host_str(), parsed.path()) {
+        (Some("x.com"), "/intent/post") => true,
+        (Some("x.com"), "/jasonfried/status/2105403067793584590") => true,
+        (Some("github.com"), "/joeysim/write-on-replica") => true,
+        (Some("github.com"), "/presssedkey/proofwrite") => true,
+        (Some("github.com"), "/presssedkey/proofwrite/blob/main/LICENSE") => true,
+        (Some("proofwrite.app"), "" | "/") => true,
+        _ => false,
+    }
+}
+
+fn open_about_card(app: &AppHandle) {
+    if let Some(settings_win) = app.get_webview_window("settings") {
+        let _ = settings_win.close();
+    }
+    if let Some(label) = active_document_label(app) {
+        if let Some(win) = app.get_webview_window(&label) {
+            let _ = win.show();
+            let _ = win.set_focus();
+            let _ = win.emit("proofwrite://menu-command", json!({ "name": "about" }));
+            return;
+        }
+    }
+    app.state::<AppState>()
+        .pending_about
+        .store(true, Ordering::SeqCst);
+    let _ = open_document_window(app, DocumentStart::Blank);
+}
+
+#[tauri::command]
+fn about_open(app: AppHandle) {
+    open_about_card(&app);
+}
+
 #[tauri::command]
 fn browser_open(app: AppHandle, url: String) -> Result<(), String> {
-    let parsed = Url::parse(&url).map_err(|_| "only X's compose window can be opened".to_string())?;
-    if parsed.scheme() != "https"
-        || parsed.host_str() != Some("x.com")
-        || parsed.path() != "/intent/post"
-    {
-        return Err("only X's compose window can be opened".to_string());
+    let parsed = Url::parse(&url).map_err(|_| "this link cannot be opened from Proofwrite".to_string())?;
+    if !is_allowed_browser_url(&parsed) {
+        return Err("this link cannot be opened from Proofwrite".to_string());
     }
     app.opener()
         .open_url(parsed.as_str(), None::<&str>)
@@ -1418,6 +1458,7 @@ pub fn run() {
             settings_set,
             clipboard_write,
             browser_open,
+            about_open,
             doc_start,
             doc_state,
             draft_write,
@@ -1490,6 +1531,9 @@ pub fn run() {
             app.on_menu_event(|app, event| {
                 let id = event.id().as_ref();
                 match id {
+                    "app:about" => {
+                        open_about_card(app);
+                    }
                     "app:settings" => {
                         let _ = open_settings_window(app);
                     }
@@ -1688,4 +1732,37 @@ pub fn run() {
         }
         _ => {}
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_allowed_browser_url;
+    use url::Url;
+
+    #[test]
+    fn browser_open_allowlist_permits_post_and_credit_urls_only() {
+        for allowed in [
+            "https://x.com/intent/post?text=hello",
+            "https://x.com/jasonfried/status/2105403067793584590",
+            "https://github.com/joeysim/write-on-replica",
+            "https://github.com/presssedkey/proofwrite",
+            "https://github.com/presssedkey/proofwrite/blob/main/LICENSE",
+            "https://proofwrite.app",
+            "https://proofwrite.app/",
+        ] {
+            let url = Url::parse(allowed).unwrap();
+            assert!(is_allowed_browser_url(&url), "expected allowed: {allowed}");
+        }
+
+        for rejected in [
+            "http://proofwrite.app/",
+            "https://evil.example.com/",
+            "https://x.com/other/status/123",
+            "https://github.com/someone/else",
+            "file:///etc/passwd",
+        ] {
+            let url = Url::parse(rejected).unwrap();
+            assert!(!is_allowed_browser_url(&url), "expected rejected: {rejected}");
+        }
+    }
 }

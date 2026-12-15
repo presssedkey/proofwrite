@@ -50,6 +50,7 @@ const setupDownloadLink = document.getElementById('setup-download-link');
 const soundToggle = document.getElementById('sound-toggle');
 const omarchyThemeRow = document.getElementById('omarchy-theme-row');
 const omarchyThemeToggle = document.getElementById('omarchy-theme-toggle');
+const aboutBtn = document.getElementById('about-btn');
 
 const LIVE_CLI_MODEL_PROVIDERS = new Set(['antigravity-cli', 'gemini-cli', 'grok-cli']);
 
@@ -1229,6 +1230,11 @@ omarchyThemeToggle?.addEventListener('change', async () => {
   } catch (err) {
     setNote(testNote, String(err), 'error');
   }
+});
+
+aboutBtn?.addEventListener('click', () => {
+  if (!invoke) return;
+  void invoke('about_open').catch(() => {});
 });
 
 if (invoke) {
