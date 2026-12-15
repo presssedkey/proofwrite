@@ -607,6 +607,13 @@ kbd {
   font-weight: 700;
 }
 
+.chapter-subhead {
+  margin: 30px 0 10px;
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--text);
+}
+
 .chapter p {
   margin: 0 0 18px;
   color: var(--text-muted);
@@ -916,9 +923,22 @@ kbd {
 }
 
 .docs-sidebar-title {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   font: 400 24px/1.1 var(--hand);
   color: var(--accent);
+}
+
+.docs-nav-label {
+  margin: 20px 0 6px;
+  padding: 0 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--tip);
+}
+
+.docs-nav-label:first-of-type {
+  margin-top: 8px;
 }
 
 .docs-nav {
