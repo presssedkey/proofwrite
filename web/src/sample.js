@@ -43,7 +43,7 @@ export function sampleState() {
       '<p><br></p>',
       `<p>Ready to write? Press ${newKey} for a blank page.</p>`,
       '<p><br></p>',
-      '<p>Proofwrite is inspired by Jason Fried’s Write On and builds on Joey Simhon’s open-source write-on-replica.</p>',
+      '<p>Proofwrite is inspired by Jason Fried’s Write_On and builds on Joey Simhon’s open-source write-on-replica.</p>',
     ].join(''),
     groups: {
       t1tle01: {

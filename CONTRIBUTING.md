@@ -4,7 +4,7 @@ Thanks for taking an interest in Proofwrite.
 
 ## Scope and Philosophy
 
-Proofwrite is completely inspired by [Jason Fried's Write On posts on X](https://x.com/jasonfried/status/2105403067793584590) and built on top of [Joey Simhon's open-source `write-on-replica`](https://github.com/joeysim/write-on-replica).
+Proofwrite is completely inspired by [Jason Fried's Write_On posts on X](https://x.com/jasonfried/status/2105403067793584590) and built on top of [Joey Simhon's open-source `write-on-replica`](https://github.com/joeysim/write-on-replica).
 
 The goal of this project is to stay small, calm, and focused:
 

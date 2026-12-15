@@ -385,7 +385,7 @@ jobs:
 
           ---
 
-          *Proofwrite is an independent open-source app inspired by [Jason Fried's Write On](https://x.com/jasonfried/status/2105403067793584590) and built on [Joey Simhon's \`write-on-replica\`](https://github.com/joeysim/write-on-replica).*
+          *Proofwrite is an independent open-source app inspired by [Jason Fried's Write_On](https://x.com/jasonfried/status/2105403067793584590) and built on [Joey Simhon's \`write-on-replica\`](https://github.com/joeysim/write-on-replica).*
           EOF
 
           if gh release view "$TAG" >/dev/null 2>&1; then

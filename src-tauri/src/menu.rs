@@ -225,11 +225,11 @@ pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Men
         website: Some("https://proofwrite.app".into()),
         website_label: Some("proofwrite.app".into()),
         comments: Some(
-            "A focused desktop writing studio for macOS and Linux. Inspired by Jason Fried's Write On and built on Joey Simhon's write-on-replica."
+            "A focused desktop writing studio for macOS and Linux. Inspired by Jason Fried's Write_On and built on Joey Simhon's write-on-replica."
                 .into(),
         ),
         credits: Some(
-            "Inspired by Jason Fried's Write On posts on X.\nBuilt on Joey Simhon's open-source write-on-replica."
+            "Inspired by Jason Fried's Write_On posts on X.\nBuilt on Joey Simhon's open-source write-on-replica."
                 .into(),
         ),
         ..Default::default()
