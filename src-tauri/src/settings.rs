@@ -29,6 +29,8 @@ struct SettingsData {
     recents: Vec<String>,
     #[serde(default)]
     open_files: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    window_size: Option<(f64, f64)>,
 }
 
 /// Persistent non-secret application settings stored locally as JSON.
@@ -257,6 +259,38 @@ impl AppSettings {
         data.open_files = next;
         self.persist(&data);
     }
+
+    pub fn window_size(&self) -> Option<(f64, f64)> {
+        self.data
+            .lock()
+            .unwrap()
+            .window_size
+            .and_then(|(w, h)| clamp_window_size(w, h))
+    }
+
+    pub fn set_window_size(&self, width: f64, height: f64) {
+        let Some(clamped) = clamp_window_size(width, height) else {
+            return;
+        };
+        let mut data = self.data.lock().unwrap();
+        if let Some((prev_w, prev_h)) = data.window_size {
+            if (prev_w - clamped.0).abs() < 1.0 && (prev_h - clamped.1).abs() < 1.0 {
+                return;
+            }
+        }
+        data.window_size = Some(clamped);
+        self.persist(&data);
+    }
+}
+
+fn clamp_window_size(width: f64, height: f64) -> Option<(f64, f64)> {
+    if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
+        return None;
+    }
+    Some((
+        width.clamp(420.0, 3840.0).round(),
+        height.clamp(480.0, 2160.0).round(),
+    ))
 }
 
 fn clean_text(value: Option<&str>) -> Option<String> {
@@ -351,5 +385,24 @@ mod tests {
             reloaded.open_files(),
             vec![PathBuf::from("/tmp/first.md"), PathBuf::from("/tmp/second.md")]
         );
+    }
+
+    #[test]
+    fn persists_and_clamps_window_size() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("settings.json");
+
+        let s = AppSettings::load(file.clone());
+        assert_eq!(s.window_size(), None);
+
+        s.set_window_size(f64::NAN, 800.0);
+        assert_eq!(s.window_size(), None);
+
+        s.set_window_size(200.0, 9999.0);
+        assert_eq!(s.window_size(), Some((420.0, 2160.0)));
+
+        s.set_window_size(1440.4, 920.6);
+        let reloaded = AppSettings::load(file);
+        assert_eq!(reloaded.window_size(), Some((1440.0, 921.0)));
     }
 }

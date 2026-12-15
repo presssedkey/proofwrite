@@ -30,7 +30,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 use tauri::window::Color;
-use tauri::{AppHandle, Emitter, Manager, RunEvent, State, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{
+    AppHandle, DragDropEvent, Emitter, Manager, RunEvent, State, Theme, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
+};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
 use tauri_plugin_opener::OpenerExt;
@@ -167,10 +170,17 @@ impl DocumentState {
 
     fn window_title(&self) -> String {
         let name = self.display_name();
-        if self.dirty {
-            format!("• {name}")
-        } else {
+        #[cfg(target_os = "macos")]
+        {
             name
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            if self.dirty {
+                format!("• {name}")
+            } else {
+                name
+            }
         }
     }
 
@@ -178,6 +188,26 @@ impl DocumentState {
         self.file_path.is_none() && !self.dirty
     }
 }
+
+#[cfg(target_os = "macos")]
+fn set_window_dirty(window: &WebviewWindow, dirty: bool) {
+    let win = window.clone();
+    let _ = window.run_on_main_thread(move || {
+        if let Ok(ptr) = win.ns_window() {
+            if !ptr.is_null() {
+                // SAFETY: `ns_window()` returns the AppKit `NSWindow` pointer owned by Tauri
+                // and `run_on_main_thread` ensures execution on the main thread.
+                unsafe {
+                    let ns_window = &*(ptr as *const objc2_app_kit::NSWindow);
+                    ns_window.setDocumentEdited(dirty);
+                }
+            }
+        }
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+fn set_window_dirty(_window: &WebviewWindow, _dirty: bool) {}
 
 pub struct AppState {
     store: FileStore,
@@ -189,6 +219,7 @@ pub struct AppState {
     pending_saves: Mutex<HashMap<String, oneshot::Sender<bool>>>,
     menu_handles: Mutex<Option<MenuHandles>>,
     last_theme: Arc<Mutex<Option<OmarchyPalette>>>,
+    last_window_size: Mutex<Option<(f64, f64)>>,
     next_window_id: AtomicU64,
     choosing_open: AtomicBool,
     quitting: AtomicBool,
@@ -211,6 +242,7 @@ impl AppState {
             std::time::Duration::from_secs(60),
         ));
         let initial_theme = active_omarchy_palette(&settings);
+        let initial_size = settings.window_size();
         Self {
             store,
             settings,
@@ -221,6 +253,7 @@ impl AppState {
             pending_saves: Mutex::new(HashMap::new()),
             menu_handles: Mutex::new(None),
             last_theme: Arc::new(Mutex::new(initial_theme)),
+            last_window_size: Mutex::new(initial_size),
             next_window_id: AtomicU64::new(1),
             choosing_open: AtomicBool::new(false),
             quitting: AtomicBool::new(false),
@@ -280,6 +313,12 @@ impl AppState {
         let paths: Vec<PathBuf> = entries.into_iter().map(|(_, p)| p).collect();
         self.settings.set_open_files(&paths);
     }
+
+    fn persist_window_size(&self) {
+        if let Some((w, h)) = *self.last_window_size.lock().unwrap() {
+            self.settings.set_window_size(w, h);
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -338,6 +377,7 @@ fn open_document_window(app: &AppHandle, start: DocumentStart) -> tauri::Result<
     let label = format!("doc-{n}");
     let doc_state = DocumentState::new(start);
     let title = doc_state.window_title();
+    let initial_dirty = doc_state.dirty;
 
     // Cascade slightly from the most recent open document window.
     let existing_pos = app
@@ -356,10 +396,15 @@ fn open_document_window(app: &AppHandle, start: DocumentStart) -> tauri::Result<
 
     let palette = active_omarchy_palette(&state.settings);
     let (bg, theme) = window_chrome_theme(palette.as_ref());
+    let (width, height) = state
+        .last_window_size
+        .lock()
+        .unwrap()
+        .unwrap_or((DEFAULT_WIDTH, DEFAULT_HEIGHT));
 
     let mut builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
         .title(&title)
-        .inner_size(DEFAULT_WIDTH, DEFAULT_HEIGHT)
+        .inner_size(width, height)
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
         .background_color(bg)
         .theme(Some(theme))
@@ -373,6 +418,7 @@ fn open_document_window(app: &AppHandle, start: DocumentStart) -> tauri::Result<
     }
 
     let window = builder.build()?;
+    set_window_dirty(&window, initial_dirty);
     #[cfg(target_os = "linux")]
     {
         let _ = window.hide_menu();
@@ -462,6 +508,7 @@ fn open_file_path(app: &AppHandle, path: PathBuf, preferred_label: Option<&str>)
         };
         if let Some(win) = app.get_webview_window(&label) {
             let _ = win.set_title(&title);
+            set_window_dirty(&win, false);
             if should_emit {
                 let _ = win.emit(
                     "proofwrite://file-opened",
@@ -664,6 +711,7 @@ fn write_document(app: &AppHandle, window: &WebviewWindow, path: &Path, text: &s
     state.persist_open_files();
     state.refresh_recents_menu(app);
     let _ = window.set_title(&title);
+    set_window_dirty(window, false);
     true
 }
 
@@ -808,6 +856,7 @@ async fn confirm_close_window(app: &AppHandle, label: &str) -> bool {
                 doc.dirty = false;
                 doc.allow_close = true;
             }
+            set_window_dirty(&window, false);
             true
         }
         UnsavedChoice::Save => {
@@ -869,6 +918,7 @@ fn request_app_quit(app: AppHandle) {
 
         let state = app.state::<AppState>();
         state.persist_open_files();
+        state.persist_window_size();
         {
             let mut docs = state.documents.lock().unwrap();
             for doc in docs.values_mut() {
@@ -1061,7 +1111,7 @@ fn doc_start(window: WebviewWindow, state: State<'_, AppState>) -> DocStartPaylo
 #[tauri::command]
 fn doc_state(window: WebviewWindow, state: State<'_, AppState>, payload: DocStatePayload) {
     let label = window.label();
-    let (title, discard_id) = {
+    let (title, is_dirty, discard_id) = {
         let mut docs = state.documents.lock().unwrap();
         let Some(doc) = docs.get_mut(label) else {
             return;
@@ -1083,13 +1133,14 @@ fn doc_state(window: WebviewWindow, state: State<'_, AppState>, payload: DocStat
         } else {
             None
         };
-        (doc.window_title(), discard)
+        (doc.window_title(), doc.dirty, discard)
     };
 
     if let Some(id) = discard_id {
         state.store.discard_draft(&id);
     }
     let _ = window.set_title(&title);
+    set_window_dirty(&window, is_dirty);
     if window.is_focused().unwrap_or(false) {
         state.sync_menu_for_window(label);
     }
@@ -1485,15 +1536,28 @@ async fn ai_test_connection(state: State<'_, AppState>) -> Result<String, String
 
 // MARK: - CLI Argument Parsing
 
-fn cli_file_args() -> Vec<PathBuf> {
-    std::env::args_os()
+fn parse_cli_file_args<I, S>(args: I, base_dir: Option<&Path>) -> Vec<PathBuf>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<std::ffi::OsStr>,
+{
+    args.into_iter()
         .skip(1)
         .filter_map(|arg| {
-            let s = arg.to_str()?;
+            let os = arg.as_ref();
+            let s = os.to_str()?;
             if s.starts_with('-') || s.is_empty() {
                 return None;
             }
-            let path = PathBuf::from(arg);
+            let raw = PathBuf::from(os);
+            let path = if raw.is_relative() {
+                match base_dir {
+                    Some(dir) => dir.join(&raw),
+                    None => raw,
+                }
+            } else {
+                raw
+            };
             if path.is_file() || is_openable_extension(&path) {
                 Some(path)
             } else {
@@ -1503,13 +1567,103 @@ fn cli_file_args() -> Vec<PathBuf> {
         .collect()
 }
 
+fn cli_file_args() -> Vec<PathBuf> {
+    parse_cli_file_args(std::env::args_os(), None)
+}
+
+#[cfg(target_os = "linux")]
+fn spawn_omarchy_theme_watcher(
+    app_theme: AppHandle,
+    settings_theme: Arc<AppSettings>,
+    last_theme: Arc<Mutex<Option<OmarchyPalette>>>,
+) {
+    use notify::{EventKind, RecursiveMode, Watcher};
+
+    let initial_dirs = omarchy::watch_dirs();
+    if initial_dirs.is_empty() {
+        return;
+    }
+
+    tauri::async_runtime::spawn(async move {
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<()>();
+        let mut watcher = match notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
+            if let Ok(event) = res {
+                if !matches!(event.kind, EventKind::Access(_)) {
+                    let _ = tx.send(());
+                }
+            }
+        }) {
+            Ok(w) => w,
+            Err(err) => {
+                eprintln!("[omarchy] could not start theme watcher: {err}");
+                return;
+            }
+        };
+
+        let mut watched = std::collections::HashSet::<PathBuf>::new();
+        for dir in initial_dirs {
+            if watcher.watch(&dir, RecursiveMode::NonRecursive).is_ok() {
+                watched.insert(dir);
+            }
+        }
+        if watched.is_empty() {
+            return;
+        }
+
+        while rx.recv().await.is_some() {
+            // Coalesce bursty symlink + file writes from `omarchy-theme-set`.
+            tokio::time::sleep(std::time::Duration::from_millis(120)).await;
+            while rx.try_recv().is_ok() {}
+
+            for dir in omarchy::watch_dirs() {
+                if !watched.contains(&dir) && watcher.watch(&dir, RecursiveMode::NonRecursive).is_ok() {
+                    watched.insert(dir);
+                }
+            }
+
+            let current = active_omarchy_palette(&settings_theme);
+            let changed = {
+                let last = last_theme.lock().unwrap();
+                *last != current
+            };
+            if changed {
+                sync_windows_theme(&app_theme, current.as_ref());
+            }
+        }
+    });
+}
+
 // MARK: - App Bootstrap
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let state = AppState::new();
 
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "linux")]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+        let base_dir = (!cwd.is_empty()).then_some(Path::new(&cwd));
+        let paths = parse_cli_file_args(&argv, base_dir);
+        if !paths.is_empty() {
+            let front = active_document_label(app);
+            for path in paths {
+                open_file_path(app, path, front.as_deref());
+            }
+            return;
+        }
+        if let Some(label) = active_document_label(app) {
+            if let Some(win) = app.get_webview_window(&label) {
+                let _ = win.unminimize();
+                let _ = win.show();
+                let _ = win.set_focus();
+                return;
+            }
+        }
+        let start = app.state::<AppState>().untitled_start();
+        let _ = open_document_window(app, start);
+    }));
+
+    let app = builder
         .manage(state)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -1572,27 +1726,11 @@ pub fn run() {
             });
 
             #[cfg(target_os = "linux")]
-            {
-                let app_theme = handle.clone();
-                let settings_theme = Arc::clone(&state.settings);
-                let last_theme = Arc::clone(&state.last_theme);
-                tauri::async_runtime::spawn(async move {
-                    let mut interval =
-                        tokio::time::interval(std::time::Duration::from_secs(2));
-                    interval.tick().await;
-                    loop {
-                        interval.tick().await;
-                        let current = active_omarchy_palette(&settings_theme);
-                        let changed = {
-                            let last = last_theme.lock().unwrap();
-                            *last != current
-                        };
-                        if changed {
-                            sync_windows_theme(&app_theme, current.as_ref());
-                        }
-                    }
-                });
-            }
+            spawn_omarchy_theme_watcher(
+                handle.clone(),
+                Arc::clone(&state.settings),
+                Arc::clone(&state.last_theme),
+            );
 
             app.on_menu_event(|app, event| {
                 let id = event.id().as_ref();
@@ -1717,6 +1855,29 @@ pub fn run() {
                 WindowEvent::Focused(true) => {
                     window.app_handle().state::<AppState>().sync_menu_for_window(&label);
                 }
+                WindowEvent::Resized(size) => {
+                    if size.width > 0
+                        && size.height > 0
+                        && !window.is_minimized().unwrap_or(false)
+                        && !window.is_fullscreen().unwrap_or(false)
+                    {
+                        let scale = window.scale_factor().ok().unwrap_or(1.0).max(0.5);
+                        let w = size.width as f64 / scale;
+                        let h = size.height as f64 / scale;
+                        if w >= MIN_WIDTH && h >= MIN_HEIGHT {
+                            *window.app_handle().state::<AppState>().last_window_size.lock().unwrap() =
+                                Some((w, h));
+                        }
+                    }
+                }
+                WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) => {
+                    let app = window.app_handle();
+                    for path in paths {
+                        if path.is_file() && is_openable_extension(path) {
+                            open_file_path(app, path.clone(), Some(&label));
+                        }
+                    }
+                }
                 WindowEvent::CloseRequested { api, .. } => {
                     let app = window.app_handle().clone();
                     let state = app.state::<AppState>();
@@ -1746,6 +1907,7 @@ pub fn run() {
                         && !state.allow_exit.load(Ordering::SeqCst)
                     {
                         state.persist_open_files();
+                        state.persist_window_size();
                     }
                 }
                 _ => {}
@@ -1793,6 +1955,7 @@ pub fn run() {
                 request_app_quit(app_handle.clone());
             } else {
                 state.persist_open_files();
+                state.persist_window_size();
                 state.quitting.store(true, Ordering::SeqCst);
             }
         }
@@ -1805,7 +1968,9 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::is_allowed_browser_url;
+    use super::{is_allowed_browser_url, parse_cli_file_args};
+    use std::path::PathBuf;
+    use tempfile::TempDir;
     use url::Url;
 
     #[test]
@@ -1833,5 +1998,31 @@ mod tests {
             let url = Url::parse(rejected).unwrap();
             assert!(!is_allowed_browser_url(&url), "expected rejected: {rejected}");
         }
+    }
+
+    #[test]
+    fn parses_cli_file_args_resolving_relative_paths_against_cwd() {
+        let dir = TempDir::new().unwrap();
+        let plain = dir.path().join("README");
+        std::fs::write(&plain, "hello").unwrap();
+
+        let args = [
+            "proofwrite",
+            "--flag",
+            "",
+            "notes.md",
+            "README",
+            "missing.png",
+            "/abs/essay.txt",
+        ];
+        let parsed = parse_cli_file_args(args, Some(dir.path()));
+        assert_eq!(
+            parsed,
+            vec![
+                dir.path().join("notes.md"),
+                plain,
+                PathBuf::from("/abs/essay.txt"),
+            ]
+        );
     }
 }

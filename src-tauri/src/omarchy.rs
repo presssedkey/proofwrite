@@ -198,6 +198,32 @@ fn candidate_theme_dirs() -> Vec<PathBuf> {
     dirs_list
 }
 
+/// Returns existing Omarchy directories to watch with `inotify` for live theme switches.
+/// Watching the `current` parent catches symlink swaps (`omarchy-theme-set`), while
+/// watching the resolved `theme` directory catches in-place `colors.toml` edits.
+#[cfg(target_os = "linux")]
+pub fn watch_dirs() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for theme_dir in candidate_theme_dirs() {
+        if let Some(current_dir) = theme_dir.parent() {
+            if current_dir.is_dir() && !out.iter().any(|p| p == current_dir) {
+                out.push(current_dir.to_path_buf());
+            } else if let Some(omarchy_dir) = current_dir.parent() {
+                if omarchy_dir.is_dir() && !out.iter().any(|p| p == omarchy_dir) {
+                    out.push(omarchy_dir.to_path_buf());
+                }
+            }
+        }
+        if theme_dir.is_dir() {
+            let resolved = fs::canonicalize(&theme_dir).unwrap_or(theme_dir);
+            if !out.iter().any(|p| p == &resolved) {
+                out.push(resolved);
+            }
+        }
+    }
+    out
+}
+
 /// Returns the active Omarchy theme palette on Linux, or `None` when not present.
 pub fn load_current_palette() -> Option<OmarchyPalette> {
     #[cfg(not(target_os = "linux"))]
