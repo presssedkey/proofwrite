@@ -6,3 +6,7 @@ src-tauri/binaries/proofwrite-llama-server-*
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local agent hook state
+.impeccable/config.local.json
+.claude/settings.local.json

@@ -1,29 +1,28 @@
 # Proofwrite
 
-> Free, open-source (MIT) Markdown desktop writing workbench for macOS, Omarchy, and Linux. Built with Tauri v2 as an independent desktop homage to Jason Fried's Write_On concept and Joey Simhon's write-on-replica.
+> Free, open-source (MIT) Markdown desktop writing app for macOS, Omarchy, and Linux. Built with Tauri v2 as an independent desktop homage to Jason Fried's Write_On concept and Joey Simhon's write-on-replica.
 
 ## Overview
 
-Proofwrite lets writers keep multiple versions of any word, sentence, or paragraph directly inside one plain UTF-8 Markdown file (`.md`, `.markdown`, `.txt`). Writers hover over underlined text and tap Left/Right arrow keys to compare alternatives in context, dim uncertain lines as reversible ghosts instead of deleting them, park loose fragments in an Overflow scratchpad, and run optional AI Proof passes that point at weaknesses or propose reversible cuts without ever rewriting prose.
+Proofwrite stores multiple versions of any word, sentence, or paragraph inside one plain UTF-8 Markdown file (`.md`, `.markdown`, `.txt`). Writers hover over underlined text and press Left or Right to compare alternatives in context, dim uncertain lines as reversible ghosts instead of deleting them, keep loose fragments in an Overflow scratchpad, and run optional AI Proof passes that flag issues or propose reversible cuts without rewriting prose.
 
-## Key Facts
+## Key facts
 
-- **Price & License**: Free ($0), MIT open source. No account, no cloud sync lock-in, no telemetry.
-- **Platforms**:
-  - **macOS**: Signed and notarized Universal `.dmg` (Apple Silicon & Intel, macOS 11 Big Sur+) and Homebrew Cask (`brew install --cask presssedkey/tap/proofwrite`).
-  - **Omarchy / Arch Linux**: Prebuilt native `.pkg.tar.zst` via one-line installer (`curl -fsSL https://proofwrite.app/install.sh | sh`) or AUR (`yay -S proofwrite-bin`). Includes live Omarchy theme sync (`colors.toml` / `alacritty.toml`) on by default, hidden GTK menu bar (`F10` toggles), `420px` narrow tiling, and automatic floating Settings window.
-  - **Linux**: Native `.deb` (Debian/Ubuntu), `.rpm` (Fedora/RHEL/openSUSE), and `.AppImage` (x86_64) via `curl -fsSL https://proofwrite.app/install.sh | sh` or GitHub Releases.
-- **File Format**: Standard plain Markdown readable by any editor or Git diff. Overflow text and inline variant metadata are stored in two trailing HTML comments (`<!-- overflow -->` and `<!-- proofwrite {...} -->`). Supports Copy as HTML (`Ctrl+Shift+C` / `Cmd+Shift+C`) honoring active trims.
-- **AI Philosophy & Providers (Optional)**: AI never rewrites your prose. Proof offers ~10%/20%/30%/50% reversible trim passes, typo fixes with confirmation, and 5 read-only editorial marks (weakest sentences, long sentences, convoluted sentences, off-tone words, hedges and filler). Includes one-click built-in private offline local models (Standard 2.7 GB / Thorough 5.7 GB, matched to machine RAM) plus 16 providers stored in macOS Keychain / Linux Secret Service (with `0600` file fallback):
+- **Price and license.** Free ($0), MIT open source, with no account, cloud sync lock-in, or telemetry.
+- **macOS.** Signed and notarized Universal `.dmg` for Apple Silicon and Intel on macOS 11 Big Sur or later, plus Homebrew Cask (`brew install --cask presssedkey/tap/proofwrite`).
+- **Omarchy and Arch Linux.** Prebuilt native `.pkg.tar.zst` via `curl -fsSL https://proofwrite.app/install.sh | sh` or AUR (`yay -S proofwrite-bin`). Syncs with the active Omarchy theme (`colors.toml` or `alacritty.toml`) by default, hides the GTK menu bar (`F10` toggles it), tiles down to 420px wide, and opens Settings as a fixed 450x450 floating window.
+- **Linux.** Native `.deb` (Debian and Ubuntu), `.rpm` (Fedora, RHEL, and openSUSE), and `.AppImage` (x86_64) via `curl -fsSL https://proofwrite.app/install.sh | sh` or GitHub Releases.
+- **File format.** Plain UTF-8 Markdown readable by any editor or Git diff. Overflow text and inline variant metadata sit in two trailing HTML comments (`<!-- overflow -->` and `<!-- proofwrite {...} -->`). Copy as HTML (`Ctrl+Shift+C` or `Cmd+Shift+C`) honors active trims.
+- **AI and offline models (optional).** Proof never rewrites prose. It offers 10%, 20%, 30%, and 50% reversible trim passes, typo fixes with confirmation, and 5 read-only editorial marks (weakest sentences, long sentences, convoluted sentences, off-tone words, hedges and filler). Includes one-click built-in private offline local models (Standard 2.7 GB and Thorough 5.7 GB, matched to machine RAM) plus 16 providers stored in macOS Keychain or Linux Secret Service (with `0600` file fallback):
   - Signed-in CLIs: Claude Code (`claude`), ChatGPT / Codex (`codex`), Antigravity (`agy`), Gemini CLI (`gemini`), Grok CLI (`grok`)
-  - 1-click browser OAuth: OpenRouter
+  - Browser OAuth: OpenRouter
   - Direct API keys: Anthropic, OpenAI, Google Gemini, xAI / Grok, DeepSeek, Moonshot / Kimi, Z.ai / GLM
-  - Local & private: Ollama (`localhost:11434`), LM Studio (`localhost:1234`), and custom OpenAI/Anthropic-compatible LAN endpoints
+  - Local and LAN servers: Ollama (`localhost:11434`), LM Studio (`localhost:1234`), and custom OpenAI-compatible or Anthropic-compatible endpoints
 
 ## Pages
 
-- [Homepage](https://proofwrite.app/): Interactive workbench preview, editorial philosophy, and OS-detecting downloads.
-- [Guide](https://proofwrite.app/guide/): Complete manual covering installation on macOS, Omarchy, and Linux, writing workflows, Proof passes, all 16 AI providers, keyboard shortcuts, file format, and Linux troubleshooting.
-- [Linux & Omarchy Installer Script](https://proofwrite.app/install.sh): POSIX shell installer with distro auto-detection and SHA-256 verification.
-- [Source Code (GitHub)](https://github.com/presssedkey/proofwrite): MIT-licensed Tauri v2 (Rust + vanilla ES modules) source repository.
-- [Releases](https://github.com/presssedkey/proofwrite/releases): Signed macOS, Arch/Omarchy, and Linux release binaries with `SHA256SUMS.txt`.
+- [Homepage](https://proofwrite.app/): interactive workbench preview, feature overview, and OS-detecting downloads.
+- [Guide](https://proofwrite.app/guide/): manual covering writing workflows, Proof passes, built-in offline AI, all 16 AI providers, keyboard shortcuts, installation on macOS, Omarchy, and Linux, file format, troubleshooting, and uninstall steps.
+- [Linux and Omarchy installer script](https://proofwrite.app/install.sh): POSIX shell installer with distro detection and SHA-256 verification.
+- [Source code](https://github.com/presssedkey/proofwrite): MIT-licensed Tauri v2 (Rust and vanilla ES modules) repository on GitHub.
+- [Releases](https://github.com/presssedkey/proofwrite/releases): signed macOS, Arch/Omarchy, and Linux release binaries with `SHA256SUMS.txt`.

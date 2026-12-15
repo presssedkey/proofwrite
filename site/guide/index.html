@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Proofwrite Guide: Install, Shortcuts &amp; AI Setup</title>
+    <title>Proofwrite Guide: Install, Shortcuts, and AI Setup</title>
     <meta
       name="description"
       content="Install Proofwrite on macOS, Omarchy, or Linux, learn inline alternatives and Proof passes, connect 16 AI providers, and view every keyboard shortcut."
@@ -12,19 +12,19 @@
     <link rel="canonical" href="https://proofwrite.app/guide/" />
     <link rel="alternate" type="text/plain" href="https://proofwrite.app/llms.txt" title="LLM Context" />
     <meta property="og:site_name" content="Proofwrite" />
-    <meta property="og:title" content="Proofwrite Guide: Install, Shortcuts &amp; AI Setup" />
+    <meta property="og:title" content="Proofwrite Guide: Install, Shortcuts, and AI Setup" />
     <meta
       property="og:description"
-      content="The short manual for Proofwrite: inline versions, Proof passes, built-in offline AI, 16 providers, keyboard shortcuts, and install instructions for macOS, Omarchy, and Linux."
+      content="Manual for Proofwrite covering inline versions, Proof passes, built-in offline AI, 16 providers, keyboard shortcuts, and installation on macOS, Omarchy, and Linux."
     />
     <meta property="og:type" content="article" />
     <meta property="og:url" content="https://proofwrite.app/guide/" />
     <meta property="og:image" content="https://proofwrite.app/assets/og-card.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Proofwrite Guide — Install, shortcuts, and AI setup." />
+    <meta property="og:image:alt" content="Proofwrite Guide: Install, shortcuts, and AI setup." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Proofwrite Guide: Install, Shortcuts &amp; AI Setup" />
+    <meta name="twitter:title" content="Proofwrite Guide: Install, Shortcuts, and AI Setup" />
     <meta
       name="twitter:description"
       content="Install Proofwrite on macOS, Omarchy, or Linux, learn inline alternatives and Proof passes, connect 16 AI providers, and view every keyboard shortcut."
@@ -58,8 +58,8 @@
           },
           {
             "@type": "TechArticle",
-            "headline": "How Proofwrite works: Install, Shortcuts & AI Setup",
-            "description": "The complete manual for Proofwrite covering inline versions, ghosted lines, Proof passes, built-in offline AI, 16 AI providers, keyboard shortcuts, installation on macOS, Omarchy, and Linux, and the Markdown file format.",
+            "headline": "How Proofwrite works: Install, Shortcuts, and AI Setup",
+            "description": "Complete manual for Proofwrite covering inline versions, ghosted lines, Proof passes, built-in offline AI, 16 AI providers, keyboard shortcuts, installation on macOS, Omarchy, and Linux, and the Markdown file format.",
             "url": "https://proofwrite.app/guide/",
             "datePublished": "2026-12-11",
             "dateModified": "2026-12-15",
@@ -92,12 +92,12 @@
         <p class="docs-sidebar-title">Guide</p>
         <p class="docs-nav-label">Using Proofwrite</p>
         <ul class="docs-nav">
-          <li><a href="#writing" class="is-current">Writing &amp; versions</a></li>
+          <li><a href="#writing" class="is-current">Writing and versions</a></li>
           <li><a href="#proof">Proof passes</a></li>
-          <li><a href="#ai">AI &amp; offline models</a></li>
+          <li><a href="#ai">AI and offline models</a></li>
           <li><a href="#shortcuts">Shortcuts</a></li>
         </ul>
-        <p class="docs-nav-label">Setup &amp; Reference</p>
+        <p class="docs-nav-label">Setup and Reference</p>
         <ul class="docs-nav">
           <li><a href="#install-macos">macOS</a></li>
           <li><a href="#install-omarchy">Omarchy / Arch</a></li>
@@ -110,168 +110,160 @@
       </aside>
 
       <main class="docs-content">
-        <p class="chapter-kicker">The short manual</p>
-        <h1>How Proofwrite works.</h1>
+        <h1>How Proofwrite works</h1>
         <p class="docs-lead">
-          Proofwrite is small on purpose. Everything worth knowing fits on this one page: working
-          with versions, running Proof, setting up offline or cloud AI, every shortcut, and
-          installing on macOS, Omarchy, or Linux.
+          Proofwrite has a small feature set. This page covers inline versions, Proof passes,
+          offline and cloud AI setup, keyboard shortcuts, and installation on macOS, Omarchy, and
+          Linux.
         </p>
 
         <section class="docs-section" id="writing">
-          <p class="chapter-kicker">The workbench</p>
-          <h2>Writing &amp; versions</h2>
+          <h2>Writing and versions</h2>
 
           <h3>Keep alternate versions in place</h3>
           <p>
-            Select any word, sentence, or paragraph and press <kbd>Ctrl+Shift+A</kbd> (or
-            right-click) to open the side panel. Type as many takes as you want. Press Return to add
-            another and Esc when you're done.
+            Select any word, sentence, or paragraph and press <kbd>Ctrl+Shift+A</kbd> or right-click
+            to open the side panel. Type as many alternatives as you want. Press Return to add
+            another and Esc to close the panel.
           </p>
           <p>
-            Hover over any underlined phrase and tap <kbd>←</kbd> or <kbd>→</kbd> to hear each
-            version right inside your draft. Press Delete while hovering to drop the version
-            currently showing. Type <code>??</code> in the panel to ask your AI for fresh options;
-            AI suggestions wear a small robot mark so you always know what you wrote.
+            Hover over underlined text and press <kbd>Left</kbd> or <kbd>Right</kbd> to switch
+            versions in place. Press Delete while hovering to remove the version currently showing.
+            Type <code>??</code> in the side panel to ask your AI for options; AI suggestions show a
+            robot icon so you always know which lines came from the model.
           </p>
 
           <h3>Ghost instead of deleting</h3>
           <p>
-            Not sure a line earns its keep? Select it and press <kbd>Ctrl+/</kbd>. It dims out of
-            your reading flow, drops from the word count, and stays out of clean exports, while
-            waiting right where you wrote it until you revive it or cut it for good.
+            Select a line you might cut and press <kbd>Ctrl+/</kbd>. Ghosted text dims in place,
+            drops from the word count, and stays out of clean exports until you revive it with
+            <kbd>Ctrl+/</kbd> or delete it.
           </p>
 
           <h3>Park loose lines in Overflow</h3>
           <p>
-            Open the <strong>Overflow</strong> drawer to stash stray openings, quotes, or cut lines
-            you aren't ready to lose. Drag anything back onto the page (or press Ctrl+Return inside
-            Overflow) whenever it fits.
+            Open Overflow to keep stray openings, quotes, or cut lines beside the page. Drag any
+            line back into the draft, or press Ctrl+Return inside Overflow to insert it at the
+            cursor.
           </p>
 
-          <h3>Quiet room, clean export</h3>
+          <h3>Read mode and clean HTML copy</h3>
           <p>
-            Start typing and the controls around the edges fade out until your pointer moves. Click
-            the word count to enter <strong>Read mode</strong> and hide every underline too. When
-            you're ready to publish in Substack, Notion, or an email, press <kbd>Ctrl+Shift+C</kbd>
+            When you type, the edge controls fade out until your pointer moves. Click the word count
+            to enter Read mode and hide all underlines. Press <kbd>Ctrl+Shift+C</kbd>
             (<kbd>Cmd+Shift+C</kbd> on macOS) to copy clean HTML with your active trims already
-            applied. See <a href="#shortcuts">Shortcuts</a> below for every keybinding.
+            applied. See <a href="#shortcuts">Keyboard shortcuts</a> for every binding.
           </p>
         </section>
 
         <section class="docs-section" id="proof">
-          <p class="chapter-kicker is-proof">Editorial passes</p>
-          <h2>Proof never rewrites.</h2>
+          <h2>Proof passes</h2>
           <p>
-            Open <strong>PROOF</strong> in the top-right corner (or press <kbd>Ctrl+Shift+L</kbd>).
-            Proofwrite uses AI like a sharp editor with a red pencil: pointing at your draft, never
-            rewriting it behind your back.
+            Click PROOF in the top-right corner or press <kbd>Ctrl+Shift+L</kbd>. Proof reads your
+            draft and points at problems or proposes reversible cuts. It never rewrites your prose.
           </p>
           <ul>
             <li>
-              <strong>Trim (~10%, ~20%, ~30%, ~50%)</strong>: proposes passages to dim as
-              reversible ghosts so you can read a tighter cut right away. Click any faded passage to
-              keep it, or hit <em>Ghost all</em> to dim the rest.
+              <strong>Trim passes cut roughly 10%, 20%, 30%, or 50%.</strong> Proof fades proposed
+              cuts as reversible ghosts so you can read a shorter version right away. Click any
+              faded passage to keep it, or click <em>Ghost all</em> to dim the rest.
             </li>
             <li>
-              <strong>Punctuation &amp; typos</strong>: catches misspellings, doubled words, and
-              punctuation slips. Hover to preview each fix; click to keep your original.
+              <strong>Punctuation and typo checks ask before editing.</strong> Proof marks
+              misspellings, doubled words, and punctuation slips. Hover to preview a fix, or click
+              to keep your original wording.
             </li>
             <li>
-              <strong>Five editorial marks</strong>: <em>Weakest sentences</em>, <em>Sentences that
-              run long</em>, <em>Convoluted sentences</em>, <em>Words that don't fit the tone</em>,
-              and <em>Hedges and filler</em>. Hover a mark to read why; click to dismiss.
+              <strong>Five editorial marks point without changing text.</strong> Choose weakest
+              sentences, sentences that run long, convoluted sentences, words that do not fit the
+              tone, or hedges and filler. Hover a mark to read the reason, or click to dismiss it.
             </li>
           </ul>
         </section>
 
         <section class="docs-section" id="ai">
-          <p class="chapter-kicker">Offline or bring your own</p>
-          <h2>AI &amp; offline models</h2>
+          <h2>AI and offline models</h2>
           <p>
-            AI is optional. Proofwrite works completely offline with zero setup. When you want
-            <code>??</code> suggestions or Proof passes, open Settings (<kbd>Cmd+,</kbd> on macOS,
-            <kbd>Ctrl+,</kbd> on Linux). <strong>Automatic</strong> mode picks the first connected
-            provider at launch.
+            AI is optional, and Proofwrite works offline with zero setup. To turn on <code>??</code>
+            suggestions or Proof passes, open Settings with <kbd>Cmd+,</kbd> on macOS or
+            <kbd>Ctrl+,</kbd> on Linux. Automatic mode picks the first connected provider at launch.
           </p>
           <ul>
             <li>
-              <strong>Built-in offline AI</strong>: private local models
-              (<strong>Standard</strong> <code>2.7 GB</code> and <strong>Thorough</strong>
-              <code>5.7 GB</code>), recommended automatically for your machine's RAM and downloaded
-              in one click. Starts on demand, stops when idle, and can be deleted anytime from
-              Settings using <em>Remove</em>.
+              <strong>Built-in offline AI runs on your machine.</strong> Download the Standard
+              (2.7 GB) or Thorough (5.7 GB) local model in one click, matched to your RAM. It starts
+              on demand, stops when idle, and can be deleted anytime from Settings with
+              <em>Remove</em>.
             </li>
             <li>
-              <strong>Signed-in CLI subscriptions</strong>: Claude Code (<code>claude</code>),
-              ChatGPT / Codex (<code>codex</code>), Antigravity (<code>agy</code>), Gemini CLI
-              (<code>gemini</code>), and Grok CLI (<code>grok</code>). No extra API key needed.
+              <strong>Signed-in CLI subscriptions work with no API key.</strong> Proofwrite supports
+              Claude Code (<code>claude</code>), ChatGPT / Codex (<code>codex</code>), Antigravity
+              (<code>agy</code>), Gemini CLI (<code>gemini</code>), and Grok CLI
+              (<code>grok</code>).
             </li>
             <li>
-              <strong>1-click OpenRouter sign-in</strong>: connect in your browser with OAuth for
-              curated writing models across Claude, GPT, Gemini, Grok, Kimi, and GLM.
+              <strong>OpenRouter connects in one click.</strong> Sign in through browser OAuth to
+              use curated writing models across Claude, GPT, Gemini, Grok, Kimi, and GLM.
             </li>
             <li>
-              <strong>Direct API keys</strong>: Anthropic, OpenAI, Google Gemini, xAI / Grok,
-              DeepSeek, Moonshot / Kimi, and Z.ai / GLM. Proofwrite also reads standard environment
-              variables (<code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>,
-              <code>OPENROUTER_API_KEY</code>, <code>GEMINI_API_KEY</code>, <code>XAI_API_KEY</code>,
-              etc.) from your login shell.
+              <strong>Direct API keys support seven providers.</strong> Paste keys for Anthropic,
+              OpenAI, Google Gemini, xAI / Grok, DeepSeek, Moonshot / Kimi, or Z.ai / GLM.
+              Proofwrite also checks standard environment variables
+              (<code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>,
+              <code>OPENROUTER_API_KEY</code>, <code>GEMINI_API_KEY</code>,
+              <code>XAI_API_KEY</code>) in your login shell.
             </li>
             <li>
-              <strong>Local &amp; private servers</strong>: auto-detects <strong>Ollama</strong>
-              (<code>localhost:11434</code>) and <strong>LM Studio</strong>
-              (<code>localhost:1234</code>), or connect any OpenAI- or Anthropic-compatible endpoint
-              on your LAN.
+              <strong>Local and LAN servers auto-detect on localhost.</strong> Proofwrite finds
+              Ollama (<code>localhost:11434</code>) and LM Studio (<code>localhost:1234</code>), and
+              accepts any OpenAI-compatible or Anthropic-compatible endpoint on your local network.
             </li>
           </ul>
           <div class="callout">
-            <strong>Where keys live:</strong> Stored in macOS Keychain or Linux Secret Service
-            (GNOME Keyring / KWallet), never sent anywhere except the provider you chose. On minimal
-            Linux setups without a Secret Service daemon, Proofwrite falls back to
-            <code>~/.config/proofwrite/credentials.secret</code> (<code>0600</code> permissions) and
-            tells you in Settings.
+            <strong>Keys stay in your OS keyring.</strong> Proofwrite saves API keys in macOS
+            Keychain or Linux Secret Service (GNOME Keyring or KWallet) and sends requests directly
+            to the provider you picked. On Linux setups without a Secret Service daemon, Proofwrite
+            falls back to <code>~/.config/proofwrite/credentials.secret</code> with
+            <code>0600</code> permissions and shows a note in Settings.
           </div>
         </section>
 
         <section class="docs-section" id="shortcuts">
-          <p class="chapter-kicker is-sentence">Quick reference</p>
           <h2>Keyboard shortcuts</h2>
           <p>
-            Writing shortcuts use <kbd>Ctrl</kbd> on both macOS and Linux (matching Write_On's
-            original bindings). File, zoom, and Settings shortcuts use <kbd>Cmd</kbd> on macOS and
-            <kbd>Ctrl</kbd> on Linux.
+            Writing shortcuts use <kbd>Ctrl</kbd> on both macOS and Linux to match Write_On. File,
+            zoom, and Settings shortcuts use <kbd>Cmd</kbd> on macOS and <kbd>Ctrl</kbd> on Linux.
           </p>
 
-          <h3>Writing &amp; versions</h3>
+          <h3>Writing and versions</h3>
           <table class="shortcut-table">
             <tbody>
               <tr><td><kbd>Ctrl+Shift+A</kbd></td><td>Alternatives for selection or word</td></tr>
               <tr><td><kbd>Ctrl+Shift+G</kbd></td><td>Ask AI for alternatives</td></tr>
-              <tr><td><kbd>←</kbd> / <kbd>→</kbd> (hovering)</td><td>Flip through versions in place</td></tr>
+              <tr><td><kbd>Left</kbd> / <kbd>Right</kbd> (hovering)</td><td>Switch versions in place</td></tr>
               <tr><td><kbd>Delete</kbd> (hovering)</td><td>Remove the version currently showing</td></tr>
               <tr><td><kbd>Ctrl+/</kbd></td><td>Ghost selection, or revive ghosted text</td></tr>
-              <tr><td><kbd>Ctrl+Shift+X</kbd></td><td>Stash selection in Overflow</td></tr>
+              <tr><td><kbd>Ctrl+Shift+X</kbd></td><td>Move selection to Overflow</td></tr>
               <tr><td><kbd>Ctrl+Shift+D</kbd></td><td>Toggle Overflow drawer</td></tr>
-              <tr><td><kbd>Ctrl+Return</kbd></td><td>In Overflow: insert into the page</td></tr>
+              <tr><td><kbd>Ctrl+Return</kbd></td><td>In Overflow, insert text into the page</td></tr>
               <tr><td><kbd>Ctrl+Shift+L</kbd></td><td>Open Proof menu (trim, typos, marks)</td></tr>
               <tr><td><kbd>Ctrl+B</kbd> / <kbd>Cmd+B</kbd></td><td>Bold</td></tr>
               <tr><td><kbd>Ctrl+I</kbd> / <kbd>Cmd+I</kbd></td><td>Italic</td></tr>
             </tbody>
           </table>
 
-          <h3>Reading &amp; sharing</h3>
+          <h3>Reading and sharing</h3>
           <table class="shortcut-table">
             <tbody>
-              <tr><td><kbd>Ctrl+Shift+R</kbd></td><td>Read mode: hide marks and controls</td></tr>
-              <tr><td><kbd>Ctrl+U</kbd></td><td>View source (Markdown / As saved / Readable)</td></tr>
-              <tr><td><kbd>Ctrl+Shift+C</kbd> / <kbd>Cmd+Shift+C</kbd></td><td>Copy as HTML (honors active trims)</td></tr>
+              <tr><td><kbd>Ctrl+Shift+R</kbd></td><td>Read mode (hide marks and controls)</td></tr>
+              <tr><td><kbd>Ctrl+U</kbd></td><td>View source (Markdown, As saved, Readable)</td></tr>
+              <tr><td><kbd>Ctrl+Shift+C</kbd> / <kbd>Cmd+Shift+C</kbd></td><td>Copy as HTML with active trims applied</td></tr>
               <tr><td><kbd>Ctrl+Shift+P</kbd></td><td>Post to X</td></tr>
               <tr><td><kbd>Cmd+</kbd> / <kbd>Cmd-</kbd> / <kbd>Cmd+0</kbd></td><td>Text size bigger, smaller, reset (<code>Ctrl</code> on Linux)</td></tr>
             </tbody>
           </table>
 
-          <h3>Files &amp; window</h3>
+          <h3>Files and window</h3>
           <table class="shortcut-table">
             <tbody>
               <tr><td><kbd>Cmd+N</kbd> / <kbd>Ctrl+N</kbd></td><td>New window</td></tr>
@@ -285,25 +277,24 @@
         </section>
 
         <section class="docs-section" id="install-macos">
-          <p class="chapter-kicker">Install</p>
-          <h2>macOS</h2>
+          <h2>macOS installation</h2>
           <p>
-            One signed, notarized Universal <code>.dmg</code> works on both Apple Silicon and Intel
-            Macs (macOS 11 Big Sur or later).
+            One signed, notarized Universal <code>.dmg</code> supports Apple Silicon and Intel Macs
+            on macOS 11 Big Sur or later.
           </p>
           <ol>
             <li>
-              Grab the latest <code>.dmg</code> from the <a href="../#download">download section</a>
+              Download the latest <code>.dmg</code> from the <a href="../#download">download section</a>
               or <a href="https://github.com/presssedkey/proofwrite/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>.
             </li>
-            <li>Open it and drag <strong>Proofwrite.app</strong> into <strong>Applications</strong>.</li>
+            <li>Open the disk image and drag Proofwrite.app into Applications.</li>
             <li>
               Double-click any <code>.md</code>, <code>.markdown</code>, or <code>.txt</code> file to
-              open it straight in Proofwrite.
+              open it directly in Proofwrite.
             </li>
           </ol>
 
-          <h3>Or use Homebrew</h3>
+          <h3>Homebrew</h3>
           <div class="cmd-box">
             <code id="doc-brew">brew install --cask presssedkey/tap/proofwrite</code>
             <button class="copy-btn" type="button" data-copy="doc-brew">Copy</button>
@@ -311,83 +302,80 @@
         </section>
 
         <section class="docs-section" id="install-omarchy">
-          <p class="chapter-kicker is-paragraph">Install</p>
-          <h2>Omarchy &amp; Arch Linux</h2>
+          <h2>Omarchy and Arch Linux installation</h2>
           <p>
-            Every release includes a prebuilt native Arch package (<code>.pkg.tar.zst</code>). No
-            compiling Rust on your machine.
+            Every release includes a prebuilt native Arch package (<code>.pkg.tar.zst</code>) so you
+            do not have to compile Rust locally.
           </p>
           <div class="cmd-box">
             <code id="doc-omarchy-sh">curl -fsSL https://proofwrite.app/install.sh | sh</code>
             <button class="copy-btn" type="button" data-copy="doc-omarchy-sh">Copy</button>
           </div>
           <p>
-            The installer detects Arch/Omarchy, checks the SHA-256 checksum, and installs with
-            <code>pacman -U</code>. Prefer AUR?
+            The installer detects Arch or Omarchy, checks the SHA-256 checksum, and installs with
+            <code>pacman -U</code>. You can also install from AUR:
           </p>
           <div class="cmd-box">
             <code id="doc-aur">yay -S proofwrite-bin</code>
             <button class="copy-btn" type="button" data-copy="doc-aur">Copy</button>
           </div>
 
-          <h3>Works with Omarchy &amp; Hyprland out of the box</h3>
-          <p>No window rules or config tweaks required:</p>
+          <h3>Omarchy and Hyprland defaults</h3>
+          <p>Proofwrite runs on Omarchy and Hyprland with no window rules or config edits:</p>
           <ul>
             <li>
-              <strong>Live Omarchy theme sync (on by default)</strong>: reads
-              <code>~/.config/omarchy/current/theme/colors.toml</code> (falling back to
-              <code>alacritty.toml</code>) and updates open windows live when you switch themes.
-              Uncheck <strong>Follow Omarchy theme</strong> in Settings (<kbd>Ctrl+,</kbd>) anytime
-              to return to Proofwrite's built-in midnight palette.
+              <strong>Live Omarchy theme sync is on by default.</strong> Proofwrite reads
+              <code>~/.config/omarchy/current/theme/colors.toml</code> (with
+              <code>alacritty.toml</code> fallback) and updates open windows live when you switch
+              themes. Uncheck Follow Omarchy theme in Settings (<kbd>Ctrl+,</kbd>) to use the
+              built-in midnight palette instead.
             </li>
             <li>
-              <strong>Clean tiling</strong>: hides the GTK menu bar by default (<kbd>F10</kbd>
-              shows or hides it), tiles down to <code>420px</code> wide, and opens Settings as a
-              fixed <code>450×450</code> floating window automatically.
+              <strong>Windows tile cleanly down to 420px wide.</strong> Proofwrite hides the GTK
+              menu bar by default (<kbd>F10</kbd> toggles it) and opens Settings as a fixed
+              450x450 floating window.
             </li>
           </ul>
         </section>
 
         <section class="docs-section" id="install-linux">
-          <p class="chapter-kicker is-sentence">Install</p>
-          <h2>Linux (Debian, Ubuntu, Fedora, AppImage)</h2>
+          <h2>Linux installation</h2>
           <p>
-            One command detects your distro, verifies the checksum, and installs the matching native
-            package (or sets up an AppImage + launcher if you're on something else):
+            Run one command to detect your distro, verify the SHA-256 checksum, and install the
+            matching native package or AppImage:
           </p>
           <div class="cmd-box">
             <code id="doc-linux-sh">curl -fsSL https://proofwrite.app/install.sh | sh</code>
             <button class="copy-btn" type="button" data-copy="doc-linux-sh">Copy</button>
           </div>
 
-          <h3>Or grab a package yourself</h3>
+          <h3>Manual package installs</h3>
           <ul>
             <li>
-              <strong>Debian / Ubuntu / Pop!_OS / Mint</strong>: download the <code>.deb</code> and
-              run <code>sudo apt install ./Proofwrite_*.deb</code>.
+              <strong>Debian, Ubuntu, Pop!_OS, and Mint.</strong> Download the <code>.deb</code>
+              package and run <code>sudo apt install ./Proofwrite_*.deb</code>.
             </li>
             <li>
-              <strong>Fedora / RHEL / openSUSE</strong>: download the <code>.rpm</code> and run
-              <code>sudo dnf install ./Proofwrite_*.rpm</code>.
+              <strong>Fedora, RHEL, and openSUSE.</strong> Download the <code>.rpm</code> package
+              and run <code>sudo dnf install ./Proofwrite_*.rpm</code>.
             </li>
             <li>
-              <strong>AppImage</strong>: download the <code>.AppImage</code>, run
+              <strong>AppImage.</strong> Download the <code>.AppImage</code> file, run
               <code>chmod +x Proofwrite_*.AppImage</code>, and launch it directly.
             </li>
           </ul>
         </section>
 
         <section class="docs-section" id="file-format">
-          <p class="chapter-kicker">Under the hood</p>
           <h2>File format</h2>
           <p>
-            Proofwrite saves plain UTF-8 Markdown (<code>.md</code>, <code>.markdown</code>, or
-            <code>.txt</code>) using atomic writes that keep symlinks and Unix permissions intact,
-            plus crash-recovery drafts and external-edit conflict checks.
+            Proofwrite writes plain UTF-8 Markdown (<code>.md</code>, <code>.markdown</code>, or
+            <code>.txt</code>) using atomic saves that preserve symlinks and Unix permissions. It
+            also keeps crash-recovery drafts and checks for external edits before saving.
           </p>
           <p>
-            Any other Markdown editor sees your active draft cleanly. Overflow lines and alternate
-            versions live in two standard HTML comments at the bottom:
+            Other Markdown editors read your active draft cleanly. Overflow text and alternate
+            versions live inside two HTML comments at the bottom:
           </p>
           <pre><code># Heading
 
@@ -397,91 +385,86 @@ One paragraph per line.
 
 Overflow text.
 
-&lt;!-- proofwrite {"version":1,"html":"&lt;p&gt;# …&lt;/p&gt;","groups":{…}} --&gt;</code></pre>
+&lt;!-- proofwrite {"version":1,"html":"&lt;p&gt;# ...&lt;/p&gt;","groups":{...}} --&gt;</code></pre>
         </section>
 
         <section class="docs-section" id="linux-tips">
-          <p class="chapter-kicker is-paragraph">Troubleshooting</p>
-          <h2>Linux &amp; Wayland notes</h2>
+          <h2>Linux and Wayland notes</h2>
           <p>
-            Using Omarchy or Hyprland? Live theme sync and floating Settings work out of the box.
-            See <a href="#install-omarchy">Omarchy &amp; Arch</a> above. A few notes for other Linux
-            setups:
+            Omarchy and Hyprland theme sync and floating Settings work out of the box. See
+            <a href="#install-omarchy">Omarchy and Arch Linux installation</a> above for details.
+            These notes cover other Linux setups:
           </p>
           <ul>
             <li>
-              <strong>Blank frames or flicker on Wayland + NVIDIA</strong>: some drivers hit a
-              WebKitGTK 4.1 DMABUF bug. Launch with
-              <code>WEBKIT_DISABLE_DMABUF_RENDERER=1 proofwrite</code>.
+              <strong>Wayland and NVIDIA blank frames.</strong> Some drivers hit a WebKitGTK 4.1
+              DMABUF bug that causes blank frames or flicker. Launch with
+              <code>WEBKIT_DISABLE_DMABUF_RENDERER=1 proofwrite</code> to bypass it.
             </li>
             <li>
-              <strong>Typing &amp; action sounds</strong>: WebKitGTK Web Audio uses GStreamer
-              (<code>gst-plugins-base</code> + <code>gst-plugins-good</code> on Arch;
-              <code>gstreamer1.0-plugins-base</code> + <code>gstreamer1.0-plugins-good</code> on
-              Debian/Ubuntu). If absent, Proofwrite runs silently with no impact on editing. You can
-              also toggle sounds in Settings.
+              <strong>Typing and action sounds need GStreamer plugins.</strong> Install
+              <code>gst-plugins-base</code> and <code>gst-plugins-good</code> on Arch, or
+              <code>gstreamer1.0-plugins-base</code> and <code>gstreamer1.0-plugins-good</code> on
+              Debian and Ubuntu. Without them, Proofwrite stays silent and editing works normally.
             </li>
             <li>
-              <strong>Menu bar on Linux</strong>: hidden by default to keep the window clean. Press
-              <kbd>F10</kbd> anytime to show or hide it.
+              <strong>The Linux menu bar starts hidden.</strong> Press <kbd>F10</kbd> anytime to
+              show or hide it.
             </li>
           </ul>
         </section>
 
         <section class="docs-section" id="uninstall">
-          <p class="chapter-kicker is-proof">Clean exit</p>
           <h2>Uninstall</h2>
           <p>
-            To free disk space from a downloaded offline model without removing Proofwrite, open
-            Settings (<kbd>Cmd+,</kbd> / <kbd>Ctrl+,</kbd>), choose <strong>Built-in</strong>, and
-            click <strong>Remove</strong>.
+            To free disk space from a downloaded offline model without uninstalling Proofwrite, open
+            Settings (<kbd>Cmd+,</kbd> or <kbd>Ctrl+,</kbd>), pick Built-in, and click Remove.
           </p>
           <p>
-            To remove Proofwrite completely, including downloaded offline models (2.7–5.7 GB),
-            settings, crash-recovery drafts, and caches:
+            To remove Proofwrite along with downloaded offline models (2.7 GB to 5.7 GB), settings,
+            crash-recovery drafts, and caches, run the steps for your OS below.
           </p>
 
-          <h3>macOS (Homebrew)</h3>
+          <h3>macOS with Homebrew</h3>
           <div class="cmd-box">
             <code id="doc-uninstall-brew">brew uninstall --cask --zap proofwrite</code>
             <button class="copy-btn" type="button" data-copy="doc-uninstall-brew">Copy</button>
           </div>
 
-          <h3>macOS (.dmg / manual)</h3>
+          <h3>macOS manual install</h3>
           <p>
-            Quit Proofwrite, drag <strong>Proofwrite.app</strong> to the Trash, and remove its local
-            data and downloaded models:
+            Quit Proofwrite, move Proofwrite.app to the Trash, and delete its local data and
+            downloaded models:
           </p>
           <div class="cmd-box">
             <code id="doc-uninstall-macos">rm -rf "/Applications/Proofwrite.app" "$HOME/Library/Application Support/proofwrite" "$HOME/Library/Application Support/app.proofwrite.desktop" "$HOME/Library/Caches/app.proofwrite.desktop" "$HOME/Library/Preferences/app.proofwrite.desktop.plist" "$HOME/Library/Saved Application State/app.proofwrite.desktop.savedState"</code>
             <button class="copy-btn" type="button" data-copy="doc-uninstall-macos">Copy</button>
           </div>
           <p>
-            If you saved API keys in Settings, remove them inside Settings first or delete entries
-            for <code>app.proofwrite.desktop</code> in <strong>Keychain Access</strong>.
+            If you saved API keys, remove them inside Settings first or delete entries for
+            <code>app.proofwrite.desktop</code> in Keychain Access.
           </p>
 
-          <h3>Linux (Omarchy / Arch, Debian / Ubuntu, Fedora, AppImage)</h3>
+          <h3>Linux</h3>
           <ul>
-            <li><strong>Omarchy / Arch</strong>: <code>sudo pacman -Rns proofwrite</code> (or <code>proofwrite-bin</code>)</li>
-            <li><strong>Debian / Ubuntu</strong>: <code>sudo apt purge proofwrite</code></li>
-            <li><strong>Fedora</strong>: <code>sudo dnf remove proofwrite</code></li>
-            <li><strong>AppImage</strong>: delete the <code>Proofwrite_*.AppImage</code> file</li>
+            <li><strong>Omarchy and Arch.</strong> Run <code>sudo pacman -Rns proofwrite</code> or <code>proofwrite-bin</code>.</li>
+            <li><strong>Debian and Ubuntu.</strong> Run <code>sudo apt purge proofwrite</code>.</li>
+            <li><strong>Fedora.</strong> Run <code>sudo dnf remove proofwrite</code>.</li>
+            <li><strong>AppImage.</strong> Delete the <code>Proofwrite_*.AppImage</code> file.</li>
           </ul>
-          <p>Then remove downloaded offline models, settings, drafts, and caches:</p>
+          <p>Then delete downloaded offline models, settings, drafts, and caches:</p>
           <div class="cmd-box">
             <code id="doc-uninstall-linux">rm -rf "$HOME/.local/share/proofwrite" "$HOME/.config/proofwrite" "$HOME/.cache/app.proofwrite.desktop" "$HOME/.local/share/app.proofwrite.desktop"</code>
             <button class="copy-btn" type="button" data-copy="doc-uninstall-linux">Copy</button>
           </div>
           <p>
-            Saved API keys in GNOME Keyring / KWallet (if any) are stored under
+            Saved API keys in GNOME Keyring or KWallet are stored under
             <code>app.proofwrite.desktop</code>. Fallback key files inside
             <code>~/.config/proofwrite</code> are removed by the command above.
           </p>
         </section>
 
         <section class="docs-section" id="faq">
-          <p class="chapter-kicker">Quick answers</p>
           <h2>Common questions</h2>
 
           <h3>What is Proofwrite, and how does it relate to Jason Fried's Write_On?</h3>
@@ -495,8 +478,7 @@ Overflow text.
           <h3>Does Proofwrite require an AI subscription or send drafts to a server?</h3>
           <p>
             No. Proofwrite works completely offline with no account and no telemetry. You can run a
-            private built-in offline model in one click, connect your own provider, or leave AI off
-            entirely.
+            built-in offline model in one click, connect your own provider, or leave AI off.
           </p>
 
           <h3>How does Proofwrite store alternate versions in plain Markdown?</h3>
@@ -509,7 +491,7 @@ Overflow text.
           <h3>Does Proofwrite work on Omarchy and Hyprland out of the box?</h3>
           <p>
             Yes. Prebuilt Arch packages and AUR support live Omarchy theme syncing and Hyprland
-            tiling automatically, with no window rules or config tweaks needed.
+            tiling automatically, with no window rules or config edits needed.
           </p>
         </section>
       </main>

@@ -182,26 +182,26 @@ function applyReleaseToPage(release, detected) {
       heroPrimary.href = mapped.macosDmg ? mapped.macosDmg.browser_download_url : '#download';
       if (heroMeta) {
         heroMeta.textContent = mapped.macosDmg
-          ? `Free & open source · macOS 11+ (Apple Silicon & Intel) · ${formatBytes(mapped.macosDmg.size)}`
-          : 'Free & open source · macOS 11+ (Apple Silicon & Intel)';
+          ? `Free and open source for macOS 11+ (Apple Silicon and Intel), ${formatBytes(mapped.macosDmg.size)}`
+          : 'Free and open source for macOS 11+ (Apple Silicon and Intel)';
       }
     } else if (detected.detectedOs === 'omarchy') {
       heroPrimary.textContent = mapped.archPkg ? `Install on Omarchy (${version})` : 'Install on Omarchy';
       heroPrimary.href = '#download';
       if (heroMeta) {
-        heroMeta.textContent = 'Free & open source · Native Arch package & live Omarchy theme sync';
+        heroMeta.textContent = 'Free and open source with native Arch package and live Omarchy theme sync';
       }
     } else if (detected.detectedOs === 'linux') {
       heroPrimary.textContent = `Install for Linux`;
       heroPrimary.href = '#download';
       if (heroMeta) {
-        heroMeta.textContent = 'Free & open source · Arch / Omarchy, Debian, Fedora & AppImage';
+        heroMeta.textContent = 'Free and open source for Arch, Omarchy, Debian, Fedora, and AppImage';
       }
     } else {
       heroPrimary.textContent = 'Download Proofwrite';
       heroPrimary.href = '#download';
       if (heroMeta) {
-        heroMeta.textContent = 'Free & open source · macOS, Omarchy & Linux';
+        heroMeta.textContent = 'Free and open source for macOS, Omarchy, and Linux';
       }
     }
   }
@@ -215,9 +215,9 @@ function applyReleaseToPage(release, detected) {
             day: 'numeric',
           })
         : '';
-      statusEl.textContent = `Version ${version}${date ? ` · ${date}` : ''}`;
+      statusEl.textContent = `Version ${version}${date ? `, published ${date}` : ''}`;
     } else {
-      statusEl.textContent = 'First signed release publishing soon.';
+      statusEl.textContent = 'First signed release is publishing soon.';
     }
   }
 }
@@ -279,7 +279,7 @@ function initWorkbenchDemo() {
     },
     closing: {
       scope: 'sentence',
-      variants: ['The final cut is still yours.', 'Every word stays yours.', 'Nothing changes until you say so.'],
+      variants: ['The final cut stays yours.', 'Every word stays yours.', 'Nothing changes until you say so.'],
       index: 0,
     },
   };
