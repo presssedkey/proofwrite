@@ -6,7 +6,7 @@
     <title>Proofwrite Guide: Install, Shortcuts, and AI Setup</title>
     <meta
       name="description"
-      content="Install Proofwrite on macOS, Omarchy, or Linux, learn inline alternatives and Proof passes, connect 16 AI providers, and view every keyboard shortcut."
+      content="Install Proofwrite on macOS or Linux, learn inline alternatives and Proof passes, connect 16 AI providers, and view every keyboard shortcut."
     />
     <meta name="theme-color" content="#050a1c" />
     <link rel="canonical" href="https://proofwrite.app/guide/" />
@@ -15,7 +15,7 @@
     <meta property="og:title" content="Proofwrite Guide: Install, Shortcuts, and AI Setup" />
     <meta
       property="og:description"
-      content="Manual for Proofwrite covering inline versions, Proof passes, built-in offline AI, 16 providers, keyboard shortcuts, and installation on macOS, Omarchy, and Linux."
+      content="Manual for Proofwrite covering inline versions, Proof passes, built-in offline AI, 16 providers, keyboard shortcuts, and installation on macOS and Linux."
     />
     <meta property="og:type" content="article" />
     <meta property="og:url" content="https://proofwrite.app/guide/" />
@@ -27,7 +27,7 @@
     <meta name="twitter:title" content="Proofwrite Guide: Install, Shortcuts, and AI Setup" />
     <meta
       name="twitter:description"
-      content="Install Proofwrite on macOS, Omarchy, or Linux, learn inline alternatives and Proof passes, connect 16 AI providers, and view every keyboard shortcut."
+      content="Install Proofwrite on macOS or Linux, learn inline alternatives and Proof passes, connect 16 AI providers, and view every keyboard shortcut."
     />
     <meta name="twitter:image" content="https://proofwrite.app/assets/og-card.png" />
     <link rel="icon" type="image/svg+xml" href="../assets/icon.svg" />
@@ -59,7 +59,7 @@
           {
             "@type": "TechArticle",
             "headline": "How Proofwrite works: Install, Shortcuts, and AI Setup",
-            "description": "Complete manual for Proofwrite covering inline versions, ghosted lines, Proof passes, built-in offline AI, 16 AI providers, keyboard shortcuts, installation on macOS, Omarchy, and Linux, and the Markdown file format.",
+            "description": "Complete manual for Proofwrite covering inline versions, ghosted lines, Proof passes, built-in offline AI, 16 AI providers, keyboard shortcuts, installation on macOS and Linux, and the Markdown file format.",
             "url": "https://proofwrite.app/guide/",
             "datePublished": "2026-12-11",
             "dateModified": "2026-12-15",
@@ -100,10 +100,8 @@
         <p class="docs-nav-label">Setup and Reference</p>
         <ul class="docs-nav">
           <li><a href="#install-macos">macOS</a></li>
-          <li><a href="#install-omarchy">Omarchy / Arch</a></li>
           <li><a href="#install-linux">Linux</a></li>
           <li><a href="#file-format">File format</a></li>
-          <li><a href="#linux-tips">Linux notes</a></li>
           <li><a href="#uninstall">Uninstall</a></li>
           <li><a href="#faq">Common questions</a></li>
         </ul>
@@ -112,9 +110,9 @@
       <main class="docs-content">
         <h1>How Proofwrite works</h1>
         <p class="docs-lead">
-          Proofwrite has a small feature set. This page covers inline versions, Proof passes,
-          offline and cloud AI setup, keyboard shortcuts, and installation on macOS, Omarchy, and
-          Linux.
+          This guide covers inline versions, Proof passes, offline and cloud AI setup,
+          keyboard shortcuts, and installation on macOS and Linux.
+          <a href="https://github.com/presssedkey/proofwrite/issues" target="_blank" rel="noopener">Report an issue on GitHub</a>.
         </p>
 
         <section class="docs-section" id="writing">
@@ -135,24 +133,24 @@
 
           <h3>Ghost instead of deleting</h3>
           <p>
-            Select a line you might cut and press <kbd>Ctrl+/</kbd>. Ghosted text dims in place,
-            drops from the word count, and stays out of clean exports until you revive it with
-            <kbd>Ctrl+/</kbd> or delete it.
+            Select a line you might cut and press <kbd>Ctrl+/</kbd>. Ghosted text dims in place and
+            stays out of clean exports until you revive it with <kbd>Ctrl+/</kbd> or delete it.
           </p>
 
           <h3>Park loose lines in Overflow</h3>
           <p>
             Open Overflow to keep stray openings, quotes, or cut lines beside the page. Drag any
-            line back into the draft, or press Ctrl+Return inside Overflow to insert it at the
+            line back into the draft, or press <kbd>Ctrl+Return</kbd> inside Overflow to insert it at the
             cursor.
           </p>
 
           <h3>Read mode and clean HTML copy</h3>
           <p>
             When you type, the edge controls fade out until your pointer moves. Click the word count
-            to enter Read mode and hide all underlines. Press <kbd>Ctrl+Shift+C</kbd>
-            (<kbd>Cmd+Shift+C</kbd> on macOS) to copy clean HTML with your active trims already
-            applied. See <a href="#shortcuts">Keyboard shortcuts</a> for every binding.
+            to enter Read mode and hide all underlines. Press
+            <kbd data-keys="macos">Cmd+Shift+C</kbd><span data-keys="both"> on macOS or </span><kbd data-keys="linux">Ctrl+Shift+C</kbd><span data-keys="both"> on Linux</span>
+            to copy clean HTML with your active trims already applied.
+            See <a href="#shortcuts">Keyboard shortcuts</a> for every binding.
           </p>
         </section>
 
@@ -185,8 +183,9 @@
           <h2>AI and offline models</h2>
           <p>
             AI is optional, and Proofwrite works offline with zero setup. To turn on <code>??</code>
-            suggestions or Proof passes, open Settings with <kbd>Cmd+,</kbd> on macOS or
-            <kbd>Ctrl+,</kbd> on Linux. Automatic mode picks the first connected provider at launch.
+            suggestions or Proof passes, open Settings with
+            <kbd data-keys="macos">Cmd+,</kbd><span data-keys="both"> on macOS or </span><kbd data-keys="linux">Ctrl+,</kbd><span data-keys="both"> on Linux</span>.
+            Automatic mode picks the first connected provider at launch.
           </p>
           <ul>
             <li>
@@ -230,9 +229,14 @@
 
         <section class="docs-section" id="shortcuts">
           <h2>Keyboard shortcuts</h2>
+          <div class="os-switcher shortcut-switcher" role="radiogroup" aria-label="Show shortcuts for" hidden>
+            <label><input type="radio" name="shortcuts" value="macos" /><span class="os-tab">macOS</span></label>
+            <label><input type="radio" name="shortcuts" value="linux" /><span class="os-tab">Linux</span></label>
+            <label><input type="radio" name="shortcuts" value="both" checked /><span class="os-tab">Both</span></label>
+          </div>
           <p>
-            Writing shortcuts use <kbd>Ctrl</kbd> on both macOS and Linux to match Write_On. File,
-            zoom, and Settings shortcuts use <kbd>Cmd</kbd> on macOS and <kbd>Ctrl</kbd> on Linux.
+            Writing shortcuts use <kbd>Ctrl</kbd> on both platforms to match Write_On.
+            <span data-keys="both">Where two shortcuts appear, the first is for macOS and the second is for Linux.</span>
           </p>
 
           <h3>Writing and versions</h3>
@@ -247,8 +251,8 @@
               <tr><td><kbd>Ctrl+Shift+D</kbd></td><td>Toggle Overflow drawer</td></tr>
               <tr><td><kbd>Ctrl+Return</kbd></td><td>In Overflow, insert text into the page</td></tr>
               <tr><td><kbd>Ctrl+Shift+L</kbd></td><td>Open Proof menu (trim, typos, marks)</td></tr>
-              <tr><td><kbd>Ctrl+B</kbd> / <kbd>Cmd+B</kbd></td><td>Bold</td></tr>
-              <tr><td><kbd>Ctrl+I</kbd> / <kbd>Cmd+I</kbd></td><td>Italic</td></tr>
+              <tr><td><span data-keys="macos"><kbd>Cmd+B</kbd> / </span><kbd>Ctrl+B</kbd></td><td>Bold</td></tr>
+              <tr><td><span data-keys="macos"><kbd>Cmd+I</kbd> / </span><kbd>Ctrl+I</kbd></td><td>Italic</td></tr>
             </tbody>
           </table>
 
@@ -257,20 +261,22 @@
             <tbody>
               <tr><td><kbd>Ctrl+Shift+R</kbd></td><td>Read mode (hide marks and controls)</td></tr>
               <tr><td><kbd>Ctrl+U</kbd></td><td>View source (Markdown, As saved, Readable)</td></tr>
-              <tr><td><kbd>Ctrl+Shift+C</kbd> / <kbd>Cmd+Shift+C</kbd></td><td>Copy as HTML with active trims applied</td></tr>
+              <tr><td><kbd data-keys="macos">Cmd+Shift+C</kbd><span data-keys="both"> / </span><kbd data-keys="linux">Ctrl+Shift+C</kbd></td><td>Copy as HTML with active trims applied</td></tr>
               <tr><td><kbd>Ctrl+Shift+P</kbd></td><td>Post to X</td></tr>
-              <tr><td><kbd>Cmd+</kbd> / <kbd>Cmd-</kbd> / <kbd>Cmd+0</kbd></td><td>Text size bigger, smaller, reset (<code>Ctrl</code> on Linux)</td></tr>
+              <tr><td><kbd data-keys="macos">Cmd+</kbd><span data-keys="both"> / </span><kbd data-keys="linux">Ctrl+</kbd></td><td>Increase text size</td></tr>
+              <tr><td><kbd data-keys="macos">Cmd-</kbd><span data-keys="both"> / </span><kbd data-keys="linux">Ctrl-</kbd></td><td>Decrease text size</td></tr>
+              <tr><td><kbd data-keys="macos">Cmd+0</kbd><span data-keys="both"> / </span><kbd data-keys="linux">Ctrl+0</kbd></td><td>Reset text size</td></tr>
             </tbody>
           </table>
 
           <h3>Files and window</h3>
           <table class="shortcut-table">
             <tbody>
-              <tr><td><kbd>Cmd+N</kbd> / <kbd>Ctrl+N</kbd></td><td>New window</td></tr>
-              <tr><td><kbd>Cmd+O</kbd> / <kbd>Ctrl+O</kbd></td><td>Open file</td></tr>
-              <tr><td><kbd>Cmd+S</kbd> / <kbd>Ctrl+S</kbd></td><td>Save file</td></tr>
-              <tr><td><kbd>Cmd+,</kbd> / <kbd>Ctrl+,</kbd></td><td>Settings</td></tr>
-              <tr><td><kbd>F10</kbd></td><td>Show or hide menu bar (Linux)</td></tr>
+              <tr><td><kbd data-keys="macos">Cmd+N</kbd><span data-keys="both"> / </span><kbd data-keys="linux">Ctrl+N</kbd></td><td>New window</td></tr>
+              <tr><td><kbd data-keys="macos">Cmd+O</kbd><span data-keys="both"> / </span><kbd data-keys="linux">Ctrl+O</kbd></td><td>Open file</td></tr>
+              <tr><td><kbd data-keys="macos">Cmd+S</kbd><span data-keys="both"> / </span><kbd data-keys="linux">Ctrl+S</kbd></td><td>Save file</td></tr>
+              <tr><td><kbd data-keys="macos">Cmd+,</kbd><span data-keys="both"> / </span><kbd data-keys="linux">Ctrl+,</kbd></td><td>Settings</td></tr>
+              <tr data-keys="linux"><td><kbd>F10</kbd></td><td>Show or hide menu bar<span data-keys="both"> (Linux)</span></td></tr>
               <tr><td><kbd>Ctrl+?</kbd></td><td>Shortcuts card inside the app</td></tr>
             </tbody>
           </table>
@@ -305,45 +311,8 @@
           </p>
         </section>
 
-        <section class="docs-section" id="install-omarchy">
-          <h2>Omarchy and Arch Linux installation</h2>
-          <p>
-            Every release includes a prebuilt native Arch package (<code>.pkg.tar.zst</code>) so you
-            do not have to compile Rust locally.
-          </p>
-          <div class="cmd-box">
-            <code id="doc-omarchy-sh">curl -fsSL https://proofwrite.app/install.sh | sh</code>
-            <button class="copy-btn" type="button" data-copy="doc-omarchy-sh">Copy</button>
-          </div>
-          <p>
-            The installer detects Arch or Omarchy, checks the SHA-256 checksum, and installs with
-            <code>pacman -U</code>. You can also install from AUR:
-          </p>
-          <div class="cmd-box">
-            <code id="doc-aur">yay -S proofwrite-bin</code>
-            <button class="copy-btn" type="button" data-copy="doc-aur">Copy</button>
-          </div>
-
-          <h3>Omarchy and Hyprland defaults</h3>
-          <p>Proofwrite runs on Omarchy and Hyprland with no window rules or config edits:</p>
-          <ul>
-            <li>
-              <strong>Live Omarchy theme sync is on by default.</strong> Proofwrite reads
-              <code>~/.config/omarchy/current/theme/colors.toml</code> (with
-              <code>alacritty.toml</code> fallback) and updates open windows live when you switch
-              themes. Uncheck Follow Omarchy theme in Settings (<kbd>Ctrl+,</kbd>) to use the
-              built-in midnight palette instead.
-            </li>
-            <li>
-              <strong>Windows tile cleanly down to 420px wide.</strong> Proofwrite hides the GTK
-              menu bar by default (<kbd>F10</kbd> toggles it) and opens Settings as a fixed
-              450x450 floating window.
-            </li>
-          </ul>
-        </section>
-
         <section class="docs-section" id="install-linux">
-          <h2>Linux installation</h2>
+          <h2>Linux setup</h2>
           <p>
             Run one command to detect your distro, verify the SHA-256 checksum, and install the
             matching native package or AppImage:
@@ -364,8 +333,55 @@
               and run <code>sudo dnf install ./Proofwrite_*.rpm</code>.
             </li>
             <li>
+              <strong>Arch and Omarchy.</strong> Download the prebuilt <code>.pkg.tar.zst</code>
+              package and install it with <code>sudo pacman -U ./proofwrite-*.pkg.tar.zst</code>.
+            </li>
+            <li>
               <strong>AppImage.</strong> Download the <code>.AppImage</code> file, run
               <code>chmod +x Proofwrite_*.AppImage</code>, and launch it directly.
+            </li>
+          </ul>
+
+          <h3 id="install-omarchy">Arch User Repository (AUR)</h3>
+          <p>On Arch and Omarchy, you can also install the prebuilt package with yay.</p>
+          <div class="cmd-box">
+            <code id="doc-aur">yay -S proofwrite-bin</code>
+            <button class="copy-btn" type="button" data-copy="doc-aur">Copy</button>
+          </div>
+
+          <h3>Omarchy and Hyprland defaults</h3>
+          <p>Proofwrite runs on Omarchy and Hyprland with no window rules or config edits:</p>
+          <ul>
+            <li>
+              <strong>Live Omarchy theme sync is on by default.</strong> Proofwrite reads
+              <code>~/.config/omarchy/current/theme/colors.toml</code> (with
+              <code>alacritty.toml</code> fallback) and updates open windows live when you switch
+              themes. Uncheck Follow Omarchy theme in Settings<span data-keys="linux"> (<kbd>Ctrl+,</kbd>)</span> to use the
+              built-in midnight palette instead.
+            </li>
+            <li>
+              <strong>Windows tile cleanly down to 420px wide.</strong> Settings opens as a
+              fixed 450x450 floating window.
+            </li>
+          </ul>
+
+          <h3 id="linux-tips">Linux troubleshooting</h3>
+          <ul>
+            <li>
+              <strong>Wayland and NVIDIA blank frames.</strong> Proofwrite automatically sets
+              <code>WEBKIT_DISABLE_DMABUF_RENDERER=1</code> when it detects an NVIDIA driver under
+              Wayland. On other drivers with WebKitGTK 4.1 flicker, launch with
+              <code>WEBKIT_DISABLE_DMABUF_RENDERER=1 proofwrite</code> to bypass DMABUF compositing.
+            </li>
+            <li>
+              <strong>Typing and action sounds need GStreamer plugins.</strong> Install
+              <code>gst-plugins-base</code> and <code>gst-plugins-good</code> on Arch, or
+              <code>gstreamer1.0-plugins-base</code> and <code>gstreamer1.0-plugins-good</code> on
+              Debian and Ubuntu. Without them, Proofwrite stays silent and editing works normally.
+            </li>
+            <li>
+              <strong>The Linux menu bar starts hidden.</strong>
+              <span data-keys="linux">Press <kbd>F10</kbd> anytime to show or hide it.</span>
             </li>
           </ul>
         </section>
@@ -392,38 +408,12 @@ Overflow text.
 &lt;!-- proofwrite {"version":1,"html":"&lt;p&gt;# ...&lt;/p&gt;","groups":{...}} --&gt;</code></pre>
         </section>
 
-        <section class="docs-section" id="linux-tips">
-          <h2>Linux and Wayland notes</h2>
-          <p>
-            Omarchy and Hyprland theme sync and floating Settings work out of the box. See
-            <a href="#install-omarchy">Omarchy and Arch Linux installation</a> above for details.
-            These notes cover other Linux setups:
-          </p>
-          <ul>
-            <li>
-              <strong>Wayland and NVIDIA blank frames.</strong> Proofwrite automatically sets
-              <code>WEBKIT_DISABLE_DMABUF_RENDERER=1</code> when it detects an NVIDIA driver under
-              Wayland. On other drivers with WebKitGTK 4.1 flicker, launch with
-              <code>WEBKIT_DISABLE_DMABUF_RENDERER=1 proofwrite</code> to bypass DMABUF compositing.
-            </li>
-            <li>
-              <strong>Typing and action sounds need GStreamer plugins.</strong> Install
-              <code>gst-plugins-base</code> and <code>gst-plugins-good</code> on Arch, or
-              <code>gstreamer1.0-plugins-base</code> and <code>gstreamer1.0-plugins-good</code> on
-              Debian and Ubuntu. Without them, Proofwrite stays silent and editing works normally.
-            </li>
-            <li>
-              <strong>The Linux menu bar starts hidden.</strong> Press <kbd>F10</kbd> anytime to
-              show or hide it.
-            </li>
-          </ul>
-        </section>
-
         <section class="docs-section" id="uninstall">
           <h2>Uninstall</h2>
           <p>
             To free disk space from a downloaded offline model without uninstalling Proofwrite, open
-            Settings (<kbd>Cmd+,</kbd> or <kbd>Ctrl+,</kbd>), pick Built-in, and click Remove.
+            Settings (<kbd data-keys="macos">Cmd+,</kbd><span data-keys="both"> on macOS or </span><kbd data-keys="linux">Ctrl+,</kbd><span data-keys="both"> on Linux</span>),
+            pick Built-in, and click Remove.
           </p>
           <p>
             To remove Proofwrite along with downloaded offline models (2.7 GB to 5.7 GB), settings,
@@ -474,10 +464,11 @@ Overflow text.
 
           <h3>What is Proofwrite, and how does it relate to Jason Fried's Write_On?</h3>
           <p>
-            Proofwrite is a free, MIT-licensed Markdown editor for macOS, Omarchy, and Linux
-            inspired by Jason Fried's Write_On concept and built on Joey Simhon's open-source
-            <code>write-on-replica</code>. It is an independent project, not affiliated with
-            37signals.
+            Proofwrite is a free, <a href="https://github.com/presssedkey/proofwrite/blob/main/LICENSE" target="_blank" rel="noopener">MIT-licensed</a>
+            Markdown editor for macOS and Linux
+            inspired by <a href="https://x.com/jasonfried/status/2105403067793584590" target="_blank" rel="noopener">Jason Fried’s Write_On</a>
+            and built on <a href="https://github.com/joeysim/write-on-replica" target="_blank" rel="noopener">Joey Simhon’s <code>write-on-replica</code></a>.
+            It is an independent project, not affiliated with 37signals.
           </p>
 
           <h3>Does Proofwrite require an AI subscription or send drafts to a server?</h3>
@@ -493,31 +484,38 @@ Overflow text.
             of the file.
           </p>
 
-          <h3>Does Proofwrite work on Omarchy and Hyprland out of the box?</h3>
+          <h3 id="supported-platforms">Which operating systems does Proofwrite support?</h3>
           <p>
-            Yes. Prebuilt Arch packages and AUR support live Omarchy theme syncing and Hyprland
-            tiling automatically, with no window rules or config edits needed.
+            Proofwrite supports <a href="#install-macos">macOS 11 or later</a> on Apple Silicon
+            and Intel Macs, and <a href="#install-linux">Linux</a> on x86_64.
+            <a href="https://github.com/presssedkey/proofwrite/blob/main/CONTRIBUTING.md#windows-support">There’s no official Windows version.</a>
+          </p>
+          <p>
+            On Omarchy, install the prebuilt Arch package or get
+            <a href="#install-omarchy"><code>proofwrite-bin</code> from the AUR</a>.
+            Either way, Proofwrite follows theme changes live and tiles automatically in Hyprland.
+            You don’t need to add window rules or edit configuration files.
           </p>
         </section>
       </main>
     </div>
 
-    <footer class="site-footer">
+    <footer class="site-footer" id="footer">
       <div class="wrap">
         <div class="footer-inner">
-          <div><strong>Proofwrite</strong> · Guide</div>
-          <div class="footer-links">
+          <a class="footer-brand" href="../">
+            <img src="../assets/icon.svg" alt="" width="30" height="30" />
+            Proofwrite
+          </a>
+          <nav class="footer-links" aria-label="Footer">
             <a href="../">Home</a>
-            <a href="../#download">Download</a>
+            <a href="#shortcuts">Shortcuts</a>
             <a href="https://github.com/presssedkey/proofwrite" target="_blank" rel="noopener">Source</a>
-            <a href="https://github.com/presssedkey/proofwrite/issues" target="_blank" rel="noopener">Report an issue</a>
-          </div>
+            <a href="https://github.com/presssedkey/proofwrite/releases" target="_blank" rel="noopener">Releases</a>
+          </nav>
         </div>
         <p class="footer-note">
-          Independent open-source project, not affiliated with 37signals. Inspired by
-          <a href="https://x.com/jasonfried/status/2105403067793584590" target="_blank" rel="noopener">Jason Fried's Write_On</a>
-          and built on
-          <a href="https://github.com/joeysim/write-on-replica" target="_blank" rel="noopener">Joey Simhon's write-on-replica</a>.
+          Proofwrite is unaffiliated with 37signals. We’ll link to Jason Fried’s official Write_On when it ships.
         </p>
       </div>
     </footer>

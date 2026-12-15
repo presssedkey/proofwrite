@@ -1,6 +1,6 @@
 # Proofwrite
 
-> Free, open-source (MIT) Markdown desktop writing app for macOS, Omarchy, and Linux. Built with Tauri v2 as an independent desktop homage to Jason Fried's Write_On concept and Joey Simhon's write-on-replica.
+> Free, open-source (MIT) Markdown desktop writing app for macOS and Linux. Built with Tauri v2 as an independent desktop homage to Jason Fried's Write_On concept and Joey Simhon's write-on-replica.
 
 ## Overview
 
@@ -9,9 +9,10 @@ Proofwrite stores multiple versions of any word, sentence, or paragraph inside o
 ## Key facts
 
 - **Price and license.** Free ($0), MIT open source, with no account, cloud sync lock-in, or telemetry.
+- **Supported platforms.** macOS 11 or later and Linux (x86_64 and ARM64), including Omarchy. There is no official Windows version.
 - **macOS.** Signed and notarized Universal `.dmg` for Apple Silicon and Intel on macOS 11 Big Sur or later, plus Homebrew Cask (`brew install --cask presssedkey/tap/proofwrite`, which also installs the `proofwrite` CLI launcher).
-- **Omarchy and Arch Linux.** Prebuilt native `.pkg.tar.zst` via `curl -fsSL https://proofwrite.app/install.sh | sh` or AUR (`yay -S proofwrite-bin`). Syncs with the active Omarchy theme (`colors.toml` or `alacritty.toml`) by default, hides the GTK menu bar (`F10` toggles it), tiles down to 420px wide, and opens Settings as a fixed 450x450 floating window.
-- **Linux.** Native `.deb` (Debian and Ubuntu), `.rpm` (Fedora, RHEL, and openSUSE), and `.AppImage` (x86_64 and ARM64) via `curl -fsSL https://proofwrite.app/install.sh | sh` or GitHub Releases.
+- **Linux.** Run `curl -fsSL https://proofwrite.app/install.sh | sh` to detect the distribution, verify the SHA-256 checksum, and install the matching package (x86_64 and ARM64). Direct downloads include Debian/Ubuntu (`.deb`), Fedora/RHEL (`.rpm`), Arch/Omarchy (`.pkg.tar.zst`), and AppImage. Arch and Omarchy users can also install from the AUR with `yay -S proofwrite-bin`.
+- **Omarchy integration.** Syncs with the active Omarchy theme (`colors.toml` or `alacritty.toml`) by default, hides the GTK menu bar (`F10` toggles it), tiles down to 420px wide, and opens Settings as a fixed 450x450 floating window.
 - **File format.** Plain UTF-8 Markdown readable by any editor or Git diff. Overflow text and inline variant metadata sit in two trailing HTML comments (`<!-- overflow -->` and `<!-- proofwrite {...} -->`). Copy as HTML (`Ctrl+Shift+C` or `Cmd+Shift+C`) honors active trims.
 - **AI and offline models (optional).** Proof never rewrites prose. It offers 10%, 20%, 30%, and 50% reversible trim passes, typo fixes with confirmation, and 5 read-only editorial marks (weakest sentences, long sentences, convoluted sentences, off-tone words, hedges and filler). Includes one-click built-in private offline local models (Standard 2.7 GB and Thorough 5.7 GB, matched to machine RAM) plus 16 providers stored in macOS Keychain or Linux Secret Service (with `0600` file fallback):
   - Signed-in CLIs: Claude Code (`claude`), ChatGPT / Codex (`codex`), Antigravity (`agy`), Gemini CLI (`gemini`), Grok CLI (`grok`)
@@ -22,7 +23,7 @@ Proofwrite stores multiple versions of any word, sentence, or paragraph inside o
 ## Pages
 
 - [Homepage](https://proofwrite.app/): interactive workbench preview, feature overview, and OS-detecting downloads.
-- [Guide](https://proofwrite.app/guide/): manual covering writing workflows, Proof passes, built-in offline AI, all 16 AI providers, keyboard shortcuts, installation on macOS, Omarchy, and Linux, file format, troubleshooting, and uninstall steps.
-- [Linux and Omarchy installer script](https://proofwrite.app/install.sh): POSIX shell installer with distro detection and SHA-256 verification.
+- [Guide](https://proofwrite.app/guide/): manual covering writing workflows, Proof passes, built-in offline AI, all 16 AI providers, keyboard shortcuts, installation on macOS and Linux, file format, troubleshooting, and uninstall steps.
+- [Linux installer script](https://proofwrite.app/install.sh): POSIX shell installer with distro detection and SHA-256 verification.
 - [Source code](https://github.com/presssedkey/proofwrite): MIT-licensed Tauri v2 (Rust and vanilla ES modules) repository on GitHub.
-- [Releases](https://github.com/presssedkey/proofwrite/releases): signed macOS, Arch/Omarchy, and Linux release binaries with `SHA256SUMS.txt`.
+- [Releases](https://github.com/presssedkey/proofwrite/releases): signed macOS and Linux release binaries with `SHA256SUMS.txt`.
