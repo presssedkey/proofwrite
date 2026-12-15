@@ -58,8 +58,8 @@
   --sentence-dot: #c29abe;
   --paragraph-bar: rgba(200, 141, 108, 0.42);
   --paragraph-dot: #c88d6c;
-  --lab: #c81042;
-  --lab-soft: rgba(200, 16, 66, 0.18);
+  --proof: #c81042;
+  --proof-soft: rgba(200, 16, 66, 0.18);
   --hover: rgba(152, 168, 226, 0.12);
   --selection: rgba(var(--accent-rgb), 0.28);
 
@@ -404,8 +404,8 @@ kbd {
 }
 
 .chip-btn.proof-chip[aria-pressed="true"] {
-  background: var(--lab-soft);
-  border-color: var(--lab);
+  background: var(--proof-soft);
+  border-color: var(--proof);
   color: #ffdce5;
 }
 
@@ -562,7 +562,7 @@ kbd {
 
 .workbench-shell.is-proof .proof-dim {
   opacity: 0.34;
-  text-decoration: underline wavy var(--lab);
+  text-decoration: underline wavy var(--proof);
   text-underline-offset: 4px;
 }
 
@@ -680,7 +680,7 @@ kbd {
 
 .mark-cut {
   opacity: 0.36;
-  text-decoration: underline wavy var(--lab);
+  text-decoration: underline wavy var(--proof);
   text-underline-offset: 4px;
 }
 
