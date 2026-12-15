@@ -479,40 +479,49 @@ fn clean_present(value: Option<&str>) -> Option<String> {
     }
 }
 
-/// Queries the user's login shell once so GUI-launched desktop apps pick up exports
-/// and `PATH` from `~/.zshrc`, `~/.bash_profile`, `~/.bashrc`, etc. Gives up after 5s.
-fn read_login_shell() -> HashMap<String, String> {
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string());
-    let mut names: Vec<&str> = vec![
-        KEY_NAMES[1],
-        ADDRESS_NAMES[1],
-        KEY_NAMES[0],
-        ADDRESS_NAMES[0],
-        MODEL_NAMES[0],
-        FORMAT_NAMES[0],
-    ];
-    names.extend_from_slice(&EXTRA_SHELL_VARS);
-
-    let shell_name = PathBuf::from(&shell)
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("")
-        .to_string();
-    let guarded = matches!(shell_name.as_str(), "zsh" | "bash" | "sh" | "dash" | "ksh");
-    let script = names
+/// Builds the shell snippet used to extract allowlisted environment variables cleanly.
+pub fn build_shell_probe_script(shell_name: &str, names: &[&str]) -> String {
+    let is_fish = shell_name == "fish";
+    let guarded = matches!(shell_name, "zsh" | "bash" | "sh" | "dash" | "ksh");
+    names
         .iter()
         .map(|name| {
-            if guarded {
+            if is_fish {
+                format!(
+                    "if set -q {name}; set -l _pw (string join : -- ${name}); printf '\\036%s\\037%s\\036' {name} \"$_pw\"; end"
+                )
+            } else if guarded {
                 format!("printf '\\036%s\\037%s\\036' {name} \"${{{name}-}}\"")
             } else {
                 format!("printf '\\036%s\\037%s\\036' {name} \"${name}\"")
             }
         })
         .collect::<Vec<_>>()
-        .join("; ");
+        .join("; ")
+}
 
-    let Ok(mut child) = Command::new(&shell)
-        .args(["-l", "-i", "-c", &script])
+/// Overlays non-empty entries from `overlay` onto `base` so a timed-out interactive shell
+/// never discards values already loaded by the fast non-interactive login shell.
+pub fn merge_shell_vars(base: &mut HashMap<String, String>, overlay: HashMap<String, String>) {
+    for (k, v) in overlay {
+        if !v.trim().is_empty() {
+            base.insert(k, v);
+        }
+    }
+}
+
+fn run_shell_probe(
+    shell: &str,
+    args: &[&str],
+    names: &[&str],
+    timeout: Duration,
+) -> HashMap<String, String> {
+    let Ok(mut child) = Command::new(shell)
+        .args(args)
+        .env("TERM", "dumb")
+        .env("ZSH_TMUX_AUTOSTART", "false")
+        .env("DISABLE_AUTO_UPDATE", "true")
+        .env("POWERLEVEL9K_INSTANT_PROMPT", "off")
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .stdout(Stdio::piped())
@@ -532,7 +541,7 @@ fn read_login_shell() -> HashMap<String, String> {
         buf
     });
 
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + timeout;
     loop {
         match child.try_wait() {
             Ok(Some(_)) => break,
@@ -552,7 +561,48 @@ fn read_login_shell() -> HashMap<String, String> {
     }
 
     let bytes = reader.join().unwrap_or_default();
-    parse_shell_records(&String::from_utf8_lossy(&bytes), &names)
+    parse_shell_records(&String::from_utf8_lossy(&bytes), names)
+}
+
+/// Queries the user's login shell once so GUI-launched desktop apps pick up exports
+/// and `PATH` from `~/.zprofile`, `~/.zshrc`, `~/.bash_profile`, `~/.bashrc`, or
+/// `~/.config/fish/config.fish`. Runs a fast non-interactive login probe first so slow
+/// interactive shell configs never discard login-profile exports.
+fn read_login_shell() -> HashMap<String, String> {
+    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string());
+    let mut names: Vec<&str> = vec![
+        KEY_NAMES[1],
+        ADDRESS_NAMES[1],
+        KEY_NAMES[0],
+        ADDRESS_NAMES[0],
+        MODEL_NAMES[0],
+        FORMAT_NAMES[0],
+    ];
+    names.extend_from_slice(&EXTRA_SHELL_VARS);
+
+    let shell_name = PathBuf::from(&shell)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_string();
+    let script = build_shell_probe_script(&shell_name, &names);
+
+    let mut merged = run_shell_probe(&shell, &["-l", "-c", &script], &names, Duration::from_secs(2));
+
+    // zsh and bash users commonly export API keys and version-manager PATHs in ~/.zshrc
+    // or ~/.bashrc, which only run in interactive shells. Overlay them on top of the fast
+    // login-profile baseline without letting a slow interactive rc lose the baseline.
+    if matches!(shell_name.as_str(), "zsh" | "bash") {
+        let interactive = run_shell_probe(
+            &shell,
+            &["-l", "-i", "-c", &script],
+            &names,
+            Duration::from_secs(4),
+        );
+        merge_shell_vars(&mut merged, interactive);
+    }
+
+    merged
 }
 
 pub fn parse_shell_records(output: &str, allowed: &[&str]) -> HashMap<String, String> {
@@ -694,5 +744,34 @@ mod tests {
         assert_eq!(parsed.get("PROOFWRITE_API_KEY").map(String::as_str), Some("abc=123"));
         assert_eq!(parsed.get("PROOFWRITE_MODEL").map(String::as_str), Some("gpt-5"));
         assert!(!parsed.contains_key("OTHER"));
+    }
+
+    #[test]
+    fn builds_fish_colon_joined_and_posix_guarded_probe_scripts() {
+        let fish = build_shell_probe_script("fish", &["PATH", "OPENAI_API_KEY"]);
+        assert!(fish.contains("string join : -- $PATH"));
+        assert!(fish.contains("if set -q OPENAI_API_KEY"));
+        assert!(!fish.contains("${PATH-}"));
+
+        let zsh = build_shell_probe_script("zsh", &["PATH", "OPENAI_API_KEY"]);
+        assert!(zsh.contains("\"${PATH-}\""));
+        assert!(zsh.contains("\"${OPENAI_API_KEY-}\""));
+    }
+
+    #[test]
+    fn merges_interactive_shell_vars_without_clobbering_baseline_with_empties() {
+        let mut base = HashMap::new();
+        base.insert("PATH".into(), "/opt/homebrew/bin:/usr/bin".into());
+        base.insert("OPENAI_API_KEY".into(), "sk-login".into());
+
+        let mut overlay = HashMap::new();
+        overlay.insert("PATH".into(), "   ".into());
+        overlay.insert("OPENAI_API_KEY".into(), "sk-interactive".into());
+        overlay.insert("ANTHROPIC_API_KEY".into(), "sk-ant".into());
+
+        merge_shell_vars(&mut base, overlay);
+        assert_eq!(base.get("PATH").map(String::as_str), Some("/opt/homebrew/bin:/usr/bin"));
+        assert_eq!(base.get("OPENAI_API_KEY").map(String::as_str), Some("sk-interactive"));
+        assert_eq!(base.get("ANTHROPIC_API_KEY").map(String::as_str), Some("sk-ant"));
     }
 }
