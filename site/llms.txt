@@ -9,9 +9,9 @@ Proofwrite stores multiple versions of any word, sentence, or paragraph inside o
 ## Key facts
 
 - **Price and license.** Free ($0), MIT open source, with no account, cloud sync lock-in, or telemetry.
-- **macOS.** Signed and notarized Universal `.dmg` for Apple Silicon and Intel on macOS 11 Big Sur or later, plus Homebrew Cask (`brew install --cask presssedkey/tap/proofwrite`).
+- **macOS.** Signed and notarized Universal `.dmg` for Apple Silicon and Intel on macOS 11 Big Sur or later, plus Homebrew Cask (`brew install --cask presssedkey/tap/proofwrite`, which also installs the `proofwrite` CLI launcher).
 - **Omarchy and Arch Linux.** Prebuilt native `.pkg.tar.zst` via `curl -fsSL https://proofwrite.app/install.sh | sh` or AUR (`yay -S proofwrite-bin`). Syncs with the active Omarchy theme (`colors.toml` or `alacritty.toml`) by default, hides the GTK menu bar (`F10` toggles it), tiles down to 420px wide, and opens Settings as a fixed 450x450 floating window.
-- **Linux.** Native `.deb` (Debian and Ubuntu), `.rpm` (Fedora, RHEL, and openSUSE), and `.AppImage` (x86_64) via `curl -fsSL https://proofwrite.app/install.sh | sh` or GitHub Releases.
+- **Linux.** Native `.deb` (Debian and Ubuntu), `.rpm` (Fedora, RHEL, and openSUSE), and `.AppImage` (x86_64 and ARM64) via `curl -fsSL https://proofwrite.app/install.sh | sh` or GitHub Releases.
 - **File format.** Plain UTF-8 Markdown readable by any editor or Git diff. Overflow text and inline variant metadata sit in two trailing HTML comments (`<!-- overflow -->` and `<!-- proofwrite {...} -->`). Copy as HTML (`Ctrl+Shift+C` or `Cmd+Shift+C`) honors active trims.
 - **AI and offline models (optional).** Proof never rewrites prose. It offers 10%, 20%, 30%, and 50% reversible trim passes, typo fixes with confirmation, and 5 read-only editorial marks (weakest sentences, long sentences, convoluted sentences, off-tone words, hedges and filler). Includes one-click built-in private offline local models (Standard 2.7 GB and Thorough 5.7 GB, matched to machine RAM) plus 16 providers stored in macOS Keychain or Linux Secret Service (with `0600` file fallback):
   - Signed-in CLIs: Claude Code (`claude`), ChatGPT / Codex (`codex`), Antigravity (`agy`), Gemini CLI (`gemini`), Grok CLI (`grok`)

@@ -299,6 +299,10 @@
             <code id="doc-brew">brew install --cask presssedkey/tap/proofwrite</code>
             <button class="copy-btn" type="button" data-copy="doc-brew">Copy</button>
           </div>
+          <p>
+            The Homebrew Cask also installs a <code>proofwrite</code> terminal launcher so you can
+            open files with <code>proofwrite draft.md</code>.
+          </p>
         </section>
 
         <section class="docs-section" id="install-omarchy">
@@ -397,9 +401,10 @@ Overflow text.
           </p>
           <ul>
             <li>
-              <strong>Wayland and NVIDIA blank frames.</strong> Some drivers hit a WebKitGTK 4.1
-              DMABUF bug that causes blank frames or flicker. Launch with
-              <code>WEBKIT_DISABLE_DMABUF_RENDERER=1 proofwrite</code> to bypass it.
+              <strong>Wayland and NVIDIA blank frames.</strong> Proofwrite automatically sets
+              <code>WEBKIT_DISABLE_DMABUF_RENDERER=1</code> when it detects an NVIDIA driver under
+              Wayland. On other drivers with WebKitGTK 4.1 flicker, launch with
+              <code>WEBKIT_DISABLE_DMABUF_RENDERER=1 proofwrite</code> to bypass DMABUF compositing.
             </li>
             <li>
               <strong>Typing and action sounds need GStreamer plugins.</strong> Install
