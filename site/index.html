@@ -3,35 +3,93 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Proofwrite — A quiet writing workbench for macOS, Omarchy &amp; Linux</title>
+    <title>Markdown Writing App for macOS &amp; Linux | Proofwrite</title>
     <meta
       name="description"
-      content="Distraction-free Markdown desktop editor with inline word, sentence, and paragraph alternatives, ghosted drafts, overflow scratchpad, and AI Proof passes that never rewrite."
+      content="Free open-source Markdown writing app for macOS, Omarchy, and Linux. Keep inline versions, ghosted lines, and AI Proof passes that never rewrite your prose."
     />
+    <meta name="theme-color" content="#050a1c" />
+    <link rel="canonical" href="https://proofwrite.app/" />
+    <link rel="alternate" type="text/plain" href="https://proofwrite.app/llms.txt" title="LLM Context" />
+    <meta property="og:site_name" content="Proofwrite" />
     <meta property="og:title" content="Proofwrite — Write it more than one way" />
     <meta
       property="og:description"
-      content="A calm desktop writing studio for macOS, Omarchy, and Linux. Keep every version in one plain Markdown file."
+      content="Free open-source Markdown writing app for macOS, Omarchy, and Linux. Keep inline word, sentence, and paragraph versions plus AI Proof passes that never rewrite."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://proofwrite.app/" />
+    <meta property="og:image" content="https://proofwrite.app/assets/og-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Proofwrite — Write it more than one way. A quiet Markdown writing workbench for macOS, Omarchy, and Linux." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Proofwrite — Write it more than one way" />
+    <meta
+      name="twitter:description"
+      content="Free open-source Markdown writing app for macOS, Omarchy, and Linux. Keep inline versions, ghosted lines, and AI Proof passes that never rewrite."
+    />
+    <meta name="twitter:image" content="https://proofwrite.app/assets/og-card.png" />
+    <meta name="twitter:image:alt" content="Proofwrite — Write it more than one way." />
     <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+    <link rel="preload" as="font" type="font/woff2" href="assets/fonts/IBMPlexMono-Regular.woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://proofwrite.app/#website",
+            "name": "Proofwrite",
+            "url": "https://proofwrite.app/",
+            "description": "Free, open-source Markdown desktop writing workbench for macOS, Omarchy, and Linux."
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://proofwrite.app/#software",
+            "name": "Proofwrite",
+            "url": "https://proofwrite.app/",
+            "description": "Free, open-source Markdown desktop writing app for macOS, Omarchy, and Linux with inline word, sentence, and paragraph alternatives, ghosted lines, Overflow scratchpad, and AI Proof passes that never rewrite.",
+            "applicationCategory": "ProductivityApplication",
+            "applicationSubCategory": "Markdown Editor",
+            "operatingSystem": ["macOS 11+", "Linux", "Omarchy", "Arch Linux"],
+            "softwareVersion": "0.1.0",
+            "isAccessibleForFree": true,
+            "license": "https://github.com/presssedkey/proofwrite/blob/main/LICENSE",
+            "downloadUrl": "https://github.com/presssedkey/proofwrite/releases/latest",
+            "codeRepository": "https://github.com/presssedkey/proofwrite",
+            "image": "https://proofwrite.app/assets/og-card.png",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "featureList": [
+              "Inline word, sentence, and paragraph alternatives",
+              "Reversible ghosted lines and Overflow scratchpad",
+              "AI Proof trim passes (~10% to 50%), typo checks, and 5 editorial marks that never rewrite",
+              "Plain UTF-8 Markdown file format with HTML comment metadata",
+              "16 optional AI providers plus built-in one-click offline local models (Standard 2.7 GB / Thorough 5.7 GB), local CLI subscriptions, OpenRouter OAuth, API keys, Ollama, and LM Studio",
+              "Live Omarchy theme sync and Copy as HTML"
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <header class="site-header">
       <div class="wrap header-inner">
         <a class="brand" href="./">
-          <img src="assets/icon.svg" alt="" width="30" height="30" />
+          <img src="assets/icon.svg" alt="" width="44" height="44" />
           <span>Proofwrite</span>
-          <span class="brand-version" data-release-version>v0.1.0</span>
         </a>
         <nav class="site-nav" aria-label="Primary">
-          <a href="#features">Features</a>
-          <a href="#providers">AI &amp; Privacy</a>
-          <a href="docs/">Docs</a>
-          <a href="https://github.com/presssedkey/proofwrite" target="_blank" rel="noopener">GitHub</a>
+          <a href="guide/">Guide</a>
+          <a href="https://github.com/presssedkey/proofwrite" target="_blank" rel="noopener">Source</a>
           <a class="nav-cta" href="#download">Download</a>
         </nav>
       </div>
@@ -42,30 +100,26 @@
         <div class="wrap">
           <div class="hero-head">
             <p class="eyebrow">
-              <span class="dot" aria-hidden="true"></span>
-              <span>Native Tauri v2 desktop app · macOS, Omarchy &amp; Linux · MIT</span>
+              An homage to
+              <a href="https://x.com/jasonfried/status/2105403067793584590" target="_blank" rel="noopener">Jason Fried's Write_On design &amp; concept</a>,
+              built on
+              <a href="https://github.com/joeysim/write-on-replica" target="_blank" rel="noopener">Joey Simhon's write-on-replica</a>.
             </p>
             <h1>
               Write it <span class="hand-accent">more than one way.</span>
             </h1>
             <p class="hero-sub">
-              Most editors only keep the last thing you typed. Proofwrite keeps your alternate words,
-              sentences, and paragraphs right inside one plain Markdown file—so you can try a line
-              three ways and read each one in place.
+              Writing is rewriting. Every other editor makes you delete version A just to try
+              version B. Proofwrite is a free, open-source Markdown writing app for macOS, Omarchy,
+              and Linux that keeps two or five versions right on the page—so you can hear which one
+              rings true.
             </p>
             <div class="hero-actions">
-              <a class="btn btn-primary" href="#download" data-hero-primary>Download Proofwrite</a>
-              <a class="btn" href="docs/">Read the docs</a>
+              <a class="btn btn-primary btn-lg" href="#download" data-hero-primary>Download Proofwrite</a>
+              <p class="hero-meta" data-hero-meta>
+                Free &amp; open source · macOS, Omarchy &amp; Linux
+              </p>
             </div>
-            <p class="hero-meta" data-hero-meta>
-              Signed &amp; notarized for macOS · Native packages for Omarchy / Arch, Debian, Fedora &amp; AppImage
-            </p>
-            <p class="hero-credit">
-              An open-source macOS &amp; Linux homage to
-              <a href="https://x.com/jasonfried/status/2105403067793584590" target="_blank" rel="noopener">Jason Fried's Write_On design &amp; concept</a>,
-              built on
-              <a href="https://github.com/joeysim/write-on-replica" target="_blank" rel="noopener">Joey Simhon's write-on-replica</a>.
-            </p>
           </div>
 
           <div class="workbench-shell" data-workbench>
@@ -73,7 +127,7 @@
               <div class="window-dots" aria-hidden="true">
                 <span></span><span></span><span></span>
               </div>
-              <span data-demo-words>88 words</span>
+              <span data-demo-words>92 words</span>
               <div class="workbench-controls">
                 <button
                   class="chip-btn proof-chip"
@@ -108,40 +162,40 @@
                     role="button"
                     aria-label="Cycle title alternatives"
                   >
-                    <span data-text>Write it more than one way</span>
+                    <span data-text>Why short notes take longer</span>
                     <span class="demo-dots" aria-hidden="true"></span>
                   </span>
                 </p>
 
                 <p>
-                  Most writing tools keep the last thing you typed. This one
+                  The first draft is just thinking out loud. You don't know what you
                   <span
                     class="demo-variant"
-                    data-group="keeps"
+                    data-group="actually"
                     data-scope="word"
                     tabindex="0"
                     role="button"
                     aria-label="Cycle word alternatives"
                   >
-                    <span data-text>keeps</span>
-                    <span class="demo-dots" aria-hidden="true"></span>
-                  </span>
-                  the others too, so you can try a word, a sentence or a whole paragraph
-                  <span class="proof-dim">a few different ways</span> and read each one in place.
-                  Think of it as a
-                  <span
-                    class="demo-variant"
-                    data-group="workbench"
-                    data-scope="word"
-                    tabindex="0"
-                    role="button"
-                    aria-label="Cycle word alternatives including AI suggestion"
-                  >
-                    <span data-text>workbench</span>
+                    <span data-text>actually</span>
                     <span class="ai-pill" hidden>AI</span>
                     <span class="demo-dots" aria-hidden="true"></span>
                   </span>
-                  for sentences.
+                  mean until you see it sitting on the page,
+                  <span class="proof-dim">taking up way more room than it deserves and</span>
+                  wearing twice as many words as it needs. Most tools treat every cut like a
+                  <span
+                    class="demo-variant"
+                    data-group="verdict"
+                    data-scope="word"
+                    tabindex="0"
+                    role="button"
+                    aria-label="Cycle word alternatives"
+                  >
+                    <span data-text>verdict</span>
+                    <span class="ai-pill" hidden>AI</span>
+                    <span class="demo-dots" aria-hidden="true"></span>
+                  </span>—delete a line and it's gone.
                 </p>
 
                 <p
@@ -153,30 +207,33 @@
                   aria-label="Cycle paragraph alternatives"
                 >
                   <span data-text>
-                    Not sure a line belongs? Ghost it. It stays where it is, dimmed, until you
-                    revive it or cut it. Anything you want nearby lives in Overflow.
+                    A better draft comes from hearing two versions back to back. Keep the rougher
+                    line beside the sharper one, read them both in the flow of the piece, and let
+                    your ear break the tie.
                   </span>
                   <span class="demo-dots" aria-hidden="true"></span>
                 </p>
 
                 <p>
-                  When a draft runs long, open Proof. It reads the page and dims what could go.
+                  When a paragraph feels heavy,
+                  <span class="proof-dim">you don't need a robot to rewrite the whole thing for you—</span>just
+                  dim what might be extra.
                   <span
                     class="demo-ghost"
                     data-demo-ghost
                     title="Click to revive or ghost this line"
                   >
-                    You decide what actually goes.
+                    Even a favorite line can wait in the margins for a minute.
                   </span>
                   <span
                     class="demo-variant"
-                    data-group="never"
+                    data-group="closing"
                     data-scope="sentence"
                     tabindex="0"
                     role="button"
-                    aria-label="Cycle sentence alternatives"
+                    aria-label="Cycle closing sentence alternatives"
                   >
-                    <span data-text>It never rewrites.</span>
+                    <span data-text>The final cut is still yours.</span>
                     <span class="demo-dots" aria-hidden="true"></span>
                   </span>
                 </p>
@@ -185,410 +242,307 @@
               <div class="workbench-overflow" data-demo-overflow hidden>
                 <p class="overflow-label">Overflow</p>
                 <p class="overflow-lines">
-                  Spare lines wait here.<br />
-                  An opening that did not make it: every sentence is a choice you made once and can
-                  make again.
+                  A line I liked too much to delete: clarity is what's left after the cleverness is gone.<br />
+                  Possible closing: write messy, cut calm.
                 </p>
               </div>
             </div>
 
             <div class="workbench-hint">
-              <span>Interactive preview: click any underlined text (or hover &amp; press ← / →) to cycle alternatives.</span>
-              <span>Click the dimmed line to revive · Toggle PROOF or Overflow above.</span>
+              <span>Click underlined text (or hover + ← →) to flip versions · Click the dimmed line to revive · Try PROOF or Overflow.</span>
             </div>
           </div>
         </div>
       </section>
 
-      <section class="section" id="download">
-        <div class="wrap">
-          <div class="section-head">
-            <p class="section-kicker">Install in seconds</p>
-            <h2>Download Proofwrite</h2>
+      <article class="essay">
+        <section class="chapter">
+          <div class="prose">
+            <p class="chapter-kicker">Try it in place</p>
+            <h2>Keep the sentence you almost deleted.</h2>
             <p>
-              Every release is built automatically on GitHub Actions and served from GitHub's
-              global CDN with SHA-256 verification.
+              Good writing rarely arrives in one shot. You try a sharper verb, rewrite an opening
+              three ways, or rework a whole paragraph—only to wonder five minutes later if the first
+              version had more life in it.
+            </p>
+            <p>
+              In Proofwrite, any <strong>word</strong>, <strong>sentence</strong>, or
+              <strong>paragraph</strong> can hold multiple versions right where it sits. Hover over
+              the line and tap an arrow key to hear each take in context—no
+              <code>draft-v3-final.md</code>, no copying into scratch docs.
+            </p>
+            <div class="specimen">
+              Most tools treat every cut like a <span class="mark-word">verdict</span>—delete a line
+              and it's gone. <span class="mark-sentence">The final cut is still yours.</span>
+              <span class="specimen-note">solid underline for a word · dashed for a sentence · bar in the margin for a paragraph</span>
+            </div>
+            <p>
+              Start typing and every edge control fades out of sight. Click the word count and every
+              mark disappears too—just your words in a quiet room.
             </p>
           </div>
+        </section>
 
-          <div class="download-card">
-            <div class="os-tabs" role="tablist" aria-label="Operating system">
-              <button
-                class="os-tab"
-                type="button"
-                role="tab"
-                id="tab-macos"
-                aria-controls="panel-macos"
-                aria-selected="true"
-                data-os="macos"
-              >
-                macOS
-              </button>
-              <button
-                class="os-tab"
-                type="button"
-                role="tab"
-                id="tab-omarchy"
-                aria-controls="panel-omarchy"
-                aria-selected="false"
-                data-os="omarchy"
-              >
-                Omarchy / Arch
-              </button>
-              <button
-                class="os-tab"
-                type="button"
-                role="tab"
-                id="tab-linux"
-                aria-controls="panel-linux"
-                aria-selected="false"
-                data-os="linux"
-              >
-                Linux
-              </button>
-            </div>
-
-            <!-- macOS -->
-            <div
-              class="os-panel"
-              id="panel-macos"
-              role="tabpanel"
-              aria-labelledby="tab-macos"
-              data-os-panel="macos"
-            >
-              <div class="os-panel-grid">
-                <div>
-                  <h3>macOS Universal (.dmg)</h3>
-                  <p class="lead">
-                    One signed and notarized Universal disk image for Apple Silicon (M1–M4) and
-                    Intel Macs. Requires macOS 11 Big Sur or later.
-                  </p>
-                  <div class="download-actions">
-                    <a
-                      class="btn btn-primary"
-                      href="https://github.com/presssedkey/proofwrite/releases/latest"
-                      data-download="macos-dmg"
-                    >
-                      Download Universal .dmg
-                    </a>
-                    <a class="btn" href="docs/#install-macos">macOS install guide</a>
-                  </div>
-                  <p class="asset-meta" data-meta="macos-dmg">
-                    Apple Silicon &amp; Intel · Drag Proofwrite.app to Applications
-                  </p>
-                </div>
-
-                <div class="install-box">
-                  <h4>Or install with Homebrew</h4>
-                  <p>Updates cleanly alongside the rest of your macOS apps:</p>
-                  <div class="cmd-box">
-                    <code id="cmd-brew">brew install --cask presssedkey/tap/proofwrite</code>
-                    <button class="copy-btn" type="button" data-copy="cmd-brew">Copy</button>
-                  </div>
-                  <p>
-                    Registers <code>.md</code>, <code>.markdown</code>, and <code>.txt</code> file
-                    associations and stores API keys in macOS Keychain.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Omarchy / Arch -->
-            <div
-              class="os-panel"
-              id="panel-omarchy"
-              role="tabpanel"
-              aria-labelledby="tab-omarchy"
-              data-os-panel="omarchy"
-              hidden
-            >
-              <div class="os-panel-grid">
-                <div>
-                  <h3>Omarchy &amp; Arch Linux</h3>
-                  <p class="lead">
-                    Install the prebuilt native Arch package (<code>.pkg.tar.zst</code>) with one
-                    command—verified against SHA-256 checksums, no Rust compile needed.
-                  </p>
-                  <div class="cmd-box">
-                    <code id="cmd-omarchy">curl -fsSL https://proofwrite.app/install.sh | sh</code>
-                    <button class="copy-btn" type="button" data-copy="cmd-omarchy">Copy</button>
-                  </div>
-                  <div class="download-actions">
-                    <a
-                      class="btn btn-primary"
-                      href="https://github.com/presssedkey/proofwrite/releases/latest"
-                      data-download="arch-pkg"
-                    >
-                      Download .pkg.tar.zst
-                    </a>
-                    <a class="btn" href="docs/#install-omarchy">Omarchy &amp; Hyprland docs</a>
-                  </div>
-                  <p class="asset-meta" data-meta="arch-pkg">
-                    x86_64 native Arch package · installs binary, desktop file &amp; icons via pacman
-                  </p>
-                </div>
-
-                <div class="install-box">
-                  <h4>AUR &amp; Omarchy integration</h4>
-                  <p>Or install directly from AUR once published:</p>
-                  <div class="cmd-box">
-                    <code id="cmd-aur">yay -S proofwrite-bin</code>
-                    <button class="copy-btn" type="button" data-copy="cmd-aur">Copy</button>
-                  </div>
-                  <p>
-                    Built for Omarchy / Hyprland out of the box: follows your active Omarchy theme
-                    live (toggle off in Settings for the midnight palette), hides the GTK menu bar
-                    (<kbd>F10</kbd> toggles it), tiles down to <code>420px</code>, and opens
-                    Settings as a fixed-size floating window.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Linux -->
-            <div
-              class="os-panel"
-              id="panel-linux"
-              role="tabpanel"
-              aria-labelledby="tab-linux"
-              data-os-panel="linux"
-              hidden
-            >
-              <div class="os-panel-grid">
-                <div>
-                  <h3>Linux (One-Line Auto-Installer)</h3>
-                  <p class="lead">
-                    Detects Debian/Ubuntu, Fedora/RHEL, Arch/Omarchy, or falls back to AppImage +
-                    desktop launcher—with SHA-256 checksum verification.
-                  </p>
-                  <div class="cmd-box">
-                    <code id="cmd-linux">curl -fsSL https://proofwrite.app/install.sh | sh</code>
-                    <button class="copy-btn" type="button" data-copy="cmd-linux">Copy</button>
-                  </div>
-
-                  <div class="distro-list">
-                    <a
-                      class="distro-btn"
-                      href="https://github.com/presssedkey/proofwrite/releases/latest"
-                      data-download="linux-deb"
-                    >
-                      <strong>Debian / Ubuntu</strong>
-                      <span data-meta="linux-deb">.deb (amd64)</span>
-                    </a>
-                    <a
-                      class="distro-btn"
-                      href="https://github.com/presssedkey/proofwrite/releases/latest"
-                      data-download="linux-rpm"
-                    >
-                      <strong>Fedora / RHEL</strong>
-                      <span data-meta="linux-rpm">.rpm (x86_64)</span>
-                    </a>
-                    <a
-                      class="distro-btn"
-                      href="https://github.com/presssedkey/proofwrite/releases/latest"
-                      data-download="linux-appimage"
-                    >
-                      <strong>Universal</strong>
-                      <span data-meta="linux-appimage">.AppImage (x86_64)</span>
-                    </a>
-                  </div>
-                </div>
-
-                <div class="install-box">
-                  <h4>Wayland &amp; Keyring ready</h4>
-                  <p>
-                    Uses your desktop's Secret Service keyring (GNOME Keyring / KWallet) when
-                    available, and automatically falls back to a <code>0600</code>-permissioned
-                    local file on minimal window managers.
-                  </p>
-                  <p>
-                    See <a href="docs/#linux-tips">Linux &amp; Wayland notes</a> if you run NVIDIA
-                    drivers with WebKitGTK 4.1.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div class="release-status">
-              <span data-release-status>Checking latest release on GitHub…</span>
-              <span>
-                <a href="https://github.com/presssedkey/proofwrite/releases" target="_blank" rel="noopener" data-release-notes>
-                  Release notes
-                </a>
-                ·
-                <a href="https://github.com/presssedkey/proofwrite/releases" target="_blank" rel="noopener" data-checksums-link>
-                  SHA256SUMS.txt
-                </a>
-              </span>
-            </div>
-          </div>
-
-          <details class="all-assets">
-            <summary>Show all downloadable release files</summary>
-            <table class="asset-table">
-              <thead>
-                <tr>
-                  <th>File</th>
-                  <th>Target</th>
-                  <th>Size</th>
-                </tr>
-              </thead>
-              <tbody data-asset-rows>
-                <tr>
-                  <td colspan="3">Loading release files…</td>
-                </tr>
-              </tbody>
-            </table>
-          </details>
-        </div>
-      </section>
-
-      <section class="section" id="features">
-        <div class="wrap">
-          <div class="section-head">
-            <p class="section-kicker">Small by design</p>
-            <h2>A workbench for sentences, not a workspace for everything</h2>
+        <section class="chapter">
+          <div class="prose">
+            <p class="chapter-kicker is-paragraph">Dim, don't delete</p>
+            <h2>Ghost what you're not sure about.</h2>
             <p>
-              Completely inspired by
-              <a href="https://x.com/jasonfried/status/2105403067793584590" target="_blank" rel="noopener">Jason Fried's Write_On design and concept</a>
-              and built natively with Tauri v2 on top of
-              <a href="https://github.com/joeysim/write-on-replica" target="_blank" rel="noopener">Joey Simhon's open-source editor</a>.
-              No plugins, no cloud sync lock-in, no clutter.
+              The hardest part of editing is cutting a line you still half-love. So don't cut it
+              yet—<strong>ghost</strong> it. It fades out of your reading rhythm and drops from the
+              word count, but stays right where you wrote it until you revive it or let it go.
+            </p>
+            <div class="specimen is-ghost">
+              Just dim what might be extra.
+              <span class="mark-ghost">Even a favorite line can wait in the margins for a minute.</span>
+              The final cut is still yours.
+              <span class="specimen-note">out of the way, never out of reach</span>
+            </div>
+            <p>
+              And for lines you want nearby but not in the draft, slide open
+              <strong>Overflow</strong>—a quiet side drawer for stray openings, quotes, and half-baked
+              thoughts you can drag back onto the page whenever they fit.
             </p>
           </div>
+        </section>
 
-          <div class="feature-grid">
-            <article class="feature-card">
-              <p class="feature-tag">Word · Sentence · Paragraph</p>
-              <h3>Inline alternatives</h3>
-              <p>
-                Write two or five versions of a word, sentence, or whole paragraph. Rest the
-                pointer on underlined text and tap <kbd>←</kbd> <kbd>→</kbd> to compare each version
-                in context. Type <code>??</code> in the panel to ask your AI for fresh options.
-              </p>
-            </article>
-
-            <article class="feature-card tag-sentence">
-              <p class="feature-tag">Dim, don't delete</p>
-              <h3>Ghosted lines</h3>
-              <p>
-                Unsure if a line pulls its weight? Select it and press <kbd>Ctrl+/</kbd> to ghost
-                it. It fades out of your reading flow and word count, but stays right where you left
-                it until you revive or cut it.
-              </p>
-            </article>
-
-            <article class="feature-card tag-paragraph">
-              <p class="feature-tag">Keep the scraps nearby</p>
-              <h3>Overflow scratchpad</h3>
-              <p>
-                Stash cut sentences with <kbd>Ctrl+Shift+X</kbd> or open the Overflow drawer with
-                <kbd>Ctrl+Shift+D</kbd>. Drag lines back onto the page or press
-                <kbd>Ctrl+Return</kbd> when a spare thought finally fits.
-              </p>
-            </article>
-
-            <article class="feature-card tag-proof">
-              <p class="feature-tag">Editorial passes</p>
-              <h3>Proof never rewrites</h3>
-              <p>
-                Run a ~10%, 20%, 30%, or 50% trim pass to see what could be cut, hunt typos, or mark
-                weak, long, convoluted, off-tone, and filler phrasing. Every cut is proposed as a
-                reversible ghost—you keep final say over every word.
-              </p>
-            </article>
-
-            <article class="feature-card">
-              <p class="feature-tag">Read &amp; Source</p>
-              <h3>Quiet when you read</h3>
-              <p>
-                Press <kbd>Ctrl+Shift+R</kbd> (or click the word count) to hide every mark and read
-                pure prose. Inspect clean Markdown, raw saved file, or readable view anytime with
-                <kbd>Ctrl+U</kbd>.
-              </p>
-            </article>
-
-            <article class="feature-card tag-sentence">
-              <p class="feature-tag">Native desktop files</p>
-              <h3>Local-first, atomic saves</h3>
-              <p>
-                Native Open / Save dialogs, OS file associations for <code>.md</code> and
-                <code>.txt</code>, symlink-preserving atomic writes, external-edit conflict
-                detection, recent files menu, and crash-recovery drafts.
-              </p>
-            </article>
+        <section class="chapter" id="ai">
+          <div class="prose">
+            <p class="chapter-kicker is-proof">AI, on a leash</p>
+            <h2>An editor that points, never rewrites.</h2>
+            <p>
+              Most AI writing tools want to take the pen out of your hand and hand back smoothed-out,
+              nobody-wrote-this prose. Proofwrite draws a hard line: <strong>AI never rewrites.</strong>
+            </p>
+            <ul class="quiet-list">
+              <li>
+                <strong>Trim passes (~10% to 50%)</strong> read your draft and dim what could go.
+                Click any faded line to keep it.
+              </li>
+              <li>
+                <strong>Editorial marks</strong> flag weak, long, tangled, off-tone, or padded
+                sentences without changing a letter.
+              </li>
+              <li>
+                <strong>Typo checks</strong> show every slip and ask before fixing anything.
+              </li>
+              <li>
+                <strong>Stuck on a word?</strong> Type <code>??</code> in the side panel for a few
+                options—clearly marked so you always know what's yours.
+              </li>
+            </ul>
+            <div class="specimen is-proof">
+              You don't know what you actually mean until you see it sitting on the page,
+              <span class="mark-cut">taking up way more room than it deserves and</span>
+              wearing twice as many words as it needs.
+              <span class="specimen-note">proposed cuts fade as reversible ghosts—you decide what goes</span>
+            </div>
+            <p>
+              AI is optional. Use the <strong>built-in offline model</strong> in one click, or bring
+              whatever subscription, API key, or local server you already use—Claude, ChatGPT,
+              Gemini, OpenRouter, Ollama, and more. Your keys stay on your machine and never touch
+              our servers.
+              <a href="guide/#ai">See built-in offline AI &amp; all 16 providers in the Guide →</a>
+            </p>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section class="section" id="providers">
-        <div class="wrap">
-          <div class="split">
-            <div>
-              <div class="section-head">
-                <p class="section-kicker">Plain text forever</p>
-                <h2>One plain Markdown file</h2>
-                <p>
-                  Every other editor can read your finished draft cleanly. Your Overflow scratchpad
-                  and alternative versions live inside two standard HTML comments at the bottom of
-                  the file.
-                </p>
+        <section class="chapter">
+          <div class="prose">
+            <p class="chapter-kicker is-sentence">Yours forever</p>
+            <h2>One plain Markdown file on your machine.</h2>
+            <p>
+              No account. No cloud lock-in. No proprietary database. Your piece saves as a plain
+              <code>.md</code> file you can open in any editor, commit to Git, or read ten years
+              from now. Your Overflow and alternate takes sit inside two HTML comments at the
+              bottom—and when you're ready to publish, copy clean HTML with your active cuts already
+              applied.
+            </p>
+            <div class="code-card">
+              <div class="code-card-head">
+                <span>short-notes.md</span>
+                <span>Plain Markdown</span>
               </div>
-              <div class="code-card">
-                <div class="code-card-head">
-                  <span>essay.md</span>
-                  <span>UTF-8 · Plain Markdown</span>
-                </div>
-                <pre><code># Write it more than one way
+              <pre><code># Why short notes take longer
 
-Most writing tools keep the last thing you typed.
-This one keeps the others too.
+The first draft is just thinking out loud. You don't know what
+you actually mean until you see it sitting on the page.
 
 <span class="code-comment">&lt;!-- overflow --&gt;</span>
 
-Spare lines wait here.
+Possible closing: write messy, cut calm.
 
 <span class="code-comment">&lt;!-- proofwrite {"version":1,"groups":{...}} --&gt;</span></code></pre>
+            </div>
+          </div>
+        </section>
+      </article>
+
+      <section class="download-section" id="download">
+        <div class="prose">
+          <div class="download-intro">
+            <p class="chapter-kicker">Free &amp; open source</p>
+            <h2>Start writing.</h2>
+            <p>Small, fast, native desktop app. Pick your machine.</p>
+          </div>
+
+          <div class="os-switcher" role="tablist" aria-label="Operating system">
+            <button
+              class="os-tab"
+              type="button"
+              role="tab"
+              id="tab-macos"
+              aria-controls="panel-macos"
+              aria-selected="true"
+              data-os="macos"
+            >
+              macOS
+            </button>
+            <button
+              class="os-tab"
+              type="button"
+              role="tab"
+              id="tab-omarchy"
+              aria-controls="panel-omarchy"
+              aria-selected="false"
+              data-os="omarchy"
+            >
+              Omarchy / Arch
+            </button>
+            <button
+              class="os-tab"
+              type="button"
+              role="tab"
+              id="tab-linux"
+              aria-controls="panel-linux"
+              aria-selected="false"
+              data-os="linux"
+            >
+              Linux
+            </button>
+          </div>
+
+          <!-- macOS -->
+          <div
+            class="os-panel"
+            id="panel-macos"
+            role="tabpanel"
+            aria-labelledby="tab-macos"
+            data-os-panel="macos"
+          >
+            <div class="os-primary">
+              <p class="lead">
+                Signed and notarized for Apple Silicon &amp; Intel. Drag Proofwrite to Applications
+                and open any <code>.md</code> or <code>.txt</code> file.
+              </p>
+              <a
+                class="btn btn-primary btn-lg"
+                href="https://github.com/presssedkey/proofwrite/releases/latest"
+                data-download="macos-dmg"
+              >
+                Download for macOS (.dmg)
+              </a>
+              <p class="asset-meta" data-meta="macos-dmg">macOS 11 Big Sur or later</p>
+            </div>
+            <div class="os-secondary">
+              <p class="os-secondary-label">Or install with Homebrew:</p>
+              <div class="cmd-box">
+                <code id="cmd-brew">brew install --cask presssedkey/tap/proofwrite</code>
+                <button class="copy-btn" type="button" data-copy="cmd-brew">Copy</button>
               </div>
             </div>
+          </div>
 
-            <div>
-              <div class="section-head">
-                <p class="section-kicker">Bring your own AI</p>
-                <h2>Use the subscription or model you already pay for</h2>
-                <p>
-                  AI is completely optional. When you want <code>??</code> alternatives or Proof
-                  passes, use the <strong>built-in offline model</strong> or connect any of 16
-                  providers—stored in your OS keyring, never proxied through our servers.
-                </p>
+          <!-- Omarchy / Arch -->
+          <div
+            class="os-panel"
+            id="panel-omarchy"
+            role="tabpanel"
+            aria-labelledby="tab-omarchy"
+            data-os-panel="omarchy"
+            hidden
+          >
+            <div class="os-primary">
+              <p class="lead">
+                Native Arch package, zero compiling. Follows your active Omarchy theme live, hides
+                the menu bar, and tiles cleanly out of the box.
+              </p>
+              <div class="cmd-box">
+                <code id="cmd-omarchy">curl -fsSL https://proofwrite.app/install.sh | sh</code>
+                <button class="copy-btn" type="button" data-copy="cmd-omarchy">Copy</button>
               </div>
-
-              <div class="provider-groups">
-                <div class="provider-group">
-                  <h3>Signed-in CLI subscriptions</h3>
-                  <p>
-                    Claude Code (<code>claude</code>), ChatGPT / Codex (<code>codex</code>),
-                    Antigravity (<code>agy</code>), Gemini CLI (<code>gemini</code>), and Grok CLI
-                    (<code>grok</code>). Zero extra API keys.
-                  </p>
-                </div>
-                <div class="provider-group">
-                  <h3>1-click OAuth &amp; direct API keys</h3>
-                  <p>
-                    Browser OAuth for <strong>OpenRouter</strong>, plus direct keys for Anthropic,
-                    OpenAI, Google Gemini, xAI / Grok, DeepSeek, Moonshot / Kimi, and Z.ai / GLM.
-                  </p>
-                </div>
-                <div class="provider-group">
-                  <h3>Built-in offline &amp; local endpoints</h3>
-                  <p>
-                    One-click <strong>Built-in</strong> offline models matched to your machine's
-                    RAM, auto-detected <strong>Ollama</strong> and <strong>LM Studio</strong> on
-                    localhost, or any OpenAI- or Anthropic-compatible gateway on your LAN.
-                  </p>
-                </div>
+              <div class="distro-links">
+                <a
+                  href="https://github.com/presssedkey/proofwrite/releases/latest"
+                  data-download="arch-pkg"
+                >
+                  Download .pkg.tar.zst directly
+                </a>
+                <a href="guide/#install-omarchy">Omarchy &amp; theme sync guide →</a>
               </div>
             </div>
+            <div class="os-secondary">
+              <p class="os-secondary-label">Or via AUR:</p>
+              <div class="cmd-box">
+                <code id="cmd-aur">yay -S proofwrite-bin</code>
+                <button class="copy-btn" type="button" data-copy="cmd-aur">Copy</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Linux -->
+          <div
+            class="os-panel"
+            id="panel-linux"
+            role="tabpanel"
+            aria-labelledby="tab-linux"
+            data-os-panel="linux"
+            hidden
+          >
+            <div class="os-primary">
+              <p class="lead">
+                One command picks the right package for Debian, Ubuntu, Fedora, Arch, or AppImage.
+              </p>
+              <div class="cmd-box">
+                <code id="cmd-linux">curl -fsSL https://proofwrite.app/install.sh | sh</code>
+                <button class="copy-btn" type="button" data-copy="cmd-linux">Copy</button>
+              </div>
+              <div class="distro-links">
+                <a
+                  href="https://github.com/presssedkey/proofwrite/releases/latest"
+                  data-download="linux-deb"
+                >
+                  Debian / Ubuntu (.deb)
+                </a>
+                <a
+                  href="https://github.com/presssedkey/proofwrite/releases/latest"
+                  data-download="linux-rpm"
+                >
+                  Fedora / RHEL (.rpm)
+                </a>
+                <a
+                  href="https://github.com/presssedkey/proofwrite/releases/latest"
+                  data-download="linux-appimage"
+                >
+                  Universal (.AppImage)
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="download-foot">
+            <span data-release-status>Checking latest release…</span>
+            <span>
+              <a href="guide/">Guide</a>
+              ·
+              <a href="https://github.com/presssedkey/proofwrite/releases" target="_blank" rel="noopener" data-release-notes>
+                Releases
+              </a>
+              ·
+              <a href="https://github.com/presssedkey/proofwrite/releases" target="_blank" rel="noopener" data-checksums-link>
+                Checksums
+              </a>
+            </span>
           </div>
         </div>
       </section>
@@ -597,25 +551,19 @@ Spare lines wait here.
     <footer class="site-footer">
       <div class="wrap">
         <div class="footer-inner">
-          <div>
-            <strong>Proofwrite</strong> · MIT License · Native desktop studio for macOS, Omarchy &amp; Linux
-          </div>
+          <div><strong>Proofwrite</strong> · MIT License · macOS, Omarchy &amp; Linux</div>
           <div class="footer-links">
             <a href="#download">Download</a>
-            <a href="docs/">Docs</a>
-            <a href="docs/#shortcuts">Shortcuts</a>
-            <a href="docs/#uninstall">Uninstall</a>
+            <a href="guide/">Guide</a>
+            <a href="guide/#shortcuts">Shortcuts</a>
+            <a href="guide/#uninstall">Uninstall</a>
             <a href="https://github.com/presssedkey/proofwrite" target="_blank" rel="noopener">Source</a>
             <a href="https://github.com/presssedkey/proofwrite/releases" target="_blank" rel="noopener">Releases</a>
           </div>
         </div>
         <p class="footer-note">
-          Proofwrite is an independent open-source project—not affiliated with 37signals—completely
-          inspired by
-          <a href="https://x.com/jasonfried/status/2105403067793584590" target="_blank" rel="noopener">Jason Fried's Write_On posts on X</a>
-          and built on top of
-          <a href="https://github.com/joeysim/write-on-replica" target="_blank" rel="noopener">Joey Simhon's write-on-replica</a>.
-          When Jason releases his official Write_On, we will link to it prominently here.
+          Independent open-source project—not affiliated with 37signals. When Jason Fried ships his
+          official Write_On, we'll link to it right here.
         </p>
       </div>
     </footer>

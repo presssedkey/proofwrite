@@ -146,51 +146,6 @@ function bindDownloadLink(selector, asset, fallbackHref, metaSelector) {
   }
 }
 
-function renderAssetTable(release) {
-  const tbody = document.querySelector('[data-asset-rows]');
-  if (!tbody) return;
-  const assets = (release?.assets || []).filter(
-    (asset) => !asset.name.endsWith('.sig') && !asset.name.endsWith('.json'),
-  );
-  if (assets.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="3">No release binaries published yet. Check <a href="${RELEASES_PAGE}" target="_blank" rel="noopener">GitHub Releases</a> once the first tag is pushed.</td></tr>`;
-    return;
-  }
-
-  tbody.replaceChildren(
-    ...assets.map((asset) => {
-      const tr = document.createElement('tr');
-      const nameTd = document.createElement('td');
-      const link = document.createElement('a');
-      link.href = asset.browser_download_url;
-      link.textContent = asset.name;
-      nameTd.appendChild(link);
-
-      const sizeTd = document.createElement('td');
-      sizeTd.textContent = formatBytes(asset.size) || '—';
-
-      const kindTd = document.createElement('td');
-      kindTd.textContent = describeAsset(asset.name);
-
-      tr.append(nameTd, kindTd, sizeTd);
-      return tr;
-    }),
-  );
-}
-
-function describeAsset(name) {
-  const lower = name.toLowerCase();
-  if (lower.endsWith('.dmg')) return 'macOS Universal Disk Image';
-  if (lower.endsWith('.pkg.tar.zst')) return 'Omarchy / Arch Pacman Package';
-  if (lower.endsWith('.deb')) return 'Debian / Ubuntu Package';
-  if (lower.endsWith('.rpm')) return 'Fedora / RHEL Package';
-  if (lower.endsWith('.appimage')) return 'Universal Linux AppImage';
-  if (lower.includes('sha256')) return 'SHA-256 Checksums';
-  if (lower === 'pkgbuild' || lower === '.srcinfo') return 'AUR Metadata';
-  if (lower.endsWith('.rb')) return 'Homebrew Cask';
-  return 'Release Artifact';
-}
-
 function applyReleaseToPage(release, detected) {
   const versionEls = document.querySelectorAll('[data-release-version]');
   const statusEl = document.querySelector('[data-release-status]');
@@ -227,26 +182,26 @@ function applyReleaseToPage(release, detected) {
       heroPrimary.href = mapped.macosDmg ? mapped.macosDmg.browser_download_url : '#download';
       if (heroMeta) {
         heroMeta.textContent = mapped.macosDmg
-          ? `Signed & notarized Universal .dmg (Apple Silicon & Intel) · ${formatBytes(mapped.macosDmg.size)}`
-          : 'Universal .dmg for Apple Silicon & Intel · macOS 11+';
+          ? `Free & open source · macOS 11+ (Apple Silicon & Intel) · ${formatBytes(mapped.macosDmg.size)}`
+          : 'Free & open source · macOS 11+ (Apple Silicon & Intel)';
       }
     } else if (detected.detectedOs === 'omarchy') {
-      heroPrimary.textContent = `Install on Omarchy (${version})`;
+      heroPrimary.textContent = mapped.archPkg ? `Install on Omarchy (${version})` : 'Install on Omarchy';
       heroPrimary.href = '#download';
       if (heroMeta) {
-        heroMeta.textContent = 'Native .pkg.tar.zst package, AUR PKGBUILD, and Hyprland window rule included';
+        heroMeta.textContent = 'Free & open source · Native Arch package & live Omarchy theme sync';
       }
     } else if (detected.detectedOs === 'linux') {
-      heroPrimary.textContent = `Install for Linux (${version})`;
+      heroPrimary.textContent = `Install for Linux`;
       heroPrimary.href = '#download';
       if (heroMeta) {
-        heroMeta.textContent = 'One-line installer plus native .deb, .rpm, .AppImage, and Arch .pkg.tar.zst';
+        heroMeta.textContent = 'Free & open source · Arch / Omarchy, Debian, Fedora & AppImage';
       }
     } else {
       heroPrimary.textContent = 'Download Proofwrite';
       heroPrimary.href = '#download';
       if (heroMeta) {
-        heroMeta.textContent = 'Available for macOS, Omarchy / Arch, and Linux · Free & MIT licensed';
+        heroMeta.textContent = 'Free & open source · macOS, Omarchy & Linux';
       }
     }
   }
@@ -260,13 +215,11 @@ function applyReleaseToPage(release, detected) {
             day: 'numeric',
           })
         : '';
-      statusEl.textContent = `Latest release: ${version}${date ? ` · published ${date}` : ''} · hosted on GitHub Releases CDN`;
+      statusEl.textContent = `Version ${version}${date ? ` · ${date}` : ''}`;
     } else {
-      statusEl.textContent = 'Pre-release: builds are published automatically to GitHub Releases on each tagged release.';
+      statusEl.textContent = 'First signed release publishing soon.';
     }
   }
-
-  renderAssetTable(release);
 }
 
 function initCopyButtons() {
@@ -300,32 +253,33 @@ function initWorkbenchDemo() {
   const groups = {
     title: {
       scope: 'sentence',
-      variants: ['Write it more than one way', 'Say it more than one way', 'Keep every version'],
+      variants: ['Why short notes take longer', 'Good writing is mostly cutting', 'Say it once, say it plain'],
       index: 0,
     },
-    keeps: {
+    actually: {
       scope: 'word',
-      variants: ['keeps', 'remembers', 'holds on to'],
+      variants: ['actually', 'really', 'truly'],
+      ai: new Set([2]),
       index: 0,
     },
-    workbench: {
+    verdict: {
       scope: 'word',
-      variants: ['workbench', 'easel', 'sketchpad'],
-      ai: new Set([1]),
+      variants: ['verdict', 'cliff', 'gamble'],
+      ai: new Set([2]),
       index: 0,
     },
     paragraph: {
       scope: 'paragraph',
       variants: [
-        'Not sure a line belongs? Ghost it. It stays where it is, dimmed, until you revive it or cut it. Anything you want nearby lives in Overflow.',
-        'Unsure about a sentence? Ghost it instead of deleting it. It fades and waits while you keep drafting. Spare ideas wait in Overflow.',
-        'If a line feels half-baked, dim it rather than throwing it away. Park loose fragments in Overflow until you need them.',
+        'A better draft comes from hearing two versions back to back. Keep the rougher line beside the sharper one, read them both in the flow of the piece, and let your ear break the tie.',
+        "You shouldn't have to throw away a decent sentence just to test a braver one. Put them in the same spot, flip between them, and keep whichever one makes you nod.",
+        'Half of editing is comparison. Read version A, tap an arrow, read version B. The better line always gives itself away.',
       ],
       index: 0,
     },
-    never: {
+    closing: {
       scope: 'sentence',
-      variants: ['It never rewrites.', 'It never changes a word.', 'The words stay yours.'],
+      variants: ['The final cut is still yours.', 'Every word stays yours.', 'Nothing changes until you say so.'],
       index: 0,
     },
   };
@@ -340,8 +294,14 @@ function initWorkbenchDemo() {
     if (!wordCountEl) return;
     const page = shell.querySelector('.workbench-page');
     if (!page) return;
-    const words = page.textContent
-      .replace(/\bAI\b/g, '')
+    const clone = page.cloneNode(true);
+    for (const el of clone.querySelectorAll('.ai-pill, .demo-dots')) el.remove();
+    for (const el of clone.querySelectorAll('.demo-ghost:not(.is-revived)')) el.remove();
+    if (shell.classList.contains('is-proof')) {
+      for (const el of clone.querySelectorAll('.proof-dim')) el.remove();
+    }
+    const words = clone.textContent
+      .replace(/^#\s*/gm, '')
       .trim()
       .split(/\s+/)
       .filter(Boolean).length;
@@ -421,6 +381,7 @@ function initWorkbenchDemo() {
   if (ghostEl) {
     ghostEl.addEventListener('click', () => {
       ghostEl.classList.toggle('is-revived');
+      updateWordCount();
     });
   }
 
@@ -437,6 +398,7 @@ function initWorkbenchDemo() {
       const next = !shell.classList.contains('is-proof');
       shell.classList.toggle('is-proof', next);
       proofBtn.setAttribute('aria-pressed', String(next));
+      updateWordCount();
     });
   }
 }
