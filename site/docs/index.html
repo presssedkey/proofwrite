@@ -43,6 +43,7 @@
           <li><a href="#shortcuts">Keyboard Shortcuts</a></li>
           <li><a href="#file-format">File Format</a></li>
           <li><a href="#linux-tips">Omarchy &amp; Linux Notes</a></li>
+          <li><a href="#uninstall">Uninstall</a></li>
         </ul>
       </aside>
 
@@ -61,7 +62,7 @@
         <h2 id="install-macos">macOS Installation</h2>
         <p>
           Proofwrite ships as a signed and notarized Universal <code>.dmg</code> supporting both
-          Apple Silicon (M1–M4) and Intel Macs on macOS 11 Big Sur or newer.
+          Apple Silicon and Intel Macs on macOS 11 Big Sur or newer.
         </p>
         <h3>Option 1: Universal .dmg</h3>
         <ol>
@@ -221,6 +222,13 @@
         </p>
         <ul>
           <li>
+            <strong>Built-in offline AI</strong>: Private local models (<strong>Standard</strong>
+            <code>2.7 GB</code> and <strong>Thorough</strong> <code>5.7 GB</code>), recommended
+            automatically for your machine's RAM and downloaded in one click. Starts on demand and
+            stops automatically when idle. You can delete downloaded models anytime from Settings
+            using <em>Remove</em>.
+          </li>
+          <li>
             <strong>Signed-in CLI subscriptions</strong>: Claude Code (<code>claude</code>),
             ChatGPT / Codex (<code>codex</code>), Antigravity (<code>agy</code>), Gemini CLI
             (<code>gemini</code>), and Grok CLI (<code>grok</code>).
@@ -315,7 +323,7 @@ Overflow text.
             Omarchy theme automatically (reads <code>colors.toml</code> / <code>alacritty.toml</code>;
             uncheck <strong>Follow Omarchy theme</strong> in Settings to return to the midnight
             palette), hides the GTK menu bar by default (<kbd>F10</kbd> toggles it), tiles down to
-            <code>420px</code>, and opens Settings as a fixed-size <code>450×410</code> window that
+            <code>420px</code>, and opens Settings as a fixed-size <code>450×450</code> window that
             Hyprland floats automatically.
           </li>
           <li>
@@ -336,6 +344,51 @@ Overflow text.
             to <code>~/.config/proofwrite/credentials.secret</code> (<code>0600</code>).
           </li>
         </ul>
+        <h2 id="uninstall">Uninstall</h2>
+        <p>
+          To reclaim disk space from a downloaded offline model without uninstalling Proofwrite,
+          open Settings (<kbd>Cmd+,</kbd> / <kbd>Ctrl+,</kbd>), choose <strong>Built-in</strong>,
+          and click <strong>Remove</strong>.
+        </p>
+        <p>
+          To remove Proofwrite completely—including downloaded offline models (2.7–5.7 GB),
+          settings, crash-recovery drafts, and caches:
+        </p>
+
+        <h3>macOS (Homebrew)</h3>
+        <div class="cmd-box">
+          <code id="doc-uninstall-brew">brew uninstall --cask --zap proofwrite</code>
+          <button class="copy-btn" type="button" data-copy="doc-uninstall-brew">Copy</button>
+        </div>
+
+        <h3>macOS (.dmg / manual)</h3>
+        <p>Quit Proofwrite, drag <strong>Proofwrite.app</strong> to the Trash, and remove its local data and downloaded models:</p>
+        <div class="cmd-box">
+          <code id="doc-uninstall-macos">rm -rf "/Applications/Proofwrite.app" "$HOME/Library/Application Support/proofwrite" "$HOME/Library/Application Support/app.proofwrite.desktop" "$HOME/Library/Caches/app.proofwrite.desktop" "$HOME/Library/Preferences/app.proofwrite.desktop.plist" "$HOME/Library/Saved Application State/app.proofwrite.desktop.savedState"</code>
+          <button class="copy-btn" type="button" data-copy="doc-uninstall-macos">Copy</button>
+        </div>
+        <p>
+          If you saved API keys in Settings, remove them inside Settings first or delete entries for
+          <code>app.proofwrite.desktop</code> in <strong>Keychain Access</strong>.
+        </p>
+
+        <h3>Linux (Omarchy / Arch, Debian / Ubuntu, Fedora, AppImage)</h3>
+        <ul>
+          <li><strong>Omarchy / Arch</strong>: <code>sudo pacman -Rns proofwrite</code> (or <code>proofwrite-bin</code>)</li>
+          <li><strong>Debian / Ubuntu</strong>: <code>sudo apt purge proofwrite</code></li>
+          <li><strong>Fedora</strong>: <code>sudo dnf remove proofwrite</code></li>
+          <li><strong>AppImage</strong>: delete the <code>Proofwrite_*.AppImage</code> file</li>
+        </ul>
+        <p>Then remove downloaded offline models, settings, drafts, and caches:</p>
+        <div class="cmd-box">
+          <code id="doc-uninstall-linux">rm -rf "$HOME/.local/share/proofwrite" "$HOME/.config/proofwrite" "$HOME/.cache/app.proofwrite.desktop" "$HOME/.local/share/app.proofwrite.desktop"</code>
+          <button class="copy-btn" type="button" data-copy="doc-uninstall-linux">Copy</button>
+        </div>
+        <p>
+          Saved API keys in GNOME Keyring / KWallet (if any) are stored under
+          <code>app.proofwrite.desktop</code>; fallback key files inside
+          <code>~/.config/proofwrite</code> are removed by the command above.
+        </p>
       </main>
     </div>
 

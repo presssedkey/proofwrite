@@ -45,6 +45,7 @@ test('generatePackaging creates SHA256SUMS, Homebrew cask, and AUR metadata', as
     assert.match(cask, /version "0\.1\.0"/);
     assert.match(cask, new RegExp(`sha256 "${dmgHash}"`));
     assert.match(cask, /Proofwrite_0\.1\.0_universal\.dmg/);
+    assert.match(cask, /~\/Library\/Application Support\/proofwrite/);
 
     const pkgbuild = await readFile(path.join(dir, 'PKGBUILD'), 'utf8');
     assert.match(pkgbuild, /pkgver=0\.1\.0/);

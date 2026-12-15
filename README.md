@@ -106,9 +106,38 @@ npm run build     # Builds native bundles (macOS: .app + .dmg; Linux: AppImage +
 
 - **Keyring fallback**: On Linux desktops running GNOME Keyring or KWallet, API keys are stored via D-Bus Secret Service (`keyring` with pure-Rust `zbus` + `crypto-rust`, requiring no `libdbus-1-dev`). On minimal window managers or headless setups without a Secret Service daemon, Proofwrite automatically falls back to `~/.config/proofwrite/credentials.secret` with `0600` permissions and indicates this in Settings.
 - **Wayland / NVIDIA GPU compositing**: Some Linux drivers with WebKitGTK 4.1 exhibit blank frames or canvas flicker under Wayland DMABUF. If encountered, launch with `WEBKIT_DISABLE_DMABUF_RENDERER=1 proofwrite`.
-- **Hyprland / Omarchy**: On Linux, Proofwrite hides the GTK menu bar by default (press `F10` to show or hide it), tiles cleanly down to `420px` wide, opens Settings as a fixed-size `450×410` window so Hyprland floats it automatically, and follows your active Omarchy theme by default (uncheck **Follow Omarchy theme** in Settings to switch back to the midnight palette).
+- **Hyprland / Omarchy**: On Linux, Proofwrite hides the GTK menu bar by default (press `F10` to show or hide it), tiles cleanly down to `420px` wide, opens Settings as a fixed-size `450×450` window so Hyprland floats it automatically, and follows your active Omarchy theme by default (uncheck **Follow Omarchy theme** in Settings to switch back to the midnight palette).
 - **Web Audio**: Synthesized tick/boom/thump effects require GStreamer plugins (`gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`) for WebKitGTK WebAudio; if unavailable, the audio engine degrades silently without affecting editing.
 - **Shortcuts**: Document shortcuts (`Ctrl+Shift+R`, `Ctrl+Shift+A`, `Ctrl+Shift+G`, `Ctrl+/`, `Ctrl+B`, `Ctrl+I`, `Ctrl+U`, `Ctrl+Shift+C`, `Ctrl+Shift+D`, `Ctrl+Shift+X`, `Ctrl+Shift+L`, `Ctrl+Shift+P`, `Ctrl+?`) work identically on macOS and Linux. App-level shortcuts adapt per OS (`Cmd+N/O/S/Shift+S/Shift+C/W/Q/,` and `Cmd+`/`Cmd-`/`Cmd+0` on macOS; `Ctrl+N/O/S/Shift+S/W/Q/,`, `Ctrl+`/`Ctrl-`/`Ctrl+0`, and `F10` menu toggle on Linux).
+
+## Uninstalling
+
+To remove only a downloaded built-in model (2.7–5.7 GB) while keeping Proofwrite, open Settings (`Cmd+,` / `Ctrl+,`), choose **Built-in**, and click **Remove**.
+
+To uninstall Proofwrite completely — including downloaded offline models, settings, crash-recovery drafts, and caches:
+
+- **macOS (Homebrew)**:
+  ```bash
+  brew uninstall --cask --zap proofwrite
+  ```
+- **macOS (`.dmg` / manual)**:
+  ```bash
+  rm -rf "/Applications/Proofwrite.app" \
+    "$HOME/Library/Application Support/proofwrite" \
+    "$HOME/Library/Application Support/app.proofwrite.desktop" \
+    "$HOME/Library/Caches/app.proofwrite.desktop" \
+    "$HOME/Library/Preferences/app.proofwrite.desktop.plist" \
+    "$HOME/Library/Saved Application State/app.proofwrite.desktop.savedState"
+  ```
+  *(If you saved API keys in Settings, remove them in Settings first or delete `app.proofwrite.desktop` entries in Keychain Access.)*
+- **Linux**: remove the package (`sudo pacman -Rns proofwrite` / `proofwrite-bin`, `sudo apt purge proofwrite`, `sudo dnf remove proofwrite`, or delete the `.AppImage`), then delete local data and models:
+  ```bash
+  rm -rf "$HOME/.local/share/proofwrite" \
+    "$HOME/.config/proofwrite" \
+    "$HOME/.cache/app.proofwrite.desktop" \
+    "$HOME/.local/share/app.proofwrite.desktop"
+  ```
+  *(Saved API keys in GNOME Keyring / KWallet, if any, live under `app.proofwrite.desktop`.)*
 
 ## Credits
 
