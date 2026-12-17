@@ -80,14 +80,14 @@ async function fetchLatestRelease() {
   }
 }
 
-function initTabs(detected) {
-  const tablist = document.querySelector('[role="tablist"]');
+export function initTabs(detected, root = document) {
+  const tablist = root.querySelector('.download-section [role="tablist"]');
   if (!tablist) return;
 
   const preferred = tablist.querySelector(`[data-os="${detected.os}"]`);
   if (preferred) tablist.prepend(preferred);
   const tabs = [...tablist.querySelectorAll('[role="tab"]')];
-  const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+  const panels = [...root.querySelectorAll('[data-os-panel]')];
 
   function selectOs(os) {
     for (const tab of tabs) {
@@ -109,7 +109,7 @@ function initTabs(detected) {
   });
 
   tablist.addEventListener('keydown', (event) => {
-    const current = tabs.indexOf(document.activeElement);
+    const current = tabs.indexOf(root.activeElement);
     if (current < 0) return;
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault();
