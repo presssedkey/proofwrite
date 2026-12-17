@@ -8,7 +8,7 @@
       name="description"
       content="Install Proofwrite on macOS or Linux, learn inline alternatives and Proof passes, connect 16 AI providers, and view every keyboard shortcut."
     />
-    <meta name="theme-color" content="#050a1c" />
+    <meta name="theme-color" content="#f7f7ff" />
     <link rel="canonical" href="https://proofwrite.app/guide/" />
     <link rel="alternate" type="text/plain" href="https://proofwrite.app/llms.txt" title="LLM Context" />
     <meta property="og:site_name" content="Proofwrite" />
@@ -62,7 +62,7 @@
             "description": "Complete manual for Proofwrite covering inline versions, ghosted lines, Proof passes, built-in offline AI, 16 AI providers, keyboard shortcuts, installation on macOS and Linux, and the Markdown file format.",
             "url": "https://proofwrite.app/guide/",
             "datePublished": "2026-12-11",
-            "dateModified": "2026-12-15",
+            "dateModified": "2026-12-17",
             "image": "https://proofwrite.app/assets/og-card.png",
             "about": {
               "@id": "https://proofwrite.app/#software"
@@ -81,7 +81,7 @@
         </a>
         <nav class="site-nav" aria-label="Primary">
           <a href="./" aria-current="page">Guide</a>
-          <a href="https://github.com/presssedkey/proofwrite" target="_blank" rel="noopener">Source</a>
+          <a href="https://github.com/presssedkey/proofwrite" target="_blank" rel="noopener">Source<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></a>
           <a class="nav-cta" href="../#download">Download</a>
         </nav>
       </div>
@@ -89,31 +89,47 @@
 
     <div class="wrap docs-layout">
       <aside class="docs-sidebar" aria-label="Guide sections">
-        <p class="docs-sidebar-title">Guide</p>
-        <p class="docs-nav-label">Using Proofwrite</p>
-        <ul class="docs-nav">
-          <li><a href="#writing" class="is-current">Writing and versions</a></li>
-          <li><a href="#proof">Proof passes</a></li>
-          <li><a href="#ai">AI and offline models</a></li>
-          <li><a href="#shortcuts">Shortcuts</a></li>
-        </ul>
-        <p class="docs-nav-label">Setup and Reference</p>
-        <ul class="docs-nav">
-          <li><a href="#install-macos">macOS</a></li>
-          <li><a href="#install-linux">Linux</a></li>
-          <li><a href="#file-format">File format</a></li>
-          <li><a href="#uninstall">Uninstall</a></li>
-          <li><a href="#faq">Common questions</a></li>
-        </ul>
+        <details class="guide-menu" open>
+          <summary>Guide</summary>
+          <p class="docs-nav-label">Using Proofwrite</p>
+          <ul class="docs-nav">
+            <li><a href="#writing" class="is-current" aria-current="location">Writing and versions</a></li>
+            <li><a href="#proof">Proof passes</a></li>
+            <li><a href="#ai">AI and offline models</a></li>
+            <li><a href="#shortcuts">Shortcuts</a></li>
+          </ul>
+          <p class="docs-nav-label">Setup and reference</p>
+          <ul class="docs-nav">
+            <li><a href="#install-macos">macOS</a></li>
+            <li><a href="#install-linux">Linux</a></li>
+            <li><a href="#file-format">File format</a></li>
+            <li><a href="#uninstall">Uninstall</a></li>
+            <li><a href="#faq">Common questions</a></li>
+          </ul>
+        </details>
       </aside>
 
       <main class="docs-content">
-        <h1>How Proofwrite works</h1>
-        <p class="docs-lead">
-          This guide covers inline versions, Proof passes, offline and cloud AI setup,
-          keyboard shortcuts, and installation on macOS and Linux.
-          <a href="https://github.com/presssedkey/proofwrite/issues" target="_blank" rel="noopener">Report an issue on GitHub</a>.
-        </p>
+        <div class="guide-intro">
+          <h1>How Proofwrite works</h1>
+          <p class="docs-lead">
+            Compare versions of a sentence, review suggested cuts, or install Proofwrite on
+            <a href="#install-macos">macOS</a> or <a href="#install-linux">Linux</a>.
+          </p>
+          <div class="passage" role="group" aria-label="Try editing this story">
+            <button type="button" class="opening" data-versions="sentence">
+              <span class="annotation">Change the first line</span>
+              <span class="variant">I missed the last train.</span>
+            </button>
+            <button type="button" class="cut-line" aria-pressed="true">
+              <span class="variant">I could have made it.</span>
+              <span class="annotation">Undo the cut</span>
+            </button>
+            <div>You were still on the platform.</div>
+            <div>I put my <button type="button" class="noun" data-versions="word"><span class="variant">suitcase</span><span class="annotation">Swap a word</span></button> down.</div>
+          </div>
+          <a class="issue-link" href="https://github.com/presssedkey/proofwrite/issues" target="_blank" rel="noopener">Report an issue on GitHub</a>
+        </div>
 
         <section class="docs-section" id="writing">
           <h2>Writing and versions</h2>
@@ -520,6 +536,7 @@ Overflow text.
       </div>
     </footer>
 
+    <script type="module" src="../passage.js"></script>
     <script type="module" src="../site.js"></script>
   </body>
 </html>

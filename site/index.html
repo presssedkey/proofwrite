@@ -8,7 +8,7 @@
       name="description"
       content="Free, open-source Markdown writing app for macOS and Linux. Keep inline versions, ghosted lines, and AI Proof passes that never rewrite your prose."
     />
-    <meta name="theme-color" content="#050a1c" />
+    <meta name="theme-color" content="#f7f7ff" />
     <link rel="canonical" href="https://proofwrite.app/" />
     <link rel="alternate" type="text/plain" href="https://proofwrite.app/llms.txt" title="LLM Context" />
     <meta property="og:site_name" content="Proofwrite" />
@@ -89,7 +89,7 @@
         </a>
         <nav class="site-nav" aria-label="Primary">
           <a href="guide/">Guide</a>
-          <a href="https://github.com/presssedkey/proofwrite" target="_blank" rel="noopener">Source</a>
+          <a href="https://github.com/presssedkey/proofwrite" target="_blank" rel="noopener">Source<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></a>
           <a class="nav-cta" href="#download">Download</a>
         </nav>
       </div>
@@ -99,24 +99,34 @@
       <section class="hero">
         <div class="wrap">
           <div class="hero-head">
-            <p class="eyebrow">
-              An homage to
-              <a href="https://x.com/jasonfried/status/2105403067793584590" target="_blank" rel="noopener">Jason Fried's Write_On design and concept</a>,
-              built on
-              <a href="https://github.com/joeysim/write-on-replica" target="_blank" rel="noopener">Joey Simhon's write-on-replica</a>.
-            </p>
-            <h1>
-              Settle into <span class="hand-accent">the right words.</span>
-            </h1>
-            <p class="hero-sub">
-              Try a different word, sentence, or whole paragraph.
-              Proofwrite keeps each version right where you wrote it.
-            </p>
-            <div class="hero-actions">
-              <a class="btn btn-primary btn-lg" href="#download" data-hero-primary>Download Proofwrite</a>
-              <p class="hero-meta" data-hero-meta>
-                Free and open source for macOS and Linux
+            <div class="hero-copy">
+              <h1>Settle into <span class="hand-accent">the right words.</span></h1>
+              <p class="hero-sub">
+                Try a different word, sentence, or paragraph.
+                Proofwrite keeps each version in your Markdown draft so you can switch back.
               </p>
+              <div class="hero-actions">
+                <a class="btn" href="#download">
+                  <svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+                  </svg>
+                  <span data-hero-primary>Download Proofwrite</span>
+                </a>
+                <a href="#demo" class="try-link">Try the demo</a>
+              </div>
+              <p class="hero-meta">Free and open source for macOS and Linux</p>
+            </div>
+            <div class="passage" role="group" aria-label="Try editing this story">
+              <button type="button" class="opening" data-versions="sentence">
+                <span class="annotation">Change the first line</span>
+                <span class="variant">I missed the last train.</span>
+              </button>
+              <button type="button" class="cut-line" aria-pressed="true">
+                <span class="variant">I could have made it.</span>
+                <span class="annotation">Undo the cut</span>
+              </button>
+              <div>You were still on the platform.</div>
+              <div>I put my <button type="button" class="noun" data-versions="word"><span class="variant">suitcase</span><span class="annotation">Swap a word</span></button> down.</div>
             </div>
           </div>
 
@@ -282,80 +292,93 @@
             </div>
             <span class="demo-status" role="status"></span>
           </section>
+          <p class="credits">
+            Proofwrite pays homage to
+            <a href="https://x.com/jasonfried/status/2105403067793584590" target="_blank" rel="noopener">Jason Fried's Write_On design</a>.
+            We built it on
+            <a href="https://github.com/joeysim/write-on-replica" target="_blank" rel="noopener">Joey Simhon's write-on-replica</a>.
+          </p>
         </div>
       </section>
 
       <article class="essay">
         <section class="chapter">
           <div class="prose">
-            <h2>Keep the sentence you almost deleted</h2>
-            <p>
-              Any word, sentence, or paragraph can hold multiple versions right where it sits.
-              Hover over underlined text and press Left or Right to compare them in context.
-            </p>
+            <div class="chapter-copy">
+              <h2>Keep the sentence you almost deleted</h2>
+              <p>
+                Write two openings for the same paragraph. Hover over the underlined sentence
+                and press Left or Right to compare them.
+              </p>
+              <p>
+                The controls fade as you type. Click the word count to hide the editing marks
+                in Read mode.
+              </p>
+            </div>
             <div class="specimen">
               <span class="mark-paragraph">
                 We are <span class="mark-word">shipping</span> the new release on Friday.
                 <span class="mark-sentence">Nothing changes until you decide to update.</span>
               </span>
-              <span class="specimen-note">Solid underline for a word, dashed underline for a sentence, margin dot for a paragraph.</span>
+              <span class="specimen-note">A solid line marks a word. Dashes mark a sentence. A dot marks a paragraph.</span>
             </div>
-            <p>
-              Edge controls fade out as you type. Click the word count to switch to Read mode
-              and hide every mark while you read the draft clean.
-            </p>
           </div>
         </section>
 
         <section class="chapter">
           <div class="prose">
-            <h2>Ghost what you are not sure about</h2>
-            <p>
-              Not ready to delete a line? Ghost it instead. It dims in place and stays out of
-              clean exports until you revive it or cut it for good.
-            </p>
+            <div class="chapter-copy">
+              <h2>Keep a line out of the final copy</h2>
+              <p>
+                Ghost a line to dim it in your draft. Proofwrite skips it when you export.
+                You can bring it back or delete it later.
+              </p>
+              <p>
+                Save a cut paragraph in Overflow beside the page. Drag it back into the draft
+                when you need it.
+              </p>
+            </div>
             <div class="specimen is-ghost">
               Cut the intro down to two lines.
               <span class="mark-ghost">I spent three days writing that anecdote about the train.</span>
               Start with the point.
-              <span class="specimen-note">Dimmed out of the reading flow, kept where you wrote it.</span>
+              <span class="specimen-note">The middle sentence stays in the draft.</span>
             </div>
-            <p>
-              Open Overflow to stash stray openings, quotes, or cut lines beside the page, then
-              drag any line back into the draft when it fits.
-            </p>
           </div>
         </section>
 
         <section class="chapter" id="ai">
           <div class="prose">
-            <h2>AI that never rewrites your draft</h2>
-            <p>
-              Ask Proof to trim 20%. It dims the words you could cut.
-            </p>
+            <div class="chapter-copy">
+              <h2>Review cuts before you make them</h2>
+              <p>
+                Ask Proof to trim 20%. It dims the words you could cut.
+              </p>
+              <p>
+                Proof flags wordy sentences and asks before fixing typos. Type <code>??</code> in
+                the side panel for word, sentence, or paragraph suggestions.
+              </p>
+              <p>
+                AI is optional. <a href="guide/#ai">Run it offline or connect your own provider</a>.
+              </p>
+            </div>
             <div class="specimen is-proof">
               The bakery opens <span class="mark-cut">for&nbsp;business</span> next Tuesday at 8&nbsp;a.m.
-              <span class="specimen-note">Faded words stay reversible until you decide what goes.</span>
+              <span class="specimen-note">Proof suggests cutting two words here.</span>
             </div>
-            <p>
-              Proof flags wordy sentences and asks before fixing typos. Type <code>??</code> in
-              the side panel for word, sentence, or paragraph suggestions.
-            </p>
-            <p>
-              AI is optional. <a href="guide/#ai">Run it offline or connect your own provider</a>.
-            </p>
           </div>
         </section>
 
         <section class="chapter">
           <div class="prose">
-            <h2>One plain Markdown file</h2>
-            <p>
-              Every draft saves as a plain UTF-8 <code>.md</code> file with no account or cloud
-              lock-in. Any editor or Git diff reads your active draft cleanly; Overflow and
-              alternate versions sit in two HTML comments at the bottom. Copy as HTML puts clean
-              markup on your clipboard without ghosted lines.
-            </p>
+            <div class="chapter-copy">
+              <h2>One plain Markdown file</h2>
+              <p>
+                Proofwrite saves your draft as a UTF-8 <code>.md</code> file. You can open it in any
+                text editor. Two HTML comments at the end store your Overflow notes and alternate
+                versions. Copy as HTML leaves out ghosted lines.
+              </p>
+            </div>
             <div class="code-card">
               <div class="code-card-head">
                 <span>the-twelfth-frame.md</span>
@@ -424,7 +447,7 @@ On the back, in my handwriting, was tomorrow's date.
                 and open any <code>.md</code> or <code>.txt</code> file.
               </p>
               <a
-                class="btn btn-primary btn-lg"
+                class="btn"
                 href="https://github.com/presssedkey/proofwrite/releases/latest"
                 data-download="macos-dmg"
               >
@@ -517,6 +540,7 @@ On the back, in my handwriting, was tomorrow's date.
       </div>
     </footer>
 
+    <script type="module" src="passage.js"></script>
     <script type="module" src="site.js"></script>
     <script type="module" src="demo.js"></script>
   </body>

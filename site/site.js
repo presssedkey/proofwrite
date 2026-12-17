@@ -140,7 +140,6 @@ function applyReleaseToPage(release, detected) {
   const statusEl = document.querySelector('[data-release-status]');
   const checksumEl = document.querySelector('[data-checksums-link]');
   const heroPrimary = document.querySelector('[data-hero-primary]');
-  const heroMeta = document.querySelector('[data-hero-meta]');
 
   const version = release?.tag_name || 'v0.1.0';
   for (const el of versionEls) el.textContent = version;
@@ -161,25 +160,10 @@ function applyReleaseToPage(release, detected) {
 
   if (heroPrimary) {
     if (detected.detectedOs === 'macos') {
-      heroPrimary.textContent = mapped.macosDmg ? `Download for macOS (${version})` : 'Download for macOS';
-      heroPrimary.href = mapped.macosDmg ? mapped.macosDmg.browser_download_url : '#download';
-      if (heroMeta) {
-        heroMeta.textContent = mapped.macosDmg
-          ? `Free and open source for macOS 11+ (Apple Silicon and Intel), ${formatBytes(mapped.macosDmg.size)}`
-          : 'Free and open source for macOS 11+ (Apple Silicon and Intel)';
-      }
+      heroPrimary.textContent = 'Download for macOS';
+      heroPrimary.closest('a').href = mapped.macosDmg?.browser_download_url || '#download';
     } else if (detected.detectedOs === 'linux') {
       heroPrimary.textContent = 'Install for Linux';
-      heroPrimary.href = '#download';
-      if (heroMeta) {
-        heroMeta.textContent = 'Free and open source for Linux';
-      }
-    } else {
-      heroPrimary.textContent = 'Download Proofwrite';
-      heroPrimary.href = '#download';
-      if (heroMeta) {
-        heroMeta.textContent = 'Free and open source for macOS and Linux';
-      }
     }
   }
 
@@ -246,19 +230,37 @@ function initDocsSpy() {
     .map((link) => ({ link, target: document.querySelector(link.getAttribute('href')) }))
     .filter((entry) => entry.target);
 
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        for (const item of sections) {
-          item.link.classList.toggle('is-current', item.target === entry.target);
-        }
-      }
-    },
-    { rootMargin: '-20% 0px -70% 0px' },
-  );
+  const menu = document.querySelector('.guide-menu');
+  const narrow = matchMedia('(max-width: 860px)');
+  function syncMenu() {
+    menu.open = !narrow.matches;
+  }
+  syncMenu();
+  narrow.addEventListener('change', syncMenu);
+  menu.addEventListener('click', (event) => {
+    if (narrow.matches && event.target.closest('a')) menu.open = false;
+  });
 
-  for (const item of sections) observer.observe(item.target);
+  let previous;
+  function highlightSection() {
+    const active = sections.findLast(({ target }) =>
+      target.getBoundingClientRect().top <= window.innerHeight * 0.25) ?? sections[0];
+    if (active === previous) return;
+    previous = active;
+    for (const item of sections) {
+      const current = item === active;
+      item.link.classList.toggle('is-current', current);
+      if (current) {
+        item.link.setAttribute('aria-current', 'location');
+      } else {
+        item.link.removeAttribute('aria-current');
+      }
+    }
+  }
+
+  highlightSection();
+  window.addEventListener('scroll', highlightSection, { passive: true });
+  window.addEventListener('resize', highlightSection);
 }
 
 async function boot() {
@@ -268,6 +270,7 @@ async function boot() {
   initShortcutFilter(detected.detectedOs);
   initDocsSpy();
 
+  if (!document.querySelector('.download-section')) return;
   const release = await fetchLatestRelease();
   applyReleaseToPage(release, detected);
 }

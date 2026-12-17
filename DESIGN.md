@@ -1,7 +1,21 @@
 ---
 name: Proofwrite Website
-description: Editorial dark-paper design system for proofwrite.app (site/ only; src/ is locked to Write_On)
+description: Interactive draft examples for proofwrite.app. The desktop editor follows Write_On.
 colors:
+  paper: "#f7f7ff"
+  sheet: "#ffffff"
+  ink: "#1c2147"
+  body-ink: "#383e61"
+  secondary-ink: "#535878"
+  pencil: "#4e3db9"
+  pencil-dark: "#4837ad"
+  pencil-light: "#e6e4ff"
+  highlighter: "#ffda57"
+  rule: "#cccee4"
+  ruling: "#dfdef5"
+  sentence: "#994585"
+  paragraph: "#964415"
+  cut: "#be1746"
   midnight-ink: "#050a1c"
   midnight-paper: "#0a0f1f"
   midnight-popover: "#121522"
@@ -24,15 +38,15 @@ colors:
 typography:
   display:
     fontFamily: "\"IBM Plex Mono\", monospace"
-    fontSize: "54px"
+    fontSize: "68px"
     fontWeight: 700
-    lineHeight: 1.12
-    letterSpacing: "-0.028em"
+    lineHeight: 1.05
+    letterSpacing: "-0.045em"
   display-sm:
     fontFamily: "\"IBM Plex Mono\", monospace"
-    fontSize: "34px"
+    fontSize: "36px"
     fontWeight: 700
-    lineHeight: 1.15
+    lineHeight: 1.05
   headline:
     fontFamily: "\"IBM Plex Mono\", monospace"
     fontSize: "32px"
@@ -41,14 +55,14 @@ typography:
     letterSpacing: "-0.022em"
   headline-sm:
     fontFamily: "\"IBM Plex Mono\", monospace"
-    fontSize: "24px"
+    fontSize: "28px"
     fontWeight: 700
     lineHeight: 1.28
   handwritten:
     fontFamily: "\"Caveat\", cursive"
-    fontSize: "20px"
-    fontWeight: 400
-    lineHeight: 1.45
+    fontSize: "23px"
+    fontWeight: 550
+    lineHeight: 1.39
   title:
     fontFamily: "\"IBM Plex Mono\", monospace"
     fontSize: "19px"
@@ -90,22 +104,17 @@ spacing:
   xl: "58px"
 components:
   button-primary:
-    backgroundColor: "{colors.indigo-accent}"
-    textColor: "{colors.midnight-ink}"
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.sheet}"
     rounded: "{rounded.md}"
-    padding: "14px 28px"
+    padding: "15px 22px"
   button-primary-hover:
-    backgroundColor: "{colors.indigo-hover}"
-  button-secondary:
-    backgroundColor: "{colors.midnight-popover}"
-    textColor: "{colors.warm-cream}"
-    rounded: "{rounded.md}"
-    padding: "12px 22px"
+    backgroundColor: "{colors.pencil}"
   specimen-card:
-    backgroundColor: "{colors.midnight-paper}"
-    textColor: "{colors.warm-cream}"
-    rounded: "{rounded.lg}"
-    padding: "20px 22px"
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.xs}"
+    padding: "32px"
   command-box:
     backgroundColor: "{colors.midnight-ink}"
     textColor: "{colors.warm-cream}"
@@ -113,58 +122,32 @@ components:
     padding: "10px 10px 10px 14px"
 ---
 
-# Design System: Proofwrite Website
+# Proofwrite website
 
-## Overview
+These rules apply to `site/`. Keep the desktop editor in `src/` faithful to Jason Fried's `Write_On`.
 
-**Creative North Star: "Midnight Notebook"**
+## Color and type
 
-Governs `site/` (`proofwrite.app`) only. Does **not** govern `src/`, which preserves Jason Fried's `Write_On` spec (`src/**` is excluded in `.impeccable/config.json`).
+Use dark blue ink on pale lavender paper. Reserve yellow for pencil strokes and the selected opening. The demo, Markdown examples and shell commands use the desktop editor's midnight background and cream text. Keep text contrast at 4.5:1 or higher, including faded passages.
 
-**Key Characteristics:**
-- `700px` prose column (`960px` outer wrapper, `860px` workbench).
-- Self-hosted `IBM Plex Mono` for prose/UI; `Caveat` only for the hero accent, editor tabs and prompts, Overflow, Guide title, and specimen notes.
-- Flat tonal surfaces, `1px` full borders, no side stripes or nested cards, WCAG AA (`>= 4.5:1`) everywhere.
+Use self-hosted IBM Plex Mono for prose and controls. Use Caveat for handwriting on the headline, example notes, Guide menu and demo. Keep headings in sentence case and UI text at least 11.5px.
 
-## Colors
+## Homepage
 
-**The Scoped Accent Rule.** Use `indigo-accent` / `indigo-ink` for words, primary actions, focus rings, and inline-version specimen notes; `mauve-sentence` for sentence underlines; `terracotta-paragraph` for paragraph margin dots and ghost specimen notes; `proof-crimson` / `proof-ink` / `proof-blush` strictly for Proof trim passes and Proof specimen notes. Neutral surfaces step from `midnight-ink` to `midnight-paper` to `midnight-popover` with uniform `edge-hairline` card borders, `warm-cream` body ink, and `rose-ash` / `indigo-muted` secondary inks (`>= 6:1`).
+- Keep the header and introduction within 1120px. Pair the headline with a short, interactive draft. Let readers change the opening, try another word and revive a ghosted line. Stack the draft below the introduction at 760px.
+- Keep the demo within 980px. Place the handwritten prompt above the control it describes and the credits below the demo. Only the editor window casts a shadow.
+- Pair each explanation with a draft excerpt. Align the 32px line height with the rules on the paper. Use indigo for words, mauve for sentences, brown for paragraph dots and crimson for Proof cuts. Stack examples below their explanations at 860px.
 
-## Typography
+## Guide
 
-Self-hosted `IBM Plex Mono` (`400`, `700`, italic) matches the desktop editor; `Caveat` (`400` to `700`) stays strictly on handwritten accents. Use sentence case headings with `text-wrap: balance`, `text-wrap: pretty` on paragraphs, and `tabular-nums` on word counts and shortcut tables.
+Use the same annotated draft in the introduction. Use a 250px sticky table of contents and a reading column up to 700px wide. Mark the active section with a dot and an indigo tint. At 860px and below, collapse the table of contents above the title. Keep it open if JavaScript is unavailable.
 
-## Layout
+## Shared controls
 
-Homepage chapters sit in a `700px` column (`58px` padding, `1px` top dividers). The Guide uses a `230px` sticky sidebar and `700px` reading column (`44px` gap), collapsing at `860px`. Below `560px`, gutters tighten to `14px` and the header scales to fit `390px`.
-
-## Elevation & Depth
-
-Flat tonal layering with `1px` borders. Only `.workbench-shell` carries a shadow (`0 24px 64px rgba(0, 0, 0, 0.52)`).
-
-## Shapes
-
-Use `xs` (`4px`) for micro badges, `sm` (`6px`) for keycaps and chips, `md` (`8px`) for buttons, `lg` (`10px`) for specimens, callouts, and command boxes, `xl`/`window` (`12px` to `14px`) for panels, and `pill` (`999px`) for pills.
-
-## Components
-
-- **Header**: Unpinned `74px` bar (`44px` icon + `19px` brand, 3 links: `Guide`, `Source`, bordered `Download`).
+- **Header**: Use an 82px header with a 44px icon and a 21px wordmark. Link to Guide, Source and Download.
 - **Footer**: The 30px logo and Proofwrite name link home together. The first navigation link leads to the other page, Guide on the homepage and Home on the Guide. Shortcuts, Source, and Releases follow in that order. Center the affiliation note 24px below the links. Keep the license link in the Guide FAQ.
-- **Buttons**: `button-primary` for main CTAs; `button-secondary` for secondary actions.
+- **Buttons**: Use a solid ink button for downloads and an underlined link for the demo.
 - **Workbench**: Interactive story with a left alternatives panel, an editable Overflow panel on the right, and edge controls for Read, Ghost line, and a sample Proof trim. Stack panels at 760px. Show one in-place sentence swap on first view unless the visitor interacts or prefers reduced motion.
 - **Command Box**: Flex row with scrollable `<code>` and non-overlapping `Copy` button.
 - **Downloads**: Put the detected platform first and select it. Keep macOS and Linux as the only tabs. Group Arch and Omarchy under Linux. Show checksums only when the release includes a checksum file.
 - **Guide shortcuts**: Use the download tab styling for the macOS, Linux, and Both radio options. Default to Both when the platform is unknown or mobile. Apply the selection to tables and inline shortcuts throughout the Guide.
-
-## Do's and Don'ts
-
-### Do:
-- **Do** restrict this design system to `site/` (`proofwrite.app`).
-- **Do** keep all text and badge contrast at or above `4.5:1`.
-- **Do** use sentence case headings, plain periods instead of em-dashes, and full `1px` borders instead of side stripes.
-- **Do** scope alternative underlines to `[data-text]` and keep version dots out of the text flow.
-
-### Don't:
-- **Don't** redesign or restyle `src/`. The desktop app preserves Jason Fried's `Write_On` visual spec.
-- **Don't** add decorative kickers above `<h2>` headings (only the hero attribution pill above `<h1>` is intentional).
-- **Don't** nest bordered cards, drop UI text below `11.5px`, or add external font CDNs or build steps to `site/`.
