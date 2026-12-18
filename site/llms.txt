@@ -23,7 +23,7 @@ Proofwrite stores multiple versions of any word, sentence, or paragraph inside o
 ## Pages
 
 - [Homepage](https://proofwrite.app/): interactive workbench preview, feature overview, and OS-detecting downloads.
-- [Tour](https://proofwrite.app/tour/): visual walkthrough of inline versions, directional steering, word-level diff, all nine Proof passes, built-in offline AI, 16 providers, and macOS/Linux/Omarchy details.
+- [Tour](https://proofwrite.app/tour/): visual walkthrough of inline versions, steered options, word-level diff, Proof passes, built-in offline AI, optional providers, and macOS and Linux desktop details.
 - [Guide](https://proofwrite.app/guide/): manual covering writing workflows, Proof passes, built-in offline AI, all 16 AI providers, keyboard shortcuts, installation on macOS and Linux, file format, troubleshooting, and uninstall steps.
 - [Linux installer script](https://proofwrite.app/install.sh): POSIX shell installer with distro detection and SHA-256 verification.
 - [Source code](https://github.com/presssedkey/proofwrite): MIT-licensed Tauri v2 (Rust and vanilla ES modules) repository on GitHub.

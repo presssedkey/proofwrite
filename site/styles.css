@@ -1603,27 +1603,12 @@ kbd {
   line-height: 1.8;
 }
 
-.tour-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.tour-pills a {
-  display: inline-flex;
-  align-items: center;
-  padding: 6px 14px;
-  border: 1px solid var(--edge-lit);
-  border-radius: 999px;
-  background: var(--bg-elevated);
-  font-size: 13px;
-  text-decoration: none;
-}
-
-.tour-pills a:hover {
-  border-color: var(--accent-ink);
-  background: var(--hover);
-  color: var(--accent-ink);
+.tour-jump {
+  margin: 0;
+  max-width: 58ch;
+  color: var(--dim-text);
+  font-size: 14px;
+  line-height: 1.8;
 }
 
 .tour-midnight {

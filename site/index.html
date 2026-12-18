@@ -70,9 +70,9 @@
             "featureList": [
               "Inline word, phrase, sentence, and paragraph alternatives with directional steering and inline word diff",
               "Reversible ghosted lines and Overflow scratchpad",
-              "AI Proof trim passes (10% to 50%), typo checks, and 8 read-only prose and argument marks that never rewrite",
+              "AI Proof trim passes, typo checks, and read-only prose and argument marks that never rewrite",
               "Plain UTF-8 Markdown file format with HTML comment metadata",
-              "Built-in one-click offline local models (Standard 2.7 GB and Thorough 5.7 GB) plus 16 optional AI providers",
+              "Built-in one-click offline local models (Standard 2.7 GB and Thorough 5.7 GB) plus optional cloud, CLI, and local AI providers",
               "Live Omarchy theme sync and Copy as HTML"
             ]
           }
@@ -313,9 +313,8 @@
               <h2>Keep the sentence you almost deleted</h2>
               <p>
                 Write two openings for the same paragraph, or compare options for a single word or
-                phrase. Hover over underlined text and press Left or Right to switch in place, or
-                toggle <strong>Diff</strong> (<kbd>Ctrl+D</kbd>) to see every changed word against
-                your original.
+                phrase. Hover over underlined text and press Left or Right to switch in place. Press
+                <kbd>Ctrl+D</kbd> or click Diff to compare every changed word against your original.
               </p>
               <p>
                 The controls fade as you type. Click the word count to hide the editing marks
@@ -357,17 +356,17 @@
         <section class="chapter" id="ai">
           <div class="prose">
             <div class="chapter-copy">
-              <h2>An editor that pushes back, never rewrites</h2>
+              <h2>Review cuts and critiques without rewrites</h2>
               <p>
-                Ask Proof to trim 10% to 50% and it dims proposed cuts as reversible ghosts. Run
-                any of eight read-only passes across Prose and Argument: weakest or convoluted
-                sentences, off-tone words, hedges, internal contradictions, claims needing a
-                source, and holes in the argument.
+                Ask Proof to trim a draft and it dims proposed cuts as reversible ghosts. Run
+                read-only passes across Prose and Argument to flag weak or convoluted sentences,
+                off-tone words, hedges, internal contradictions, unattributed claims, and holes in
+                the argument.
               </p>
               <p>
-                Need fresh wording in the side panel? Type <code>??</code> for blind options, or
-                type <code>? shorter</code> and press Return to steer the AI without losing your
-                voice. <a href="tour/">Take the full tour</a>.
+                In the side panel, type <code>??</code> for blind options, or type
+                <code>? shorter</code> and press Return to steer the suggestions.
+                <a href="tour/">Take the full tour</a>.
               </p>
             </div>
             <div class="specimen is-proof">
@@ -388,26 +387,25 @@
             <div class="chapter-copy">
               <h2>Private offline AI, or the subscription you already pay for</h2>
               <p>
-                AI is completely optional, and Proofwrite needs no account. Download a built-in
-                local model in one click (matched to your machine's RAM) so drafts never leave
-                your disk.
+                AI is optional, and Proofwrite requires no account. Download a built-in local model
+                matched to your RAM in one click so drafts stay on your machine.
               </p>
               <p>
-                Already pay for Claude Code, ChatGPT, Gemini, or Grok? Proofwrite reuses your
-                signed-in CLIs, connects to OpenRouter in one click, or reads your own API keys
-                from the OS keyring. On Linux, it also syncs live with your Omarchy theme.
-                <a href="tour/#ai-providers">See all 16 providers</a>.
+                Proofwrite also connects to your signed-in Claude Code, ChatGPT, Gemini, or Grok
+                CLI, OpenRouter, or direct API keys stored in your OS keyring. On Linux, it syncs
+                live with your Omarchy theme.
+                <a href="tour/#ai-providers">See supported providers</a>.
               </p>
             </div>
             <div class="provider-card">
               <div class="code-card-head">
                 <span>AI Settings</span>
-                <span>Zero lock-in</span>
+                <span>All optional</span>
               </div>
               <ul class="provider-list">
                 <li>
                   <span class="provider-name">Built-in offline</span>
-                  <span class="provider-detail">Standard (2.7 GB) or Thorough (5.7 GB), idle stop</span>
+                  <span class="provider-detail">Standard at 2.7 GB or Thorough at 5.7 GB, stops when idle</span>
                 </li>
                 <li>
                   <span class="provider-name">Signed-in CLIs</span>
@@ -415,11 +413,11 @@
                 </li>
                 <li>
                   <span class="provider-name">One-click OAuth</span>
-                  <span class="provider-detail">OpenRouter curated writing models</span>
+                  <span class="provider-detail">OpenRouter recommended writing models</span>
                 </li>
                 <li>
-                  <span class="provider-name">Own keys &amp; LAN</span>
-                  <span class="provider-detail">7 direct APIs, Ollama, LM Studio (OS keyring)</span>
+                  <span class="provider-name">Own keys and local servers</span>
+                  <span class="provider-detail">Direct API keys in your OS keyring, Ollama, LM Studio</span>
                 </li>
               </ul>
             </div>

@@ -3,19 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Proofwrite Tour: Inline Versions, Proof Passes, Offline AI, and Omarchy</title>
+    <title>Proofwrite Tour: Inline Versions, Proof Passes, and Offline AI</title>
     <meta
       name="description"
-      content="Walk through everything Proofwrite does: inline word, phrase, sentence, and paragraph versions, directional AI steering, word-level diff, 9 Proof passes, built-in offline models, and Omarchy theme sync."
+      content="Walk through what Proofwrite does on macOS and Linux: inline word, phrase, sentence, and paragraph versions, steered AI options, word-level diff, Proof passes, and built-in offline models."
     />
     <meta name="theme-color" content="#f7f7ff" />
     <link rel="canonical" href="https://proofwrite.app/tour/" />
     <link rel="alternate" type="text/plain" href="https://proofwrite.app/llms.txt" title="LLM Context" />
     <meta property="og:site_name" content="Proofwrite" />
-    <meta property="og:title" content="Proofwrite Tour: Everything Proofwrite does, in one draft" />
+    <meta property="og:title" content="Proofwrite Tour: What Proofwrite does, in one draft" />
     <meta
       property="og:description"
-      content="Inline versions, directional AI steering, inline Diff, nine Proof passes that never rewrite, private offline local models, and plain Markdown files."
+      content="Inline versions, steered AI options, inline diff, Proof passes that never rewrite, local offline models, and plain Markdown files."
     />
     <meta property="og:type" content="article" />
     <meta property="og:url" content="https://proofwrite.app/tour/" />
@@ -24,10 +24,10 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Proofwrite Tour: inline versions, Proof passes, and offline AI." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Proofwrite Tour: Everything Proofwrite does, in one draft" />
+    <meta name="twitter:title" content="Proofwrite Tour: What Proofwrite does, in one draft" />
     <meta
       name="twitter:description"
-      content="Inline versions, directional AI steering, inline Diff, nine Proof passes that never rewrite, private offline local models, and plain Markdown files."
+      content="Inline versions, steered AI options, inline diff, Proof passes that never rewrite, local offline models, and plain Markdown files."
     />
     <meta name="twitter:image" content="https://proofwrite.app/assets/og-card.png" />
     <link rel="icon" type="image/svg+xml" href="../assets/icon.svg" />
@@ -58,8 +58,8 @@
           },
           {
             "@type": "Article",
-            "headline": "Everything Proofwrite does, in one draft",
-            "description": "A visual walkthrough of Proofwrite's inline alternatives, directional steering, word-level diff, nine Proof passes, reversible trims, private offline AI, and desktop craft on macOS and Linux.",
+            "headline": "What Proofwrite does, in one draft",
+            "description": "Walkthrough of Proofwrite's inline versions, steered options, word-level diff, Proof passes, reversible trims, offline models, and macOS and Linux support.",
             "url": "https://proofwrite.app/tour/",
             "datePublished": "2026-12-18",
             "dateModified": "2026-12-18",
@@ -91,19 +91,17 @@
     <main>
       <section class="tour-hero">
         <div class="wrap">
-          <h1>Everything Proofwrite does, <span class="hand-accent">in one draft.</span></h1>
+          <h1>What Proofwrite does, <span class="hand-accent">in one draft.</span></h1>
           <p class="tour-lead">
-            Proofwrite stays small on purpose. Every tool exists to help you write, compare,
-            cut, and stress-test your own words inside one plain Markdown file, without an AI
-            ever taking over the keyboard.
+            Proofwrite keeps alternate versions, ghosted cuts, and Overflow notes inside one plain
+            Markdown file. Optional AI passes mark issues or propose cuts without rewriting your
+            prose.
           </p>
-          <nav class="tour-pills" aria-label="Tour sections">
-            <a href="#versions">Versions, Steering &amp; Diff</a>
-            <a href="#cuts">Ghost &amp; Overflow</a>
-            <a href="#proof-passes">All 9 Proof passes</a>
-            <a href="#ai-providers">Offline &amp; 16 AI providers</a>
-            <a href="#desktop">macOS, Linux &amp; Omarchy</a>
-          </nav>
+          <p class="tour-jump">
+            Jump to <a href="#versions">versions</a>, <a href="#cuts">ghosting</a>,
+            <a href="#proof-passes">Proof passes</a>, <a href="#ai-providers">offline AI</a>, or
+            <a href="#desktop">macOS and Linux</a>.
+          </p>
         </div>
       </section>
 
@@ -111,20 +109,19 @@
         <section class="chapter" id="versions">
           <div class="prose">
             <div class="chapter-copy">
-              <h2>Try versions at four scopes, steer options, and diff in place</h2>
+              <h2>Compare versions in place, steer options, and diff changes</h2>
               <p>
-                Select any word, multi-word phrase, sentence, or paragraph and press
-                <kbd>Ctrl+Shift+A</kbd>. Multi-word selections show <strong>Phrase</strong> on the
-                first tab, and selecting a whole sentence without its final period still lands in
-                <strong>Sentence</strong> scope. Press <kbd>Tab</kbd> to peek across scopes without
-                losing existing versions.
+                Select any word, phrase, sentence, or paragraph and press <kbd>Ctrl+Shift+A</kbd>.
+                Multi-word selections label the first tab Phrase. Selecting a whole sentence without
+                its final period still opens Sentence scope. Press <kbd>Tab</kbd> to switch scopes
+                without losing existing versions.
               </p>
               <p>
-                Type your own lines, type <code>??</code> for blind AI options, or type
-                <code>? less defensive</code> and press Return for one-shot directional steering.
-                AI rows carry a robot icon so you always know what you wrote. While comparing any
-                alternative, click <strong>Diff</strong> or press <kbd>Ctrl+D</kbd> to see deleted
-                and added words directly on the page.
+                Type your own alternatives, type <code>??</code> for blind AI suggestions, or type
+                <code>? less defensive</code> and press Return to steer the suggestions. AI rows
+                show a robot icon so you can tell them apart from your own lines. While viewing an
+                alternative, click Diff or press <kbd>Ctrl+D</kbd> to see deleted and added words
+                in place.
               </p>
             </div>
             <div class="tour-midnight">
@@ -156,24 +153,23 @@
               <h2>Ghost lines instead of deleting them, and park spares beside the page</h2>
               <p>
                 Press <kbd>Ctrl+/</kbd> to ghost any word, clause, or paragraph. Ghosted text dims
-                in place so you can read the shorter version right away without losing what you
-                cut, and it drops out automatically when you export or Copy as HTML
-                (<kbd>Cmd+Shift+H</kbd> on macOS, <kbd>Ctrl+Shift+H</kbd> on Linux).
+                in place so you can read the shorter version right away without losing the cut
+                words. Exports and Copy as HTML, using <kbd>Cmd+Shift+H</kbd> on macOS or
+                <kbd>Ctrl+Shift+H</kbd> on Linux, leave ghosted text out.
               </p>
               <p>
-                For stray lines you want nearby without cluttering the page, press
-                <kbd>Ctrl+Shift+L</kbd> to stash a selection in Overflow, or
-                <kbd>Ctrl+Shift+D</kbd> to open the Overflow drawer. Drag any line back into the
-                draft, or press <kbd>Ctrl+Return</kbd>. While you write, edge chrome fades away
-                until your pointer moves, and clicking the word count enters pure Read mode
-                (<kbd>Ctrl+Shift+R</kbd>).
+                Press <kbd>Ctrl+Shift+L</kbd> to stash a selection in Overflow, or press
+                <kbd>Ctrl+Shift+D</kbd> to open the Overflow panel. Drag any line back into the
+                draft, or press <kbd>Ctrl+Return</kbd>. Edge controls fade while you type until
+                your pointer moves. Click the word count or press <kbd>Ctrl+Shift+R</kbd> to enter
+                Read mode and hide all marks.
               </p>
             </div>
             <div class="specimen is-ghost">
               Start with the conclusion, not the throat-clearing.
               <span class="mark-ghost">Before we get into the numbers, it helps to trace twenty years of committee history.</span>
               Every paragraph earns its place on the page.
-              <span class="specimen-note">Ghosted text stays in your draft and disappears from clean HTML copy.</span>
+              <span class="specimen-note">Ghosted text stays in your draft and drops out of clean HTML copy.</span>
             </div>
           </div>
         </section>
@@ -181,18 +177,17 @@
         <section class="chapter" id="proof-passes">
           <div class="prose">
             <div class="chapter-copy">
-              <h2>Nine Proof passes and four reversible trims in one quiet menu</h2>
+              <h2>Proof passes and reversible trims in one menu</h2>
               <p>
-                Press <kbd>Ctrl+P</kbd> to open the two-column Proof menu. Six
-                <strong>Prose</strong> passes catch slips and bloat; three
-                <strong>Argument</strong> passes act as a blunt, non-flattering editor that checks
-                your logic without flattering you or inventing citations.
+                Press <kbd>Ctrl+P</kbd> to open the Proof menu. Prose passes check spelling,
+                punctuation, and sentence bloat. Argument passes check internal contradictions,
+                unattributed factual claims, and logical leaps without rewriting text or inventing
+                citations.
               </p>
               <p>
-                Below the passes, four trim levels (<strong>10%</strong>, <strong>20%</strong>,
-                <strong>30%</strong>, and <strong>50%</strong>) fade proposed cuts as reversible
-                ghosts. Click any faded phrase to keep it, walk through cuts one by one, or press
-                <strong>Original</strong> to return untouched.
+                Below the passes, trim levels fade proposed cuts as reversible ghosts so you can
+                read a shorter draft right away. Click any faded phrase to keep it, walk through
+                cuts one by one, or choose Original to restore every word.
               </p>
             </div>
             <div class="tour-proof-mock" aria-label="Proof menu preview">
@@ -234,22 +229,22 @@
             <div class="tour-pass-card">
               <h3>Internal contradictions</h3>
               <p>
-                Flags places where a later claim clashes with an earlier rule or number in the
-                same draft, quoting the conflicting idea on hover with no paragraph numbers.
+                This pass finds where a later claim clashes with an earlier rule or number in the
+                same draft. Hover a mark to read the conflicting idea without paragraph numbers.
               </p>
             </div>
             <div class="tour-pass-card">
               <h3>Claims needing a source</h3>
               <p>
-                Prioritizes unattributed statistics, percentages, and empirical facts while
-                skipping normative opinions, and never fabricates citations.
+                This pass flags unattributed statistics, percentages, and factual assertions. It
+                skips opinions and never invents citations.
               </p>
             </div>
             <div class="tour-pass-card">
               <h3>Holes in the argument</h3>
               <p>
-                Points directly at logical leaps, hidden assumptions, and predictable reader
-                objections so you can tighten the case in your own voice.
+                This pass marks logical leaps, unstated assumptions, and likely reader objections.
+                Hover a mark to read the critique and decide how to answer it.
               </p>
             </div>
           </div>
@@ -258,20 +253,20 @@
         <section class="chapter" id="ai-providers">
           <div class="prose">
             <div class="chapter-copy">
-              <h2>Offline local models or 16 optional providers, zero lock-in</h2>
+              <h2>Run offline models or connect your own AI</h2>
               <p>
-                Proofwrite works completely offline with no account. If you want AI features with
-                zero cloud traffic, open Settings (<kbd>Cmd+,</kbd> or <kbd>Ctrl+,</kbd>) and
-                download a built-in local model in one click: <strong>Standard (2.7 GB)</strong>
-                or <strong>Thorough (5.7 GB)</strong>, matched to your RAM. It runs on demand,
-                shuts down when idle, and deletes cleanly in one click.
+                Proofwrite works offline with no account. To run AI locally with no network traffic,
+                open Settings with <kbd>Cmd+,</kbd> on macOS or <kbd>Ctrl+,</kbd> on Linux and
+                download a built-in model in one click. Proofwrite matches Standard at 2.7 GB or
+                Thorough at 5.7 GB to your RAM, stops the server when idle, and deletes the model
+                in one click.
               </p>
               <p>
-                Prefer frontier models? Proofwrite automatically detects signed-in CLIs
-                (<code>claude</code>, <code>codex</code>, <code>agy</code>, <code>gemini</code>,
-                <code>grok</code>), connects to OpenRouter via browser OAuth, detects Ollama and
-                LM Studio on localhost, or accepts direct API keys stored in macOS Keychain or
-                Linux Secret Service (with a <code>0600</code> fallback file).
+                Proofwrite also detects signed-in CLIs including <code>claude</code>,
+                <code>codex</code>, <code>agy</code>, <code>gemini</code>, and <code>grok</code>.
+                You can connect OpenRouter with browser OAuth, use Ollama or LM Studio on
+                localhost, or paste direct API keys stored in macOS Keychain or Linux Secret
+                Service with a <code>0600</code> fallback file.
               </p>
             </div>
             <div class="provider-card">
@@ -281,19 +276,19 @@
               </div>
               <ul class="provider-list">
                 <li>
-                  <span class="provider-name">Built-in offline (llama.cpp)</span>
-                  <span class="provider-detail">Standard 2.7 GB or Thorough 5.7 GB, RAM-matched</span>
+                  <span class="provider-name">Built-in offline</span>
+                  <span class="provider-detail">Standard at 2.7 GB or Thorough at 5.7 GB, matched to RAM</span>
                 </li>
                 <li>
-                  <span class="provider-name">5 signed-in CLIs</span>
-                  <span class="provider-detail">Claude Code, ChatGPT / Codex, Antigravity, Gemini CLI, Grok CLI</span>
+                  <span class="provider-name">Signed-in CLIs</span>
+                  <span class="provider-detail">Claude Code, ChatGPT Codex, Antigravity, Gemini CLI, Grok CLI</span>
                 </li>
                 <li>
                   <span class="provider-name">OpenRouter OAuth</span>
-                  <span class="provider-detail">Curated writing models updated twice monthly</span>
+                  <span class="provider-detail">Recommended writing models updated twice a month</span>
                 </li>
                 <li>
-                  <span class="provider-name">7 direct APIs + local/LAN</span>
+                  <span class="provider-name">Direct APIs and local servers</span>
                   <span class="provider-detail">Anthropic, OpenAI, Gemini, xAI, DeepSeek, Kimi, GLM, Ollama, LM Studio</span>
                 </li>
               </ul>
@@ -304,30 +299,42 @@
         <section class="chapter" id="desktop">
           <div class="prose">
             <div class="chapter-copy">
-              <h2>Built for macOS, Linux, and Omarchy from the ground up</h2>
+              <h2>Native desktop behavior on macOS and Linux</h2>
               <p>
-                Files save atomically as plain UTF-8 Markdown while preserving symlinks and Unix
-                permissions, with Overflow notes and alternate versions stored in two trailing HTML
-                comments so Git diffs and other editors stay clean.
+                Proofwrite writes plain UTF-8 Markdown files atomically and keeps symlinks and Unix
+                permissions intact. Overflow notes and alternate versions live in two trailing HTML
+                comments so Git diffs and other editors read clean prose.
               </p>
               <p>
-                On Linux and Omarchy, Proofwrite syncs live with your active Omarchy theme
-                (<code>colors.toml</code> or <code>alacritty.toml</code>), hides the GTK menu bar
-                by default (<kbd>F10</kbd> toggles it), tiles down to <code>420px</code> wide, and
-                opens Settings as a fixed <code>450x450</code> floating window.
+                On Linux, Proofwrite hides the GTK menu bar until you press <kbd>F10</kbd>, tiles
+                down to <code>420px</code> wide, and opens Settings as a fixed <code>450x450</code>
+                floating window. On Omarchy, it also syncs live with your active theme from
+                <code>colors.toml</code> or <code>alacritty.toml</code>.
               </p>
             </div>
-            <div class="code-card">
+            <div class="provider-card">
               <div class="code-card-head">
                 <span>Native desktop details</span>
-                <span>macOS &amp; Linux</span>
+                <span>macOS and Linux</span>
               </div>
-              <pre><code>Format     Plain UTF-8 .md + trailing comments
-Saves      Atomic writes, keeps symlinks &amp; chmod
-Shortcuts  Ctrl writing keys on macOS and Linux
-Omarchy    Live theme sync + F10 menu + 420px tile
-Export     Copy as HTML (skips ghosts), Post to X
-Zoom       Persistent text size (Cmd/Ctrl + - 0)</code></pre>
+              <ul class="provider-list">
+                <li>
+                  <span class="provider-name">Plain Markdown files</span>
+                  <span class="provider-detail">Atomic UTF-8 saves keep symlinks and Unix permissions</span>
+                </li>
+                <li>
+                  <span class="provider-name">Shared writing shortcuts</span>
+                  <span class="provider-detail">Ctrl writing keys across macOS and Linux, persistent zoom</span>
+                </li>
+                <li>
+                  <span class="provider-name">Linux and Omarchy</span>
+                  <span class="provider-detail">Live Omarchy theme sync, F10 menu toggle, 420px tiling</span>
+                </li>
+                <li>
+                  <span class="provider-name">Clean export</span>
+                  <span class="provider-detail">Copy as HTML without ghosted cuts, or open Post to X</span>
+                </li>
+              </ul>
             </div>
           </div>
         </section>
@@ -335,11 +342,11 @@ Zoom       Persistent text size (Cmd/Ctrl + - 0)</code></pre>
 
       <section class="tour-cta">
         <div class="prose">
-          <h2>Ready to try it on a real draft?</h2>
-          <p>Free, MIT-licensed, and built to stay out of your way.</p>
+          <h2>Try Proofwrite on a real draft</h2>
+          <p>Free and MIT-licensed for macOS 11 or later and Linux.</p>
           <div class="tour-cta-actions">
             <a class="btn" href="../#download">Download Proofwrite</a>
-            <a href="../guide/">Read the quick Guide</a>
+            <a href="../guide/">Read the Guide</a>
           </div>
         </div>
       </section>
@@ -362,7 +369,7 @@ Zoom       Persistent text size (Cmd/Ctrl + - 0)</code></pre>
           </nav>
         </div>
         <p class="footer-note">
-          Proofwrite is unaffiliated with 37signals. We’ll link to Jason Fried’s official Write_On when it ships.
+          Proofwrite is unaffiliated with 37signals. We'll link to Jason Fried's official Write_On when it ships.
         </p>
       </div>
     </footer>
