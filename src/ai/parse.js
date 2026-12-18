@@ -394,7 +394,15 @@ const isEchoReason = (quote, reason) => {
   const r = normEcho(reason);
   if (!r) return true;
   if (!q) return false;
-  return r === q || (r.length >= 16 && q.includes(r));
+  if (r === q || (r.length >= 16 && q.includes(r))) return true;
+  const rWords = r.split(' ').filter(Boolean);
+  if (rWords.length < 4) return false;
+  const qSet = new Set(q.split(' ').filter(Boolean));
+  let shared = 0;
+  for (const word of rWords) {
+    if (qSet.has(word)) shared += 1;
+  }
+  return shared * 5 >= rWords.length * 4;
 };
 
 const isWordToken = (t) => /^[\p{L}\p{N}\p{M}]/u.test(t);

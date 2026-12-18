@@ -333,6 +333,7 @@ test('Proof prompts preserve draft language and include negative precision rules
 
   const objectionsUser = proofRequest('objections', PARAGRAPHS).messages.at(-1).content;
   assert.match(objectionsUser, /non-flattering critic/i);
+  assert.match(objectionsUser, /never restate or summarize the quoted sentence/i);
   assert.match(objectionsUser, /at most twenty words/i);
 
   // All three substance passes reuse the standard mark parser cleanly, and echo-only reasons are rejected.
@@ -351,6 +352,45 @@ test('Proof prompts preserve draft language and include negative precision rules
     assert.equal(parsed.items.length, 1, kind);
     assert.equal(parsed.items[0].n, 2, kind);
   }
+
+  // Near-verbatim echo with one word conjugated (e.g. "raising" -> "Raises") is rejected.
+  const para = [
+    {
+      n: 1,
+      text: 'We cannot redistribute what the economy has not yet produced, so raising taxes on exporters will fix national productivity overnight.',
+    },
+  ];
+  const nearEcho = parseProofResponse(
+    'objections',
+    JSON.stringify({
+      marks: [
+        {
+          n: 1,
+          text: para[0].text,
+          reason: 'Raises taxes on exporters will fix national productivity overnight.',
+        },
+      ],
+    }),
+    para,
+  );
+  assert.equal(nearEcho.items.length, 0);
+  assert.equal(nearEcho.rejected, 1);
+
+  const realCritique = parseProofResponse(
+    'objections',
+    JSON.stringify({
+      marks: [
+        {
+          n: 1,
+          text: para[0].text,
+          reason: 'Assumes taxing exporters raises productivity instead of shrinking exports.',
+        },
+      ],
+    }),
+    para,
+  );
+  assert.equal(realCritique.items.length, 1);
+  assert.equal(realCritique.rejected, 0);
 });
 
 // --- proof responses ----------------------------------------------------------------------

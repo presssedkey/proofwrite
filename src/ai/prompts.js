@@ -239,7 +239,7 @@ const MARK_TASKS = {
   },
   objections: {
     task: 'Act as a blunt, non-flattering critic — never praise, hedge, or soften. Find the biggest logical leaps, unstated assumptions, or predictable counterarguments a skeptical reader would push back on. Do not nitpick prose style or flag objections the draft already answers nearby.',
-    unit: 'Quote each whole sentence where the leap or vulnerable claim stands.',
+    unit: 'Quote each whole sentence where the leap or vulnerable claim stands. In reason, state the specific counterargument or missing logical link (for example: "Assumes taxing exporters raises productivity instead of shrinking exports.") — never restate or summarize the quoted sentence.',
     reasonLimit: 'twenty',
   },
 };
@@ -381,7 +381,7 @@ export function proofRequest(kind, paragraphs, options = {}) {
           `Below is a draft, one numbered paragraph per line. ${mark.task}`,
           ...(hasHeadings ? ['Unnumbered lines starting with # are section headings shown for context only — do not mark them; only mark passages inside the numbered paragraphs.'] : []),
           '',
-          `${mark.unit} Copy each passage exactly as it appears, character for character, and give its paragraph number and a concrete reason written strictly in the language of the draft itself (English for an English draft, Spanish for a Spanish draft, etc.; at most ${mark.reasonLimit ?? 'twelve'} words).`,
+          `${mark.unit} Copy each passage exactly as it appears, character for character, and give its paragraph number and a concrete reason that explains what is wrong (never merely repeating or paraphrasing the quoted words), written strictly in the language of the draft itself (English for an English draft, Spanish for a Spanish draft, etc.; at most ${mark.reasonLimit ?? 'twelve'} words).`,
           `Mark at most ${limit} passages, choosing only the ones that genuinely matter. Never pad the list — if the draft is clean, return an empty list.`,
           '',
           draft,
