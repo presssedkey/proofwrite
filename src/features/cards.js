@@ -13,7 +13,7 @@ const el = (tag, className, text) => {
 function shortcutsCard() {
   const isMac = /mac/i.test(globalThis.navigator?.platform ?? globalThis.navigator?.userAgent ?? '');
   const settingsKey = isMac ? 'Cmd+,' : 'Ctrl+,';
-  const zoomKeys = isMac ? 'Cmd+ / Cmd- / Cmd+0' : 'Ctrl+ / Ctrl- / Ctrl+0';
+  const zoomKeys = isMac ? 'Cmd+ / - / 0' : 'Ctrl+ / - / 0';
   const list = el('div', 'list');
   for (const { keys, label } of [
     ...SHORTCUTS.filter((shortcut) => !shortcut.hidden),
