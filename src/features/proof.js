@@ -19,16 +19,16 @@ import { blocksToHtml } from '../doc/format.js';
 
 const PROSE_IDEAS = [
   { kind: 'typos', label: 'Fix punctuation and typos', about: 'Finds misspellings, doubled words and slips of punctuation. Each fix is shown first, and you choose which to take.' },
-  { kind: 'weak', label: 'Mark the weakest sentences', about: 'Points at the sentences that say least or repeat what has been said. It only marks them; what happens to them is up to you.' },
-  { kind: 'long', label: 'Mark sentences that run long', about: 'Points at sentences with so many words or clauses that a reader may lose the thread. Nothing is changed.' },
-  { kind: 'convoluted', label: 'Mark convoluted sentences', about: 'Points at sentences whose shape makes a simple point hard to follow. Nothing is changed.' },
-  { kind: 'tone', label: 'Mark words that don’t fit the tone', about: 'Points at words that are fancier, stiffer or more casual than the writing around them. Nothing is changed.' },
-  { kind: 'filler', label: 'Mark hedges and filler', about: 'Points at words that soften or pad without adding meaning. Nothing is changed.' },
+  { kind: 'weak', label: 'Weakest sentences', about: 'Points at the sentences that say least or repeat what has been said. It only marks them; what happens to them is up to you.' },
+  { kind: 'long', label: 'Long sentences', about: 'Points at sentences with so many words or clauses that a reader may lose the thread. Nothing is changed.' },
+  { kind: 'convoluted', label: 'Convoluted sentences', about: 'Points at sentences whose shape makes a simple point hard to follow. Nothing is changed.' },
+  { kind: 'tone', label: 'Off-tone words', about: 'Points at words that are fancier, stiffer or more casual than the writing around them. Nothing is changed.' },
+  { kind: 'filler', label: 'Hedges and filler', about: 'Points at words that soften or pad without adding meaning. Nothing is changed.' },
 ];
 const ARGUMENT_IDEAS = [
-  { kind: 'contradictions', label: 'Mark internal contradictions', about: 'Points at claims that clash with something said earlier in the draft. Nothing is changed.' },
-  { kind: 'unsourced', label: 'Mark claims that need a source', about: 'Points at factual, statistical or causal assertions lacking evidence or attribution. It only flags them and never invents sources.' },
-  { kind: 'objections', label: 'Poke holes in the argument', about: 'Bluntly points at logical leaps, unstated assumptions and likely reader objections without flattering or rewriting.' },
+  { kind: 'contradictions', label: 'Internal contradictions', about: 'Points at claims that clash with something said earlier in the draft. Nothing is changed.' },
+  { kind: 'unsourced', label: 'Claims needing a source', about: 'Points at factual, statistical or causal assertions lacking evidence or attribution. It only flags them and never invents sources.' },
+  { kind: 'objections', label: 'Holes in the argument', about: 'Bluntly points at logical leaps, unstated assumptions and likely reader objections without flattering or rewriting.' },
 ];
 const IDEAS = [...PROSE_IDEAS, ...ARGUMENT_IDEAS];
 const TRIMS_ABOUT = 'Fades what could go to make the piece about 10, 20, 30 or 50 percent shorter. Click a faded passage to revive it; Ghost all ghosts the rest, and Ghost brings any of it back.';
@@ -103,17 +103,34 @@ export function createProof({ editor, ui, ai, commands, cards }) {
 
   // --- the popover ----------------------------------------------------------------------------
 
-  const guide = el('div', 'row guide');
-  guide.append(el('span', 'label', 'Proof guide…'), el('span', 'note', 'what each idea does'));
   const makeIdeaRow = ({ kind, label }) => {
     const row = el('div', 'row idea');
+    row.setAttribute('role', 'menuitem');
     row.append(el('span', 'label', label));
     row.dataset.kind = kind;
     return row;
   };
   const proseIdeas = PROSE_IDEAS.map(makeIdeaRow);
   const argumentIdeas = ARGUMENT_IDEAS.map(makeIdeaRow);
-  const ideas = [...proseIdeas, ...argumentIdeas];
+  const columns = { prose: proseIdeas, argument: argumentIdeas };
+
+  const proseCol = el('div', 'col col-prose');
+  const proseHead = el('div', 'col-head');
+  proseHead.append(el('span', 'col-title', 'Prose'));
+  proseCol.append(proseHead, ...proseIdeas);
+
+  const argumentCol = el('div', 'col col-argument');
+  const argumentHead = el('div', 'col-head');
+  const guideLink = el('button', 'guide-link', 'Guide ?');
+  guideLink.type = 'button';
+  guideLink.title = 'What each pass does (?)';
+  argumentHead.append(el('span', 'col-title', 'Argument'), guideLink);
+  const promise = el('p', 'col-note', 'Marks only, never rewrites. Typos ask before changing a letter.');
+  argumentCol.append(argumentHead, ...argumentIdeas, promise);
+
+  const grid = el('div', 'columns');
+  grid.append(proseCol, argumentCol);
+
   const levelButtons = [{ id: 'original', label: 'Original' }, ...TRIM_LEVELS].map(({ id, label, percent }) => {
     const level = el('button', 'level');
     level.type = 'button';
@@ -129,9 +146,7 @@ export function createProof({ editor, ui, ai, commands, cards }) {
   const setupLink = el('button', 'setup-link', 'Connect an AI');
   setupLink.type = 'button';
   setupBar.append(el('span', '', 'No AI connected yet.'), setupLink);
-  const rows = [guide, ...ideas];
-  for (const row of rows) row.setAttribute('role', 'menuitem');
-  menu.append(guide, el('hr'), ...proseIdeas, el('hr'), ...argumentIdeas, el('hr'), levelRow, setupBar);
+  menu.append(grid, el('hr'), levelRow, setupBar);
 
   const isNoAi = () => ai.ready?.() === false;
   const syncAiReady = () => {
@@ -141,7 +156,8 @@ export function createProof({ editor, ui, ai, commands, cards }) {
   };
   ai.onReady?.(syncAiReady);
 
-  let menuArea = 'rows'; // 'rows' or 'levels'
+  let menuArea = 'prose'; // 'prose', 'argument', or 'levels'
+  let lastCol = 'prose';
   let menuRowIdx = 0;
   let menuLevelIdx = 0;
 
@@ -150,7 +166,8 @@ export function createProof({ editor, ui, ai, commands, cards }) {
     return Math.max(0, levelButtons.findIndex((level) => level.dataset.level === id));
   };
   const syncMenuHighlight = () => {
-    rows.forEach((row, i) => row.classList.toggle('is-current', menuArea === 'rows' && i === menuRowIdx));
+    proseIdeas.forEach((row, i) => row.classList.toggle('is-current', menuArea === 'prose' && i === menuRowIdx));
+    argumentIdeas.forEach((row, i) => row.classList.toggle('is-current', menuArea === 'argument' && i === menuRowIdx));
     levelButtons.forEach((level, i) => level.classList.toggle('is-hovered', menuArea === 'levels' && i === menuLevelIdx));
   };
   /** Outlines the level a trim is out for, or Original when none is. */
@@ -161,7 +178,8 @@ export function createProof({ editor, ui, ai, commands, cards }) {
 
   function openMenu() {
     if (ui.get('proof')) return;
-    menuArea = 'rows';
+    menuArea = 'prose';
+    lastCol = 'prose';
     menuRowIdx = 0;
     menuLevelIdx = pendingLevelIndex();
     markPending();
@@ -194,10 +212,6 @@ export function createProof({ editor, ui, ai, commands, cards }) {
   }
 
   function runMenuRow(row) {
-    if (row === guide) {
-      cards.open('proof-guide');
-      return;
-    }
     if (isNoAi()) {
       commands.run('settings');
       return;
@@ -212,7 +226,7 @@ export function createProof({ editor, ui, ai, commands, cards }) {
       if (level) runMenuLevel(level);
       return;
     }
-    const row = rows[menuRowIdx];
+    const row = columns[menuArea]?.[menuRowIdx];
     if (row) runMenuRow(row);
   }
 
@@ -237,11 +251,13 @@ export function createProof({ editor, ui, ai, commands, cards }) {
   button.addEventListener('click', () => (ui.get('proof') ? closeMenu() : openMenu()));
   menu.addEventListener('mousedown', (event) => event.preventDefault()); // the caret stays where it is
   menu.addEventListener('mouseover', (event) => {
-    const row = event.target.closest('.row');
+    const row = event.target.closest('.row.idea');
     const level = event.target.closest('.level');
     if (row) {
-      menuArea = 'rows';
-      menuRowIdx = rows.indexOf(row);
+      const inArg = argumentIdeas.includes(row);
+      menuArea = inArg ? 'argument' : 'prose';
+      lastCol = menuArea;
+      menuRowIdx = (inArg ? argumentIdeas : proseIdeas).indexOf(row);
       syncMenuHighlight();
     } else if (level) {
       menuArea = 'levels';
@@ -250,13 +266,18 @@ export function createProof({ editor, ui, ai, commands, cards }) {
     }
   });
   menu.addEventListener('click', (event) => {
+    if (event.target.closest('.guide-link')) {
+      closeMenu();
+      cards.open('proof-guide');
+      return;
+    }
     if (event.target.closest('.setup-link')) {
       closeMenu();
       commands.run('settings');
       return;
     }
     const level = event.target.closest('.level');
-    const row = event.target.closest('.row');
+    const row = event.target.closest('.row.idea');
     if (!level && !row) return;
     closeMenu();
     if (level) runMenuLevel(level);
@@ -276,28 +297,32 @@ export function createProof({ editor, ui, ai, commands, cards }) {
         if (event.ctrlKey || event.metaKey || event.altKey) return;
         if (event.key === 'Escape') {
           closeMenu();
+        } else if (event.key === '?') {
+          closeMenu();
+          cards.open('proof-guide');
         } else if (event.key === 'ArrowDown') {
-          if (menuArea === 'rows') {
-            if (menuRowIdx < rows.length - 1) menuRowIdx += 1;
+          if (menuArea === 'prose' || menuArea === 'argument') {
+            const list = columns[menuArea];
+            if (menuRowIdx < list.length - 1) menuRowIdx += 1;
             else {
               menuArea = 'levels';
               menuLevelIdx = pendingLevelIndex();
             }
           } else {
-            menuArea = 'rows';
+            menuArea = lastCol;
             menuRowIdx = 0;
           }
           syncMenuHighlight();
         } else if (event.key === 'ArrowUp') {
-          if (menuArea === 'rows') {
+          if (menuArea === 'prose' || menuArea === 'argument') {
             if (menuRowIdx > 0) menuRowIdx -= 1;
             else {
               menuArea = 'levels';
               menuLevelIdx = pendingLevelIndex();
             }
           } else {
-            menuArea = 'rows';
-            menuRowIdx = rows.length - 1;
+            menuArea = lastCol;
+            menuRowIdx = columns[lastCol].length - 1;
           }
           syncMenuHighlight();
         } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -305,9 +330,15 @@ export function createProof({ editor, ui, ai, commands, cards }) {
             const step = event.key === 'ArrowRight' ? 1 : -1;
             menuLevelIdx = (menuLevelIdx + step + levelButtons.length) % levelButtons.length;
             syncMenuHighlight();
+          } else {
+            menuArea = menuArea === 'prose' ? 'argument' : 'prose';
+            lastCol = menuArea;
+            menuRowIdx = Math.min(menuRowIdx, columns[menuArea].length - 1);
+            syncMenuHighlight();
           }
         } else if (event.key === 'Home') {
-          menuArea = 'rows';
+          menuArea = 'prose';
+          lastCol = 'prose';
           menuRowIdx = 0;
           syncMenuHighlight();
         } else if (event.key === 'End') {
