@@ -1194,7 +1194,7 @@ fn doc_save_reply(state: State<'_, AppState>, request_id: String, saved: bool) {
 }
 
 #[tauri::command]
-fn ai_start(
+async fn ai_start(
     window: WebviewWindow,
     state: State<'_, AppState>,
     request: AiStartRequest,

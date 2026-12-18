@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tokio::task::JoinHandle;
+use tauri::async_runtime::JoinHandle;
 use url::Url;
 
 pub const DEFAULT_ADDRESS: &str = "https://gw.lunaroute.com/v1";
@@ -223,7 +223,7 @@ impl AIClient {
 
         let task_key = key.clone();
         let task_id = id.clone();
-        let handle = tokio::spawn(async move {
+        let handle = tauri::async_runtime::spawn(async move {
             let emit_delta = Arc::clone(&emit);
             let delta_id = task_id.clone();
             let result = client
@@ -2202,5 +2202,42 @@ mod tests {
             default_cli_model(ProviderId::GrokCli, &xai_only),
             "default"
         );
+    }
+
+    #[test]
+    fn start_spawns_cleanly_outside_tokio_runtime() {
+        // Regression guard: Tauri's main thread has no ambient Tokio runtime context, so
+        // AIClient::start must use tauri::async_runtime::spawn rather than tokio::spawn.
+        assert!(
+            tokio::runtime::Handle::try_current().is_err(),
+            "test must run outside a Tokio runtime"
+        );
+        let client = make_client("http://api.openai.com/v1", Some("sk-test"), Some("openai"));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let asked = Asked {
+            messages: vec![serde_json::json!({
+                "role": "user",
+                "content": "hello",
+            })],
+            max_tokens: Some(64),
+            effort: None,
+            schema: None,
+        };
+        client.start("main".into(), "req-sync-1".into(), asked, move |ev| {
+            let _ = tx.send(ev);
+        });
+        let event = rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("expected stream event from tauri async runtime");
+        match event {
+            AiStreamEvent::Error { id, message, .. } => {
+                assert_eq!(id, "req-sync-1");
+                assert!(
+                    message.to_ascii_lowercase().contains("https"),
+                    "unexpected error: {message}"
+                );
+            }
+            other => panic!("expected Error event for plain HTTP public host, got {other:?}"),
+        }
     }
 }
