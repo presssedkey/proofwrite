@@ -6,7 +6,7 @@ Cross-platform desktop writing studio for macOS, Omarchy, and Linux (`presssedke
 
 - **Independent homage:** MIT-licensed desktop app inspired by Jason Fried's `Write_On` (always spell with the underscore `Write_On` in credits, UI, and docs) and built on Joey Simhon's `write-on-replica`. State clearly that it is unaffiliated with 37signals and link to Jason's official release when it ships.
 - **Stay small:** Proofwrite is intentionally minimal. Favor bug fixes, polish, and faithfulness to `Write_On` over new editor features (see `CONTRIBUTING.md`).
-- **AI never rewrites prose:** Proof passes only propose reversible ghost cuts (10% to 50% trims), ask before fixing typos, or attach read-only editorial marks. Keep parsers (`src/ai/parse.js`) resilient to self-correcting models by reading the final JSON object.
+- **AI never rewrites prose:** Proof passes only propose reversible ghost cuts (10% to 50% trims), ask before fixing typos, or attach read-only editorial marks (prose passes plus argument passes: contradictions, unsourced claims, and objections). In the Alternatives panel, writers can type `??` for blind options, `? <cue>` + Return for one-shot directional steer, and toggle `Diff` (or press `Ctrl+D`) for a transient word-level before/after preview in place. Keep parsers (`src/ai/parse.js`) resilient to self-correcting models by reading the final JSON object.
 
 ## Architecture and design boundaries
 
@@ -22,7 +22,7 @@ The repo has three zero-bundler surfaces:
 
 ## Platform and shortcut conventions
 
-- **Shortcuts:** Writing shortcuts (`Ctrl+Shift+A/G/R/X/D/L/C/P`, `Ctrl+/`, `Ctrl+B/I/U`, `Ctrl+?`) use `Ctrl` on both macOS and Linux. App-level shortcuts (`New`, `Open`, `Save`, `Save As`, `Close`, `Quit`, `Settings`, `Zoom`, `Copy as HTML`) adapt to `Cmd` on macOS and `Ctrl` on Linux.
+- **Shortcuts:** Writing shortcuts (`Ctrl+Shift+A/G/R/L/D/H/X`, `Ctrl+P`, `Ctrl+/`, `Ctrl+B/I/U`, `Ctrl+?`, plus unlisted `Ctrl+Shift+P` for Proof) use `Ctrl` on both macOS and Linux. App-level shortcuts (`New`, `Open`, `Save`, `Save As`, `Close`, `Quit`, `Settings`, `Zoom`, `Copy as HTML`) adapt to `Cmd` on macOS and `Ctrl` on Linux.
 - **Linux and Omarchy:** The GTK menu bar starts hidden (`F10` toggles it), `src/features/shortcuts.js` owns Linux `Ctrl` app accelerators so they work while hidden without double-firing when shown, windows tile down to `420px` wide, and Settings opens as a fixed `450x450` floating window. Linux/Omarchy behaviors have not yet been smoke-tested on a physical Omarchy machine; keep Linux guards covered by unit tests.
 - **Data paths and uninstall:** When changing app data, cache, or offline-model directories, update `packaging/homebrew/proofwrite.rb.tmpl` (`zap`) and `site/guide/index.html#uninstall` together.
 

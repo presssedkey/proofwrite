@@ -143,8 +143,12 @@
           <p>
             Hover over underlined text and press <kbd>Left</kbd> or <kbd>Right</kbd> to switch
             versions in place. Press Delete while hovering to remove the version currently showing.
-            Type <code>??</code> in the side panel to ask your AI for options; AI suggestions show a
-            robot icon so you always know which lines came from the model.
+            Type <code>??</code> in the side panel to ask your AI for options, or type
+            <code>? </code> followed by a short direction (for example <code>? less defensive</code>)
+            and press Return to steer the suggestions. AI suggestions show a robot icon so you
+            always know which lines came from the model. While previewing another version, click
+            <strong>Diff</strong> in the panel header or press <kbd>Ctrl+D</kbd> to compare it word by
+            word against your original in place.
           </p>
 
           <h3>Ghost instead of deleting</h3>
@@ -164,7 +168,7 @@
           <p>
             When you type, the edge controls fade out until your pointer moves. Click the word count
             to enter Read mode and hide all underlines. Press
-            <kbd data-keys="macos">Cmd+Shift+C</kbd><span data-keys="both"> on macOS or </span><kbd data-keys="linux">Ctrl+Shift+C</kbd><span data-keys="both"> on Linux</span>
+            <kbd data-keys="macos">Cmd+Shift+H</kbd><span data-keys="both"> on macOS or </span><kbd data-keys="linux">Ctrl+Shift+H</kbd><span data-keys="both"> on Linux</span>
             to copy clean HTML with your active trims already applied.
             See <a href="#shortcuts">Keyboard shortcuts</a> for every binding.
           </p>
@@ -173,7 +177,7 @@
         <section class="docs-section" id="proof">
           <h2>Proof passes</h2>
           <p>
-            Click PROOF in the top-right corner or press <kbd>Ctrl+Shift+L</kbd>. Proof reads your
+            Click PROOF in the bottom bar or press <kbd>Ctrl+P</kbd>. Proof reads your
             draft and points at problems or proposes reversible cuts. It never rewrites your prose.
           </p>
           <ul>
@@ -188,9 +192,11 @@
               to keep your original wording.
             </li>
             <li>
-              <strong>Five editorial marks point without changing text.</strong> Choose weakest
-              sentences, sentences that run long, convoluted sentences, words that do not fit the
-              tone, or hedges and filler. Hover a mark to read the reason, or click to dismiss it.
+              <strong>Eight read-only editorial marks point without changing text.</strong> Choose
+              five prose passes (weakest sentences, sentences that run long, convoluted sentences,
+              words that do not fit the tone, or hedges and filler) or three argument passes
+              (internal contradictions, claims that need a source, or poke holes in the argument).
+              Hover a mark to read the reason, or click to dismiss it.
             </li>
           </ul>
         </section>
@@ -263,10 +269,10 @@
               <tr><td><kbd>Left</kbd> / <kbd>Right</kbd> (hovering)</td><td>Switch versions in place</td></tr>
               <tr><td><kbd>Delete</kbd> (hovering)</td><td>Remove the version currently showing</td></tr>
               <tr><td><kbd>Ctrl+/</kbd></td><td>Ghost selection, or revive ghosted text</td></tr>
-              <tr><td><kbd>Ctrl+Shift+X</kbd></td><td>Move selection to Overflow</td></tr>
+              <tr><td><kbd>Ctrl+Shift+L</kbd></td><td>Move selection to Overflow</td></tr>
               <tr><td><kbd>Ctrl+Shift+D</kbd></td><td>Toggle Overflow drawer</td></tr>
               <tr><td><kbd>Ctrl+Return</kbd></td><td>In Overflow, insert text into the page</td></tr>
-              <tr><td><kbd>Ctrl+Shift+L</kbd></td><td>Open Proof menu (trim, typos, marks)</td></tr>
+              <tr><td><kbd>Ctrl+P</kbd></td><td>Open Proof menu (trim, typos, marks)</td></tr>
               <tr><td><span data-keys="macos"><kbd>Cmd+B</kbd> / </span><kbd>Ctrl+B</kbd></td><td>Bold</td></tr>
               <tr><td><span data-keys="macos"><kbd>Cmd+I</kbd> / </span><kbd>Ctrl+I</kbd></td><td>Italic</td></tr>
             </tbody>
@@ -277,8 +283,8 @@
             <tbody>
               <tr><td><kbd>Ctrl+Shift+R</kbd></td><td>Read mode (hide marks and controls)</td></tr>
               <tr><td><kbd>Ctrl+U</kbd></td><td>View source (Markdown, As saved, Readable)</td></tr>
-              <tr><td><kbd data-keys="macos">Cmd+Shift+C</kbd><span data-keys="both"> / </span><kbd data-keys="linux">Ctrl+Shift+C</kbd></td><td>Copy as HTML with active trims applied</td></tr>
-              <tr><td><kbd>Ctrl+Shift+P</kbd></td><td>Post to X</td></tr>
+              <tr><td><kbd data-keys="macos">Cmd+Shift+H</kbd><span data-keys="both"> / </span><kbd data-keys="linux">Ctrl+Shift+H</kbd></td><td>Copy as HTML with active trims applied</td></tr>
+              <tr><td><kbd>Ctrl+Shift+X</kbd></td><td>Post to X</td></tr>
               <tr><td><kbd data-keys="macos">Cmd+</kbd><span data-keys="both"> / </span><kbd data-keys="linux">Ctrl+</kbd></td><td>Increase text size</td></tr>
               <tr><td><kbd data-keys="macos">Cmd-</kbd><span data-keys="both"> / </span><kbd data-keys="linux">Ctrl-</kbd></td><td>Decrease text size</td></tr>
               <tr><td><kbd data-keys="macos">Cmd+0</kbd><span data-keys="both"> / </span><kbd data-keys="linux">Ctrl+0</kbd></td><td>Reset text size</td></tr>

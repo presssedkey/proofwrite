@@ -18,7 +18,7 @@ Cross-platform desktop writing studio for **macOS** and **Linux** ([proofwrite.a
 
 ## Features
 
-- **Distraction-free Markdown editor** with inline word/sentence/paragraph alternatives, ghosted drafts, overflow scratchpad, Proof passes (trims, typos, marks), auto-fading edge chrome while typing, read mode, source view, Copy as HTML (`Ctrl+Shift+C` / `Cmd+Shift+C`), persistent View text zoom (`Cmd+` / `Cmd-` / `Cmd+0`), and canvas particle/audio effects.
+- **Distraction-free Markdown editor** with inline word/sentence/paragraph alternatives, ghosted drafts, overflow scratchpad, Proof passes (trims, typos, marks), auto-fading edge chrome while typing, read mode, source view, Copy as HTML (`Ctrl+Shift+H` / `Cmd+Shift+H`), persistent View text zoom (`Cmd+` / `Cmd-` / `Cmd+0`), and canvas particle/audio effects.
 - **Native desktop files (macOS & Linux)**:
   - Native Open / Save / Save As dialogs (`tauri-plugin-dialog`) with atomic local file reads/writes preserving symlinks and Unix permissions.
   - Opens `.md`, `.markdown`, and `.txt` files via OS file associations (double-click, CLI arguments, and macOS open-file events).
@@ -108,7 +108,7 @@ npm run build     # Builds native bundles (macOS: .app + .dmg; Linux: AppImage +
 - **Wayland / NVIDIA GPU compositing**: Proofwrite automatically sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` when `WAYLAND_DISPLAY` and `/sys/module/nvidia` are present (unless overridden). On other drivers exhibiting WebKitGTK 4.1 blank frames or flicker under Wayland DMABUF, launch with `WEBKIT_DISABLE_DMABUF_RENDERER=1 proofwrite`.
 - **Hyprland / Omarchy**: On Linux, Proofwrite hides the GTK menu bar by default (press `F10` to show or hide it), tiles cleanly down to `420px` wide, opens Settings as a fixed-size `450×450` window so Hyprland floats it automatically, and follows your active Omarchy theme by default (uncheck **Follow Omarchy theme** in Settings to switch back to the midnight palette).
 - **Web Audio**: Synthesized tick/boom/thump effects require GStreamer plugins (`gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`) for WebKitGTK WebAudio; if unavailable, the audio engine degrades silently without affecting editing.
-- **Shortcuts**: Document shortcuts (`Ctrl+Shift+R`, `Ctrl+Shift+A`, `Ctrl+Shift+G`, `Ctrl+/`, `Ctrl+B`, `Ctrl+I`, `Ctrl+U`, `Ctrl+Shift+C`, `Ctrl+Shift+D`, `Ctrl+Shift+X`, `Ctrl+Shift+L`, `Ctrl+Shift+P`, `Ctrl+?`) work identically on macOS and Linux. App-level shortcuts adapt per OS (`Cmd+N/O/S/Shift+S/Shift+C/W/Q/,` and `Cmd+`/`Cmd-`/`Cmd+0` on macOS; `Ctrl+N/O/S/Shift+S/W/Q/,`, `Ctrl+`/`Ctrl-`/`Ctrl+0`, and `F10` menu toggle on Linux).
+- **Shortcuts**: Document shortcuts (`Ctrl+Shift+R`, `Ctrl+Shift+A`, `Ctrl+Shift+G`, `Ctrl+/`, `Ctrl+B`, `Ctrl+I`, `Ctrl+U`, `Ctrl+P`, `Ctrl+Shift+H`, `Ctrl+Shift+D`, `Ctrl+Shift+L`, `Ctrl+Shift+X`, `Ctrl+?`) work identically on macOS and Linux. App-level shortcuts adapt per OS (`Cmd+N/O/S/Shift+S/Shift+H/W/Q/,` and `Cmd+`/`Cmd-`/`Cmd+0` on macOS; `Ctrl+N/O/S/Shift+S/W/Q/,`, `Ctrl+`/`Ctrl-`/`Ctrl+0`, and `F10` menu toggle on Linux).
 
 ## Uninstalling
 
