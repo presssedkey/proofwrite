@@ -43,7 +43,10 @@ export function createSourceView({ editor, ui, commands, native, trimmed = () =>
     node.textContent = content;
     // A line set in from the margin wraps to its own indent.
     const indent = view === 'readable' && kind === 'meta' ? content.length - content.trimStart().length : 0;
-    if (indent) node.style.cssText = `padding-left: ${indent}ch; text-indent: -${indent}ch`;
+    if (indent) {
+      node.style.paddingLeft = `${indent}ch`;
+      node.style.textIndent = `-${indent}ch`;
+    }
     return node;
   }
 

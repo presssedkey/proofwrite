@@ -16,14 +16,68 @@ import { parseAskInput } from '../ai/parse.js';
 const ROBOT =
   '<svg viewBox="20 -11 13 12" aria-hidden="true"><rect x="22.4" y="-6" width="8.2" height="6" rx="1.6" /><path d="M26.4 -8.5V-6" /><circle class="solid" cx="26.4" cy="-8.5" r=".8" /><circle class="solid" cx="24.9" cy="-3.1" r=".75" /><circle class="solid" cx="27.9" cy="-3.1" r=".75" /></svg>';
 
+/**
+ * Manages the alternatives panel's dynamic page-dimming rules via CSSOM on an existing
+ * same-origin stylesheet so the app does not need `<style>` injection or `style-src 'unsafe-inline'`.
+ */
+export function createFocusRules(doc = document, escape = (value) => CSS.escape(value)) {
+  let activeSheet = null;
+  let activeRules = [];
+  let activeVid = null;
+
+  function resolveSheet() {
+    const sheets = doc?.styleSheets;
+    if (!sheets) return null;
+    for (let i = sheets.length - 1; i >= 0; i -= 1) {
+      try {
+        if (sheets[i].cssRules) return sheets[i];
+      } catch {
+        // Cross-origin stylesheet; skip.
+      }
+    }
+    return null;
+  }
+
+  return function setFocusVid(nextVid) {
+    if (nextVid === activeVid) return;
+    if (activeSheet && activeRules.length) {
+      for (let i = activeRules.length - 1; i >= 0; i -= 1) {
+        const index = Array.prototype.indexOf.call(activeSheet.cssRules, activeRules[i]);
+        if (index !== -1) activeSheet.deleteRule(index);
+      }
+      activeRules = [];
+    }
+    if (!nextVid) {
+      activeVid = null;
+      return;
+    }
+    const sheet = activeSheet ?? resolveSheet();
+    if (!sheet) return;
+    activeSheet = sheet;
+    const id = escape(nextVid);
+    for (const rule of [
+      `#editor p { color: rgba(var(--text-rgb), 0.36); }`,
+      `#editor p:has([data-vid="${id}"]) { color: rgba(var(--text-rgb), 0.66); }`,
+      `#editor [data-vid="${id}"] { color: var(--text); }`,
+    ]) {
+      try {
+        const index = sheet.insertRule(rule, sheet.cssRules.length);
+        activeRules.push(sheet.cssRules[index]);
+      } catch {
+        // Ignore rules with selectors unsupported by the current WebView engine.
+      }
+    }
+    activeVid = nextVid;
+  };
+}
+
 export function createPanel({ editor, ui, alternatives, commands, decor }) {
   const root = document.getElementById('panel');
   const list = root.querySelector('.rows');
   const tabs = [...root.querySelectorAll('.tab')];
   const diffToggle = root.querySelector('.diff-toggle');
   if (diffToggle) diffToggle.title = 'Compare with original (Ctrl+D)';
-  const focusStyle = document.createElement('style');
-  document.head.append(focusStyle);
+  const setFocusVid = createFocusRules();
   // The panel's own run of ticks: home is the variant showing when it took the target.
   const session = new ToneSession({ idleMs: Infinity });
 
@@ -207,12 +261,7 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
       }
       tab.classList.toggle('active', tab.dataset.scope === model.scope);
     }
-    const id = CSS.escape(vid);
-    focusStyle.textContent = [
-      `#editor p { color: rgba(var(--text-rgb), 0.36); }`,
-      `#editor p:has([data-vid="${id}"]) { color: rgba(var(--text-rgb), 0.66); }`,
-      `#editor [data-vid="${id}"] { color: var(--text); }`,
-    ].join('\n');
+    setFocusVid(vid);
     syncDiff();
     syncHint();
   }
@@ -417,7 +466,7 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
     session.end();
     letGo();
     decor.setRows(null);
-    focusStyle.textContent = '';
+    setFocusVid(null);
     list.replaceChildren();
     for (const tab of tabs) {
       if (tab.dataset.scope === 'word') tab.textContent = 'Word';

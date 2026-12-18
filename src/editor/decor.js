@@ -54,12 +54,24 @@ function dotGrid(origin, ratio) {
 function measureAscent(source) {
   const style = getComputedStyle(source);
   const host = document.createElement('div');
-  host.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:pre;pointer-events:none';
+  Object.assign(host.style, {
+    position: 'absolute',
+    left: '0',
+    top: '0',
+    visibility: 'hidden',
+    whiteSpace: 'pre',
+    pointerEvents: 'none',
+  });
   for (const property of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle']) host.style[property] = style[property];
   const text = document.createElement('span');
   text.textContent = 'x';
   const probe = document.createElement('span');
-  probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+  Object.assign(probe.style, {
+    display: 'inline-block',
+    width: '0',
+    height: '0',
+    verticalAlign: 'baseline',
+  });
   text.append(probe);
   host.append(text);
   document.body.append(host);
