@@ -2,25 +2,50 @@
 // cleaned and de-duplicated, and Proof results are checked against the text they claim to
 // be about before the app will act on them.
 
-import { trimUnits, sentenceCuts } from '../doc/trim.js';
+import { trimUnits, sentenceCuts, tokenize } from '../doc/trim.js';
 import { countWords } from '../doc/text.js';
 
 // --- streamed suggestions ---------------------------------------------------------------
 
-/** Collects streamed text and hands back whole lines as they complete. */
+/** Collects streamed text and hands back whole lines as they complete, skipping <think> blocks. */
 export class LineStream {
   #pending = '';
+  #inThink = false;
+
+  #stripThink(line) {
+    let out = '';
+    let rest = line;
+    while (rest.length > 0) {
+      if (this.#inThink) {
+        const close = /<\/(?:think|thinking|reasoning)\s*>/i.exec(rest);
+        if (!close) return out;
+        this.#inThink = false;
+        rest = rest.slice(close.index + close[0].length);
+      } else {
+        const open = /<(?:think|thinking|reasoning)(?:\s[^>]*)?>/i.exec(rest);
+        if (!open) {
+          out += rest.replace(/<\/(?:think|thinking|reasoning)\s*>/gi, '');
+          break;
+        }
+        out += rest.slice(0, open.index).replace(/<\/(?:think|thinking|reasoning)\s*>/gi, '');
+        this.#inThink = true;
+        rest = rest.slice(open.index + open[0].length);
+      }
+    }
+    return out;
+  }
 
   push(chunk) {
     this.#pending += chunk;
     const lines = this.#pending.split(/\r?\n/);
     this.#pending = lines.pop();
-    return lines.filter((line) => line.trim() !== '');
+    return lines.map((line) => this.#stripThink(line)).filter((line) => line.trim() !== '');
   }
 
   flush() {
-    const rest = this.#pending;
+    const rest = this.#stripThink(this.#pending);
     this.#pending = '';
+    this.#inThink = false;
     return rest.trim() ? [rest] : [];
   }
 }
@@ -37,17 +62,39 @@ const WRAPPERS = [
   ['[[', ']]'],
 ];
 
+/** Matches leading capitalization when the target begins with a capital (e.g. start of sentence/paragraph). */
+function alignLeadingCase(text, target, startsSentence) {
+  const needsUpper = startsSentence || /^[\s"'“‘«(¿¡]*\p{Lu}/u.test(target);
+  if (!needsUpper) return text;
+  // Preserve camelCase brands like "iPhone" or "macOS".
+  if (/^[\s"'“‘«(¿¡]*\p{Ll}\p{Lu}/u.test(text)) return text;
+  return text.replace(/^([\s"'“‘«(¿¡]*)(\p{Ll})/u, (_, lead, ch) => `${lead}${ch.toLocaleUpperCase()}`);
+}
+
 /** One line of the model's answer as a usable suggestion, or '' if it is not one. */
-export function cleanSuggestion(line, scope) {
-  let text = line.replace(/\s+/g, ' ').trim();
+export function cleanSuggestion(line, scope, { target = '', startsSentence = false } = {}) {
+  let text = line
+    .replace(/<(?:think|thinking|reasoning)(?:\s[^>]*)?>[\s\S]*?<\/(?:think|thinking|reasoning)\s*>/gi, ' ')
+    .replace(/<\/?(?:think|thinking|reasoning)(?:\s[^>]*)?>/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!text || /^`{3}/.test(text)) return '';
   text = text.replace(/^(?:\d+[.)]|[-*•–—])\s+/, '');
   if (/:$/.test(text)) return ''; // "Here are five alternatives:"
+  const targetTrimmed = target.trimEnd();
+  const targetTrailingPunct = /[.,;:]+$/.test(targetTrimmed);
+  const targetEndsSentencePunct = /[.!?…]["”’')\]]*$/.test(targetTrimmed);
 
   for (let changed = true; changed; ) {
     changed = false;
-    if (scope === 'word') {
+    if (scope === 'word' && !targetTrailingPunct) {
       const bare = text.replace(/[.,;:]+$/, '');
+      if (bare !== text) {
+        text = bare;
+        changed = true;
+      }
+    } else if (scope === 'sentence' && targetTrimmed && !targetEndsSentencePunct) {
+      const bare = text.replace(/\.+$/, '');
       if (bare !== text) {
         text = bare;
         changed = true;
@@ -63,7 +110,8 @@ export function cleanSuggestion(line, scope) {
       }
     }
   }
-  return text;
+  if (!text) return '';
+  return alignLeadingCase(text, target, startsSentence);
 }
 
 /**
@@ -71,14 +119,15 @@ export function cleanSuggestion(line, scope) {
  * add, or null. It drops repeats of what the writer already has (ignoring case), repeats
  * of itself, over-long "words", and anything past `count`.
  */
-export function suggestionFilter({ existing = [], count, scope }) {
+export function suggestionFilter({ existing = [], count, scope, target = '', startsSentence = false }) {
   const seen = new Set(existing.map((v) => v.trim().toLowerCase()));
+  const wordLimit = scope === 'word' ? Math.max(12, countWords(target) + 6) : Infinity;
   let accepted = 0;
   return (line) => {
     if (accepted >= count) return null;
-    const text = cleanSuggestion(line, scope);
+    const text = cleanSuggestion(line, scope, { target, startsSentence });
     if (!text) return null;
-    if (scope === 'word' && countWords(text) > 12) return null;
+    if (scope === 'word' && countWords(text) > wordLimit) return null;
     const key = text.toLowerCase();
     if (seen.has(key)) return null;
     seen.add(key);
@@ -87,8 +136,27 @@ export function suggestionFilter({ existing = [], count, scope }) {
   };
 }
 
-export function acceptSuggestions(lines, existing, count, scope) {
-  const accept = suggestionFilter({ existing, count, scope });
+/**
+ * Reads an empty-row entry in the Alternatives panel to tell whether it is an AI ask:
+ * - `??` fires immediately (`mode: 'ask'`)
+ * - `?` or `? <cue>` / `?? <cue>` holds in steer mode until Return (`mode: 'steer'`)
+ * - anything else is plain alternative text (`mode: 'none'`)
+ */
+export function parseAskInput(raw) {
+  if (typeof raw !== 'string') return { mode: 'none', cue: '' };
+  const cleaned = raw.replace(/\s*[\r\n]+\s*/g, ' ');
+  const trimmed = cleaned.trim();
+  if (trimmed === '??') return { mode: 'ask', cue: '' };
+  if (trimmed === '?') return { mode: 'steer', cue: '' };
+  const lead = cleaned.trimStart();
+  if (/^\?{1,2}\s/.test(lead)) {
+    return { mode: 'steer', cue: lead.replace(/^\?{1,2}\s+/, '').trim() };
+  }
+  return { mode: 'none', cue: '' };
+}
+
+export function acceptSuggestions(lines, existing, count, scope, options = {}) {
+  const accept = suggestionFilter({ existing, count, scope, ...options });
   return lines.map(accept).filter((text) => text !== null);
 }
 
@@ -313,6 +381,68 @@ function wordsChanged(before, after) {
   return a.length - shared + (b.length - shared);
 }
 
+/** Normalizes prose for comparing whether a model's reason merely echoed the marked quote. */
+const normEcho = (s) =>
+  s
+    .toLowerCase()
+    .replace(/[“”"'‘’`.,;:!?()[\]]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const isEchoReason = (quote, reason) => {
+  const q = normEcho(quote);
+  const r = normEcho(reason);
+  if (!r) return true;
+  if (!q) return false;
+  return r === q || (r.length >= 16 && q.includes(r));
+};
+
+const isWordToken = (t) => /^[\p{L}\p{N}\p{M}]/u.test(t);
+const isSpaceToken = (t) => /^\s+$/.test(t);
+
+/**
+ * When a model returns a whole sentence or paragraph in `find`/`replace` to fix one or
+ * two words, shrinks the span down to the exact changed tokens so the underline and card
+ * show only the actual fix. Short surgical fixes are kept as-is.
+ */
+function narrowTypoFix(original, replace) {
+  if (countWords(original) <= 5 && original.length <= 40) {
+    return { offset: 0, length: original.length, replace };
+  }
+  const a = tokenize(original);
+  const b = tokenize(replace);
+  let head = 0;
+  const maxHead = Math.min(a.length, b.length);
+  while (head < maxHead && a[head] === b[head]) head += 1;
+  let tail = 0;
+  while (tail < maxHead - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail += 1;
+
+  const midA = () => a.slice(head, a.length - tail);
+  const midB = () => b.slice(head, b.length - tail);
+  const needsLeft = () => {
+    const ma = midA();
+    const mb = midB();
+    return ma.length === 0 || mb.length === 0 || isSpaceToken(ma[0]) || isSpaceToken(mb[0]) || (!ma.some(isWordToken) && !mb.some(isWordToken));
+  };
+  if (needsLeft() && head > 0) {
+    if (isSpaceToken(a[head - 1]) && head > 1) head -= 2;
+    else head -= 1;
+  }
+  const ma = midA();
+  const mb = midB();
+  if (tail > 0 && ((ma.length && isSpaceToken(ma[ma.length - 1])) || (mb.length && isSpaceToken(mb[mb.length - 1])) || (!ma.some(isWordToken) && !mb.some(isWordToken)))) {
+    if (isSpaceToken(a[a.length - tail]) && tail > 1) tail -= 2;
+    else tail -= 1;
+  }
+
+  const prefixLen = a.slice(0, head).join('').length;
+  const suffixLen = tail > 0 ? a.slice(a.length - tail).join('').length : 0;
+  const nextQuote = original.slice(prefixLen, original.length - suffixLen);
+  const nextReplace = b.slice(head, b.length - tail).join('');
+  if (!nextQuote || nextQuote === nextReplace) return { offset: 0, length: original.length, replace };
+  return { offset: prefixLen, length: nextQuote.length, replace: nextReplace };
+}
+
 /** How much the piece needs a sentence: 1 to 5, and 5 where the model does not say. */
 const needOf = (value) => (Number.isInteger(value) ? Math.min(5, Math.max(1, value)) : 5);
 
@@ -384,12 +514,23 @@ export function parseProofResponse(kind, rawText, paragraphs) {
       rejected += 1;
       continue;
     }
-    const end = start + quote.length;
+    let end = start + quote.length;
+    let finalReplace = replace;
+    if (typos) {
+      const narrowed = narrowTypoFix(text.slice(start, end), replace);
+      start += narrowed.offset;
+      end = start + narrowed.length;
+      finalReplace = narrowed.replace;
+    }
     if (ranges.some(([s, e]) => start < e && end > s)) continue; // overlaps an earlier one
+    const reason = typeof entry.reason === 'string' ? entry.reason.trim() : '';
+    if (!typos && isEchoReason(quote, reason)) {
+      rejected += 1;
+      continue;
+    }
     ranges.push([start, end]);
     taken.set(n, ranges);
-    const reason = typeof entry.reason === 'string' ? entry.reason.trim() : '';
-    items.push(typos ? { n, start, end, replace, reason } : { n, start, end, reason });
+    items.push(typos ? { n, start, end, replace: finalReplace, reason } : { n, start, end, reason });
   }
   return { items, rejected };
 }

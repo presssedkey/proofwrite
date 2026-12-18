@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alternativesRequest, proofRequest, PROOF_KINDS, TRIM_LEVELS } from '../../src/ai/prompts.js';
-import { LineStream, cleanSuggestion, suggestionFilter, acceptSuggestions, parseProofResponse, arrivedSoFar, mergeTrimAnswers } from '../../src/ai/parse.js';
+import { alternativesRequest, normalizeCue, proofRequest, PROOF_KINDS, TRIM_LEVELS } from '../../src/ai/prompts.js';
+import { LineStream, cleanSuggestion, suggestionFilter, acceptSuggestions, parseAskInput, parseProofResponse, arrivedSoFar, mergeTrimAnswers } from '../../src/ai/parse.js';
 
 const PARAGRAPH = 'Most of the tension in a first draft comes from wanting every sentence to be final. It never ends.';
 
@@ -18,6 +18,17 @@ test('a word request marks the target in its paragraph and asks for five', () =>
   assert.ok(user.includes('pressure'), 'lists what the writer already has');
   assert.match(user, /\b5\b/);
   assert.equal(request.messages[0].role, 'system');
+});
+
+test('a multi-word phrase under word scope uses phrase wording, asks for three, and gets sentence token room', () => {
+  const phrase = 'wanting every sentence to be final';
+  const start = PARAGRAPH.indexOf(phrase);
+  const request = alternativesRequest({ scope: 'word', paragraph: PARAGRAPH, start, end: start + phrase.length, existing: [phrase] });
+  const user = request.messages.at(-1).content;
+  assert.equal(request.count, 3);
+  assert.ok(request.maxTokens >= 400 + 1000, `phrase gets sentence-sized room: ${request.maxTokens}`);
+  assert.match(user, /Give 3 alternatives for the marked phrase\./);
+  assert.ok(user.includes(`[[${phrase}]]`));
 });
 
 test('a sentence request asks for three and marks the whole sentence', () => {
@@ -84,6 +95,42 @@ test('brackets already in the text do not confuse the marking', () => {
   assert.equal(user.split('[[').length - 1, 1, 'exactly one marked target');
 });
 
+test('alternatives requests accept a one-line directional cue, defuse brackets, and bump effort to medium', () => {
+  const start = PARAGRAPH.indexOf('tension');
+  const request = alternativesRequest({
+    scope: 'word',
+    paragraph: PARAGRAPH,
+    start,
+    end: start + 7,
+    existing: ['tension'],
+    cue: '  less defensive, [[sharper]]\nsecond line  ',
+  });
+  const user = request.messages.at(-1).content;
+  assert.equal(request.effort, 'medium');
+  assert.match(user, /Writer’s direction.*less defensive, \[ \[sharper\] \] second line/);
+  assert.equal(user.split('[[').length - 1, 1, 'cue brackets are defused');
+
+  const blank = alternativesRequest({ scope: 'word', paragraph: PARAGRAPH, start, end: start + 7, existing: ['tension'], cue: '   ' });
+  assert.equal(blank.effort, 'low');
+  assert.doesNotMatch(blank.messages.at(-1).content, /Writer’s direction/);
+
+  assert.equal(normalizeCue('a'.repeat(200)).length, 140);
+});
+
+test('parseAskInput separates instant ??, steered ? <cue>, and normal alternatives', () => {
+  assert.deepEqual(parseAskInput('??'), { mode: 'ask', cue: '' });
+  assert.deepEqual(parseAskInput('  ??  '), { mode: 'ask', cue: '' });
+  assert.deepEqual(parseAskInput('?'), { mode: 'steer', cue: '' });
+  assert.deepEqual(parseAskInput('? '), { mode: 'steer', cue: '' });
+  assert.deepEqual(parseAskInput('? less defensive'), { mode: 'steer', cue: 'less defensive' });
+  assert.deepEqual(parseAskInput('?? emphasize incentives'), { mode: 'steer', cue: 'emphasize incentives' });
+  assert.deepEqual(parseAskInput('? shorter\nmore concrete'), { mode: 'steer', cue: 'shorter more concrete' });
+  assert.deepEqual(parseAskInput('?word'), { mode: 'none', cue: '' });
+  assert.deepEqual(parseAskInput('¿Por qué?'), { mode: 'none', cue: '' });
+  assert.deepEqual(parseAskInput('plain alternative'), { mode: 'none', cue: '' });
+  assert.deepEqual(parseAskInput(''), { mode: 'none', cue: '' });
+});
+
 // --- streamed lines ---------------------------------------------------------------------
 
 test('lines split across chunks are reassembled', () => {
@@ -113,12 +160,47 @@ test('commentary lines are dropped', () => {
   assert.equal(cleanSuggestion('Here are 5 alternatives:', 'word'), '');
   assert.equal(cleanSuggestion('Sure!', 'word'), 'Sure!'); // cannot be told from a suggestion; the count cap bounds it
   assert.equal(cleanSuggestion('```', 'word'), '');
+  assert.equal(cleanSuggestion('</think>', 'word'), '');
+  assert.equal(cleanSuggestion('<think>internal</think>friction', 'word'), 'friction');
   assert.equal(cleanSuggestion('', 'word'), '');
+
+  const stream = new LineStream();
+  assert.deepEqual(stream.push('<think>\nlet me think\n</think>\nFor the past two decades\n'), ['For the past two decades']);
+  assert.deepEqual(stream.push('Since 2004\n</think>\n'), ['Since 2004']);
+  assert.deepEqual(stream.flush(), []);
 });
 
 test('accepted suggestions skip duplicates, respect the count and, for words, a length limit', () => {
   const lines = ['Pressure', 'friction', 'Friction', 'strain', 'a very long line that is clearly a sentence and not a word at all really', 'conflict', 'stress', 'discord'];
   assert.deepEqual(acceptSuggestions(lines, ['tension', 'pressure'], 4, 'word'), ['friction', 'strain', 'conflict', 'stress']);
+});
+
+test('suggestions align leading capitalization and boundary punctuation to target placement', () => {
+  const target = 'Over the last twenty years, 97 percent of our export';
+  const lines = [
+    'for the last two decades, 97 percent of our export.',
+    'since 2004, 97 percent of our export',
+    'throughout the past twenty years, 97 percent of our export',
+  ];
+  assert.deepEqual(acceptSuggestions(lines, [target], 3, 'word', { target, startsSentence: true }), [
+    'For the last two decades, 97 percent of our export',
+    'Since 2004, 97 percent of our export',
+    'Throughout the past twenty years, 97 percent of our export',
+  ]);
+
+  // Leading opening punctuation in Spanish and camelCase brands.
+  assert.equal(cleanSuggestion('¿cómo funciona?', 'sentence', { target: '¿Qué pasa?', startsSentence: true }), '¿Cómo funciona?');
+  assert.equal(cleanSuggestion('iPhone apps', 'word', { target: 'Mobile apps', startsSentence: true }), 'iPhone apps');
+  // Sentence selected without trailing terminator (or a heading) drops a stray model-added period.
+  assert.equal(cleanSuggestion('Then you ship.', 'sentence', { target: 'Then you wait', startsSentence: true }), 'Then you ship');
+  assert.equal(cleanSuggestion('Then you ship.', 'sentence', { target: 'Then you wait.', startsSentence: true }), 'Then you ship.');
+
+  // Prompt explicitly instructs capitalization at sentence start and lowercase mid-sentence.
+  const startReq = alternativesRequest({ scope: 'word', paragraph: PARAGRAPH, start: 0, end: 4, existing: ['Most'] });
+  assert.match(startReq.messages.at(-1).content, /Capitalize the first word to match its position at the start of the sentence/);
+  const midStart = PARAGRAPH.indexOf('tension');
+  const midReq = alternativesRequest({ scope: 'word', paragraph: PARAGRAPH, start: midStart, end: midStart + 7, existing: ['tension'] });
+  assert.match(midReq.messages.at(-1).content, /Start in lower case to fit mid-sentence/);
 });
 
 test('the filter works one line at a time for streaming', () => {
@@ -198,6 +280,9 @@ test('editorial passes use medium effort while fast mechanical passes stay low',
   assert.equal(proofRequest('long', PARAGRAPHS).effort, 'low');
   assert.equal(proofRequest('convoluted', PARAGRAPHS).effort, 'low');
   assert.equal(proofRequest('filler', PARAGRAPHS).effort, 'low');
+  assert.equal(proofRequest('contradictions', PARAGRAPHS).effort, 'medium');
+  assert.equal(proofRequest('unsourced', PARAGRAPHS).effort, 'medium');
+  assert.equal(proofRequest('objections', PARAGRAPHS).effort, 'medium');
 });
 
 test('Proof passes interleave read-only headings when provided for trim and marks, but not typos', () => {
@@ -228,11 +313,44 @@ test('Proof prompts preserve draft language and include negative precision rules
   assert.match(typosUser, /strictly in the language of the draft/i);
   assert.match(typosUser, /regional spelling/i);
   assert.match(typosUser, /domain\/technical terms/i);
+  assert.match(typosUser, /Do not flag logic, arguments, factual claims/i);
+  assert.match(typosUser, /normal prose casing \(never ALL CAPS for emphasis\)/i);
 
   const fillerUser = proofRequest('filler', PARAGRAPHS).messages.at(-1).content;
   assert.match(fillerUser, /dialogue\/quotes/i);
   assert.match(fillerUser, /strictly in the language of the draft/i);
   assert.match(fillerUser, /Never pad the list/i);
+
+  const contraUser = proofRequest('contradictions', PARAGRAPHS).messages.at(-1).content;
+  assert.match(contraUser, /never cite paragraph numbers/i);
+  assert.match(contraUser, /never simply repeat the marked quote/i);
+  assert.match(contraUser, /at most twenty words/i);
+
+  const unsourcedUser = proofRequest('unsourced', PARAGRAPHS).messages.at(-1).content;
+  assert.match(unsourcedUser, /Never invent or suggest citations/i);
+  assert.match(unsourcedUser, /Prioritize unattributed numbers and percentages/i);
+  assert.match(unsourcedUser, /normative opinions/i);
+
+  const objectionsUser = proofRequest('objections', PARAGRAPHS).messages.at(-1).content;
+  assert.match(objectionsUser, /non-flattering critic/i);
+  assert.match(objectionsUser, /at most twenty words/i);
+
+  // All three substance passes reuse the standard mark parser cleanly, and echo-only reasons are rejected.
+  for (const kind of ['contradictions', 'unsourced', 'objections']) {
+    const parsed = parseProofResponse(
+      kind,
+      JSON.stringify({
+        marks: [
+          { n: 2, text: 'So I keep options open.', reason: 'Needs stronger backing here.' },
+          { n: 1, text: 'Writing tools assume you know what to say', reason: 'Writing tools assume you know what to say' },
+        ],
+      }),
+      PARAGRAPHS,
+    );
+    assert.equal(parsed.rejected, 1, kind);
+    assert.equal(parsed.items.length, 1, kind);
+    assert.equal(parsed.items[0].n, 2, kind);
+  }
 });
 
 // --- proof responses ----------------------------------------------------------------------
@@ -574,6 +692,53 @@ test('a typo fix that changes more than a few words is not a fix', () => {
   const { items, rejected } = parseProofResponse('typos', raw, paragraphs);
   assert.deepEqual(items.map((item) => item.replace), ['the meeting', 'really']);
   assert.equal(rejected, 2);
+});
+
+test('bloated whole-paragraph typo fixes are narrowed to the actual changed words', () => {
+  const p1 = 'Throughout the last twenty years, 97 percent of our export basket has stayed locked in the same primary commodities.';
+  const p2 = 'The quick brown fox , jumped over the lazy sleeping dog in the afternoon.';
+  const p3 = 'I think that the the meeting went on for far too many hours yesterday.';
+  const paragraphs = [
+    { n: 1, text: p1 },
+    { n: 2, text: p2 },
+    { n: 3, text: p3 },
+  ];
+  const raw = JSON.stringify({
+    fixes: [
+      {
+        n: 1,
+        find: p1,
+        replace: 'Throughout the last twenty years, 97% of our export basket has stayed locked in the same primary commodities.',
+        reason: 'use percent sign',
+      },
+      {
+        n: 2,
+        find: p2,
+        replace: 'The quick brown fox, jumped over the lazy sleeping dog in the afternoon.',
+        reason: 'extra space before comma',
+      },
+      {
+        n: 3,
+        find: p3,
+        replace: 'I think that the meeting went on for far too many hours yesterday.',
+        reason: 'duplicated word',
+      },
+    ],
+  });
+  const { items, rejected } = parseProofResponse('typos', raw, paragraphs);
+  assert.equal(rejected, 0);
+  assert.deepEqual(
+    items.map(({ n, start, end, replace }) => ({
+      n,
+      quoted: paragraphs[n - 1].text.slice(start, end),
+      replace,
+    })),
+    [
+      { n: 1, quoted: '97 percent', replace: '97%' },
+      { n: 2, quoted: 'fox ,', replace: 'fox,' },
+      { n: 3, quoted: 'the the meeting', replace: 'the meeting' },
+    ],
+  );
 });
 
 // --- room to think ---------------------------------------------------------------------------------

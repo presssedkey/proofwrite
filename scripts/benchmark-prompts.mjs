@@ -116,6 +116,7 @@ export function buildBenchmarkCases(corpus = BENCHMARK_CORPUS) {
         scope: alt.scope,
         ...prepared,
         existing,
+        cue: alt.cue,
       });
       cases.push({
         id: `${doc.id}:alt:${alt.scope}`,
@@ -157,7 +158,7 @@ export function buildBenchmarkCases(corpus = BENCHMARK_CORPUS) {
 /** Scores a raw model response for an alternatives case using Proofwrite's real parser. */
 export function scoreAlternatives(spec, rawText) {
   const lines = String(rawText || '').split(/\r?\n/).filter((l) => l.trim() !== '');
-  const accepted = acceptSuggestions(lines, spec.existing, spec.request.count, spec.task);
+  const accepted = acceptSuggestions(lines, spec.existing, spec.request.count, spec.task, { target: spec.target });
   const acceptanceRate = spec.request.count > 0 ? accepted.length / spec.request.count : 0;
   const slopHits = countSlopHits(accepted);
   const langChecks = accepted.map((line) => detectLanguage(line)).filter((l) => l !== 'unknown');

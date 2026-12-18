@@ -119,6 +119,12 @@ body.is-source #source {
 #card .entry {
   margin: 0 0 9px;
 }
+#card hr {
+  height: 1px;
+  margin: 12px 0 11px;
+  border: 0;
+  background: var(--popover-edge);
+}
 #card .entry .label,
 #card .entry .about {
   display: block;

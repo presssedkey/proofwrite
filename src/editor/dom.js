@@ -34,8 +34,9 @@ export function createBlockElement(block) {
   return p;
 }
 
-// Spans Proof adds while a proposal is showing. They are not part of the document.
-const TRANSIENT = ['trim', 'mark'];
+// Spans Proof and Diff preview add while a proposal or comparison is showing.
+// They are not part of the document.
+const TRANSIENT = ['trim', 'mark', 'diff'];
 const isTransient = (el) => TRANSIENT.some((name) => name in el.dataset);
 
 /** Reads a block back from its element, whatever the browser has done inside it. */
@@ -48,12 +49,18 @@ export function readBlock(p) {
     let ghost = false;
     let bold = false;
     let italic = false;
+    let diffDel = false;
     for (let el = node.parentElement; el && el !== p; el = el.parentElement) {
+      if (el.dataset.diff === 'del') {
+        diffDel = true;
+        break;
+      }
       if (!vid && isId(el.dataset.vid)) vid = el.dataset.vid;
       if ('ghost' in el.dataset) ghost = true;
       if (el.tagName === 'STRONG' || el.tagName === 'B') bold = true;
       if (el.tagName === 'EM' || el.tagName === 'I') italic = true;
     }
+    if (diffDel) continue;
     const last = runs[runs.length - 1];
     if (last && last.vid === vid && Boolean(last.ghost) === ghost && Boolean(last.bold) === bold && Boolean(last.italic) === italic) last.text += node.data;
     else {

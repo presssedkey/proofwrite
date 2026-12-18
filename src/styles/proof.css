@@ -187,8 +187,10 @@
   visibility: visible;
 }
 #proofcard p {
-  height: 19.5px;
   margin: 0;
+}
+#proofcard .title {
+  height: 19.5px;
   white-space: pre;
 }
 #proofcard .name {
@@ -201,8 +203,8 @@
 }
 #proofcard .hint {
   color: var(--dim-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 #proofcard .actions {
   display: flex;

@@ -4,7 +4,7 @@
 
 import { ToneSession } from '../doc/tone.js';
 import { newId } from '../doc/ids.js';
-import { makeGroup, addVariant, setActive, setVariantText, removeVariant } from '../doc/model.js';
+import { makeGroup, cloneGroups, addVariant, setActive, setVariantText, removeVariant } from '../doc/model.js';
 import { showVariant, clearGroup, wrapInline, setBlockGroup, locateGroup, lengthOf, carryCaret } from '../doc/blocks.js';
 import { resolveTarget } from '../doc/target.js';
 
@@ -43,6 +43,10 @@ export function createAlternatives({ editor, ui, decor, sound, explosions }) {
   // A group needs two variants, except the one the panel is looking at, which starts with
   // only the text that was there. This is its id.
   let held = null;
+  // When a tentative single-variant group swallows existing inner groups (e.g. tabbing
+  // from Word to Sentence to Paragraph), keep the prior state so leaving without adding
+  // anything restores those inner groups instead of losing them.
+  let swallowed = null;
 
   const agrees = (group) => group.scope === 'word';
 
@@ -130,9 +134,12 @@ export function createAlternatives({ editor, ui, decor, sound, explosions }) {
       // A variant typed letter by letter is one step with the edits that follow (see edit).
       { coalesceKey: `edit:${vid}:${group.variants.length}` },
     );
-    if (index >= 0 && show) {
-      blurIn(vid);
-      if (session) sound.tick(session.change(from, editor.groups[vid].variants[index]));
+    if (index >= 0) {
+      if (swallowed?.vid === vid) swallowed = null;
+      if (show) {
+        blurIn(vid);
+        if (session) sound.tick(session.change(from, editor.groups[vid].variants[index]));
+      }
     }
     return index;
   }
@@ -149,6 +156,7 @@ export function createAlternatives({ editor, ui, decor, sound, explosions }) {
         if (addVariant(draft.groups[vid], text, { ai }) >= 0) added += 1;
       }
     });
+    if (added > 0 && swallowed?.vid === vid) swallowed = null;
     return added;
   }
 
@@ -239,28 +247,47 @@ export function createAlternatives({ editor, ui, decor, sound, explosions }) {
         if (piece.vid && (target.scope === 'paragraph' || (end > target.start && at < target.end))) swallows = true;
         at = end;
       }
+      const prior = swallows ? { blocks: editor.blocks, groups: cloneGroups(editor.groups) } : null;
       editor.change(
         'target',
         (draft) => {
           draft.groups[vid] = makeGroup(target.scope, target.text);
           draft.blocks = target.scope === 'paragraph' ? setBlockGroup(draft.blocks, target.block, vid) : wrapInline(draft.blocks, target.block, target.start, target.end, vid);
         },
-        { record: swallows },
+        { meta: { label: 'target', vid }, record: swallows },
       );
+      if (prior) swallowed = { vid, ...prior };
     }
     held = vid;
     return vid;
   }
 
-  /** Lets go of the group adopt() took. If nothing was added to it, it is plain text again. */
+  /** Lets go of the group adopt() took. If nothing was added to it, restores any swallowed inner groups or dissolves to plain text. */
   function release() {
     const vid = held;
     held = null;
-    if (vid) dissolveIfSingle(vid);
+    const saved = swallowed;
+    swallowed = null;
+    if (!vid) return;
+    const group = editor.groups[vid];
+    if (group && group.variants.length === 1 && saved?.vid === vid) {
+      editor.change(
+        'restore',
+        (draft) => {
+          draft.blocks = saved.blocks;
+          draft.groups = cloneGroups(saved.groups);
+        },
+        { record: false },
+      );
+      editor.forget((meta) => meta?.label === 'target' && meta.vid === vid);
+      return;
+    }
+    dissolveIfSingle(vid);
   }
 
   // Undo, redo or opening a file can bring back a group of one that nothing is looking at.
   function sweep() {
+    swallowed = null;
     for (const [vid, group] of Object.entries(editor.groups)) {
       if (group.variants.length === 1 && vid !== held) dissolveIfSingle(vid);
     }

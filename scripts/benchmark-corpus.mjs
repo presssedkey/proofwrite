@@ -162,4 +162,40 @@ export const BENCHMARK_CORPUS = [
     proof: ['trim', 'weak'],
     expect: {},
   },
+  {
+    id: 'en-argument',
+    lang: 'en',
+    genre: 'argument',
+    html:
+      '<p># Why growth comes before redistribution</p><p><br></p>' +
+      '<p>Over the last twenty years, 97 percent of our export basket has stayed locked in the same primary commodities. We cannot redistribute what the economy has not yet produced.</p><p><br></p>' +
+      '<p>Private entrepreneurs alone should never carry the burden of social safety nets; only clear public institutions set fair rules for everyone. At the same time, government programs should be kept entirely out of distribution so markets can allocate capital without interference.</p>',
+    alternatives: [
+      {
+        scope: 'paragraph',
+        find: 'Over the last twenty years, 97 percent of our export basket has stayed locked in the same primary commodities. We cannot redistribute what the economy has not yet produced.',
+        cue: 'less defensive, emphasize long-term incentives',
+      },
+    ],
+    proof: ['contradictions', 'unsourced', 'objections'],
+    expect: {},
+  },
+  {
+    id: 'es-argument',
+    lang: 'es',
+    genre: 'argument',
+    html:
+      '<p># Reglas claras antes que buenos deseos</p><p><br></p>' +
+      '<p>El empleo agrícola cayó a la mitad entre 2019 y 2025, pero los ingresos promedio nunca despegaron porque la gente simplemente pasó a otros sectores de baja productividad.</p><p><br></p>' +
+      '<p>La solución no depende de cambiar los valores de las personas sino de diseñar incentivos institucionales sólidos. Por eso nuestra primera prioridad debe ser lanzar una campaña moral para que los líderes actúen con integridad.</p>',
+    alternatives: [
+      {
+        scope: 'sentence',
+        find: 'La solución no depende de cambiar los valores de las personas sino de diseñar incentivos institucionales sólidos.',
+        cue: 'más directo y concreto',
+      },
+    ],
+    proof: ['contradictions', 'unsourced', 'objections'],
+    expect: {},
+  },
 ];

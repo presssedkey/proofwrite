@@ -26,7 +26,7 @@ export function initAIAlternatives({ editor, panel, alternatives, ai, commands }
     current = null;
   }
 
-  function ask(vid) {
+  function ask(vid, cue = '') {
     stop();
     const group = editor.groups[vid];
     const where = locateGroup(editor.blocks, vid);
@@ -35,9 +35,13 @@ export function initAIAlternatives({ editor, panel, alternatives, ai, commands }
       panel.ai.fail('No AI provider connected yet — open Settings to connect.');
       return;
     }
-    const request = alternativesRequest({ scope: group.scope, ...alternativesContext(editor.blocks, where), existing: group.variants });
+    const prepared = alternativesContext(editor.blocks, where);
+    const target = prepared.paragraph.slice(prepared.start, prepared.end);
+    const beforeTarget = prepared.paragraph.slice(0, prepared.start);
+    const startsSentence = /^\s*$/.test(beforeTarget) || /[.!?…]["”’')\]]*\s+$/.test(beforeTarget);
+    const request = alternativesRequest({ scope: group.scope, ...prepared, existing: group.variants, cue });
     // Nothing the model sends is taken as given: lines are cleaned, repeats and extras dropped.
-    const accept = suggestionFilter({ existing: group.variants, count: request.count, scope: group.scope });
+    const accept = suggestionFilter({ existing: group.variants, count: request.count, scope: group.scope, target, startsSentence });
     const lines = new LineStream();
     const waiting = [];
     const shown = [];

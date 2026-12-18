@@ -20,7 +20,7 @@ export const TRIM_LEVELS = [
   { id: 'half', label: 'Cut in half', percent: 50 },
 ];
 
-export const PROOF_KINDS = ['typos', 'weak', 'long', 'convoluted', 'tone', 'filler', 'trim'];
+export const PROOF_KINDS = ['typos', 'weak', 'long', 'convoluted', 'tone', 'filler', 'contradictions', 'unsourced', 'objections', 'trim'];
 const PROOF_EFFORT = {
   trim: 'medium',
   typos: 'low',
@@ -29,6 +29,9 @@ const PROOF_EFFORT = {
   convoluted: 'low',
   tone: 'medium',
   filler: 'low',
+  contradictions: 'medium',
+  unsourced: 'medium',
+  objections: 'medium',
 };
 
 // --- alternatives -------------------------------------------------------------------------
@@ -63,23 +66,67 @@ function surroundingContext(context) {
   ].join('\n');
 }
 
+const MAX_CUE_CHARS = 140;
+
+export function normalizeCue(cue) {
+  if (typeof cue !== 'string') return '';
+  const cleaned = cue.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+  return cleaned.length > MAX_CUE_CHARS ? cleaned.slice(0, MAX_CUE_CHARS).trimEnd() : cleaned;
+}
+
+function directionLine(cue) {
+  const cleaned = normalizeCue(cue);
+  return cleaned ? [`- Writer’s direction (follow closely while staying in their voice): ${defuse(cleaned)}`] : [];
+}
+
 /**
  * A request for alternatives to `paragraph.slice(start, end)`.
  * @param scope 'word' | 'sentence' | 'paragraph'
  * @param existing the variants the group already holds, including the one showing
  * @param context optional read-only surrounding document context `{ title?, before?, after?, isHeading? }`
+ * @param cue optional one-line writer direction (e.g. "less defensive", "emphasize incentives")
  * @returns {{messages: Array<{role, content}>, maxTokens: number, effort: string, count: number}}
  */
-export function alternativesRequest({ scope, paragraph, start, end, existing = [], context = null }) {
-  const count = SUGGESTION_COUNTS[scope];
-  const effort = ALTERNATIVES_EFFORT[scope] ?? 'low';
+export function alternativesRequest({ scope, paragraph, start, end, existing = [], context = null, cue = '' }) {
   const target = paragraph.slice(start, end);
-  const marked = `${defuse(paragraph.slice(0, start))}[[${defuse(target)}]]${defuse(paragraph.slice(end))}`;
+  const isPhrase = scope === 'word' && countWords(target) > 1;
+  const count = isPhrase ? 3 : SUGGESTION_COUNTS[scope];
+  const cleanCue = normalizeCue(cue);
+  const effort = cleanCue ? 'medium' : (ALTERNATIVES_EFFORT[scope] ?? 'low');
+  const direction = directionLine(cleanCue);
+  const beforeTarget = paragraph.slice(0, start);
+  const startsSentence = /^\s*$/.test(beforeTarget) || /[.!?…]["”’')\]]*\s+$/.test(beforeTarget);
+  const targetStartsUpper = /^[\s"'“‘«(¿¡]*\p{Lu}/u.test(target);
+  const targetEndsPunct = /[.!?…]["”’')\]]*$/.test(target.trimEnd());
+  const marked = `${defuse(beforeTarget)}[[${defuse(target)}]]${defuse(paragraph.slice(end))}`;
   const around = surroundingContext(context);
   const headingNote = context?.isHeading ? ' The marked text is a heading or title — write heading/title options, not full sentences.' : '';
+  const wordCaseRule =
+    startsSentence || targetStartsUpper
+      ? `- Capitalize the first word to match its position${startsSentence ? ' at the start of the sentence' : ''}, and match the marked part’s boundary punctuation (do not add trailing punctuation unless the marked part ends with it).`
+      : '- Start in lower case to fit mid-sentence (unless a proper noun requires a capital), and match the marked part’s boundary punctuation (do not add trailing punctuation unless the marked part ends with it).';
+  const sentencePunctRule = targetEndsPunct
+    ? '- Follow standard capitalization and sentence-ending punctuation for its position in the paragraph.'
+    : '- Capitalize the first word to match its position, and match the marked span’s boundary punctuation (do not add trailing punctuation if the marked span has none).';
   let content;
 
-  if (scope === 'word') {
+  if (scope === 'word' && isPhrase) {
+    content = [
+      ...(around ? [around] : []),
+      `A ${context?.isHeading ? 'heading' : 'paragraph'} from a draft. The writer wants alternatives for the phrase marked with double square brackets.${headingNote}`,
+      '',
+      marked,
+      '',
+      `Give ${count} alternatives for the marked phrase.`,
+      ...direction,
+      '- Each must drop straight into its place with no other change to the sentence: matching grammar, tense, and syntax with the words before and after it.',
+      '- Keep the meaning the sentence needs, roughly the same length (or tighter), and the writer’s voice and language.',
+      '- Spread the options across distinct phrasings or cadence (e.g. tighter and more direct, more concrete, slightly different structure) rather than minor word swaps.',
+      wordCaseRule,
+      alreadyHave(existing),
+    ].join('\n');
+  } else if (scope === 'word') {
     content = [
       ...(around ? [around] : []),
       `A ${context?.isHeading ? 'heading' : 'paragraph'} from a draft. The writer wants alternatives for the part marked with double square brackets.${headingNote}`,
@@ -87,10 +134,11 @@ export function alternativesRequest({ scope, paragraph, start, end, existing = [
       marked,
       '',
       `Give ${count} alternatives for the marked part.`,
+      ...direction,
       '- Each must drop into its place with no other change to the sentence: same part of speech, same tense, gender, and number.',
       '- Keep the meaning the sentence needs, and the register and language of the writing around it. Prefer plain, natural words over showy or textbook synonyms.',
       '- Spread the options across distinct nuances (e.g. more direct, more concrete, slightly sharper or softer) rather than near-identical synonyms. A short phrase is fine where a single word will not do.',
-      '- Use lower case unless the marked part is capitalized.',
+      wordCaseRule,
       alreadyHave(existing),
     ].join('\n');
   } else if (scope === 'sentence') {
@@ -101,8 +149,10 @@ export function alternativesRequest({ scope, paragraph, start, end, existing = [
       marked,
       '',
       `Give ${count} other versions of the marked sentence.`,
+      ...direction,
       '- Keep its meaning, its role between the sentences around it, and the writer’s voice and language.',
       '- Keep roughly its length. If it is a title or heading, write a title, not a full sentence.',
+      sentencePunctRule,
       '- Make the versions clearly different in structure or cadence: e.g. one tighter and more direct, one with a different opening or syntax, one more concrete or rhythmic.',
       '- Avoid AI clichés, melodrama, and stock transitions.',
       alreadyHave(existing),
@@ -115,8 +165,10 @@ export function alternativesRequest({ scope, paragraph, start, end, existing = [
       marked,
       '',
       `Give ${count} other versions of the ${context?.isHeading ? 'heading' : 'paragraph'}.`,
+      ...direction,
       '- Make the same points in the writer’s own voice and language.',
       '- Keep to about the same length, or shorter.',
+      sentencePunctRule,
       '- Write each version on a single line, with no line breaks inside it.',
       '- Make the versions genuinely distinct in angle or rhythm: e.g. one tighter and punchier, one reordered around its strongest point, one more concrete and natural.',
       '- Avoid AI clichés, generic filler, and over-polished corporate prose.',
@@ -126,12 +178,13 @@ export function alternativesRequest({ scope, paragraph, start, end, existing = [
 
   // Room for every version of a long target, at roughly four characters per token.
   const needed = Math.ceil(((target.length / 4) * count * 1.4) / 10) * 10 + 80;
+  const floor = isPhrase ? TOKEN_FLOORS.sentence : TOKEN_FLOORS[scope];
   return {
     messages: [
       { role: 'system', content: ALTERNATIVES_SYSTEM },
       { role: 'user', content: content.trimEnd() },
     ],
-    maxTokens: Math.max(TOKEN_FLOORS[scope], needed) + ALTERNATIVES_THINKING(countWords(paragraph), effort),
+    maxTokens: Math.max(floor, needed) + ALTERNATIVES_THINKING(countWords(paragraph), effort),
     effort,
     count,
   };
@@ -173,6 +226,21 @@ const MARK_TASKS = {
   filler: {
     task: 'Find hedges and filler that weaken or pad without adding meaning (such as "kind of", "basically", "really", "I think", "in order to", or their equivalents in the draft’s language). Do not flag words inside dialogue/quotes, qualifiers that carry real precision, or frequency/negation words whose removal changes truth or meaning (such as "rarely", "usually", "sometimes", "never").',
     unit: 'Quote only each individual filler word or phrase separately — never span across content words to join two fillers.',
+  },
+  contradictions: {
+    task: 'Find internal contradictions across the piece: places where a later claim, rule, or number directly conflicts with an earlier claim in the same draft. Do not flag deliberate nuance, stated exceptions, or non-contradictory logical leaps.',
+    unit: 'Quote only the later conflicting sentence or clause. In reason, briefly explain how it clashes with the earlier claim (for example: "Clashes with earlier claim that public institutions set fair rules.") — never cite paragraph numbers and never simply repeat the marked quote.',
+    reasonLimit: 'twenty',
+  },
+  unsourced: {
+    task: 'Find specific empirical claims presented as fact that lack a source or evidence in the draft: unattributed statistics, percentages, counts, dates, historical trends, or concrete factual assertions. Prioritize unattributed numbers and percentages first. Never flag normative opinions ("should", "must", "never"), policy proposals, value judgments, conceptual principles, or claims already attributed to a named source. Never invent or suggest citations.',
+    unit: 'Quote only the specific sentence or clause making the unattributed factual claim — never mark an entire multi-sentence paragraph or a normative opinion.',
+    reasonLimit: 'twenty',
+  },
+  objections: {
+    task: 'Act as a blunt, non-flattering critic — never praise, hedge, or soften. Find the biggest logical leaps, unstated assumptions, or predictable counterarguments a skeptical reader would push back on. Do not nitpick prose style or flag objections the draft already answers nearby.',
+    unit: 'Quote each whole sentence where the leap or vulnerable claim stands.',
+    reasonLimit: 'twenty',
   },
 };
 
@@ -287,9 +355,9 @@ export function proofRequest(kind, paragraphs, options = {}) {
           content: [
             'Below is a draft, one numbered paragraph per line. Find mistakes in spelling and punctuation: typos, misspellings, doubled words, missing or misplaced punctuation, wrong apostrophes or accent marks.',
             '',
-            'Do not flag style, word choice, intentional voice, proper nouns, product names, domain/technical terms, or regional spelling variants (e.g. US vs UK English, Latin American vs Iberian Spanish). If there are no mistakes, return an empty list.',
+            'Do not flag logic, arguments, factual claims, style, word choice, intentional voice, proper nouns, product names, domain/technical terms, or regional spelling variants (e.g. US vs UK English, Latin American vs Iberian Spanish). If there are no spelling or punctuation mistakes, return an empty list.',
             '',
-            'For each mistake give its paragraph number, the smallest passage that contains it copied exactly as written, the corrected passage, and a reason written strictly in the language of the draft itself (English for an English draft, Spanish for a Spanish draft, etc.; at most ten words).',
+            'For each mistake give its paragraph number, the smallest passage that contains it copied exactly as written, the corrected passage in normal prose casing (never ALL CAPS for emphasis), and a reason written strictly in the language of the draft itself (English for an English draft, Spanish for a Spanish draft, etc.; at most ten words).',
             '',
             draft,
           ].join('\n'),
@@ -313,7 +381,7 @@ export function proofRequest(kind, paragraphs, options = {}) {
           `Below is a draft, one numbered paragraph per line. ${mark.task}`,
           ...(hasHeadings ? ['Unnumbered lines starting with # are section headings shown for context only — do not mark them; only mark passages inside the numbered paragraphs.'] : []),
           '',
-          `${mark.unit} Copy each passage exactly as it appears, character for character, and give its paragraph number and a concrete reason written strictly in the language of the draft itself (English for an English draft, Spanish for a Spanish draft, etc.; at most twelve words).`,
+          `${mark.unit} Copy each passage exactly as it appears, character for character, and give its paragraph number and a concrete reason written strictly in the language of the draft itself (English for an English draft, Spanish for a Spanish draft, etc.; at most ${mark.reasonLimit ?? 'twelve'} words).`,
           `Mark at most ${limit} passages, choosing only the ones that genuinely matter. Never pad the list — if the draft is clean, return an empty list.`,
           '',
           draft,

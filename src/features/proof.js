@@ -17,7 +17,7 @@ import { normalizeBlocks } from '../doc/blocks.js';
 import { cloneGroups } from '../doc/model.js';
 import { blocksToHtml } from '../doc/format.js';
 
-const IDEAS = [
+const PROSE_IDEAS = [
   { kind: 'typos', label: 'Fix punctuation and typos', about: 'Finds misspellings, doubled words and slips of punctuation. Each fix is shown first, and you choose which to take.' },
   { kind: 'weak', label: 'Mark the weakest sentences', about: 'Points at the sentences that say least or repeat what has been said. It only marks them; what happens to them is up to you.' },
   { kind: 'long', label: 'Mark sentences that run long', about: 'Points at sentences with so many words or clauses that a reader may lose the thread. Nothing is changed.' },
@@ -25,6 +25,12 @@ const IDEAS = [
   { kind: 'tone', label: 'Mark words that don’t fit the tone', about: 'Points at words that are fancier, stiffer or more casual than the writing around them. Nothing is changed.' },
   { kind: 'filler', label: 'Mark hedges and filler', about: 'Points at words that soften or pad without adding meaning. Nothing is changed.' },
 ];
+const ARGUMENT_IDEAS = [
+  { kind: 'contradictions', label: 'Mark internal contradictions', about: 'Points at claims that clash with something said earlier in the draft. Nothing is changed.' },
+  { kind: 'unsourced', label: 'Mark claims that need a source', about: 'Points at factual, statistical or causal assertions lacking evidence or attribution. It only flags them and never invents sources.' },
+  { kind: 'objections', label: 'Poke holes in the argument', about: 'Bluntly points at logical leaps, unstated assumptions and likely reader objections without flattering or rewriting.' },
+];
+const IDEAS = [...PROSE_IDEAS, ...ARGUMENT_IDEAS];
 const TRIMS_ABOUT = 'Fades what could go to make the piece about 10, 20, 30 or 50 percent shorter. Click a faded passage to revive it; Ghost all ghosts the rest, and Ghost brings any of it back.';
 const GUIDE_NOTE = 'The AI never rewrites. It points at your words or proposes some to ghost; fixing typos is the one pass that changes a letter, and it asks first.';
 
@@ -99,12 +105,15 @@ export function createProof({ editor, ui, ai, commands, cards }) {
 
   const guide = el('div', 'row guide');
   guide.append(el('span', 'label', 'Proof guide…'), el('span', 'note', 'what each idea does'));
-  const ideas = IDEAS.map(({ kind, label }) => {
+  const makeIdeaRow = ({ kind, label }) => {
     const row = el('div', 'row idea');
     row.append(el('span', 'label', label));
     row.dataset.kind = kind;
     return row;
-  });
+  };
+  const proseIdeas = PROSE_IDEAS.map(makeIdeaRow);
+  const argumentIdeas = ARGUMENT_IDEAS.map(makeIdeaRow);
+  const ideas = [...proseIdeas, ...argumentIdeas];
   const levelButtons = [{ id: 'original', label: 'Original' }, ...TRIM_LEVELS].map(({ id, label, percent }) => {
     const level = el('button', 'level');
     level.type = 'button';
@@ -122,7 +131,7 @@ export function createProof({ editor, ui, ai, commands, cards }) {
   setupBar.append(el('span', '', 'No AI connected yet.'), setupLink);
   const rows = [guide, ...ideas];
   for (const row of rows) row.setAttribute('role', 'menuitem');
-  menu.append(guide, el('hr'), ...ideas, el('hr'), levelRow, setupBar);
+  menu.append(guide, el('hr'), ...proseIdeas, el('hr'), ...argumentIdeas, el('hr'), levelRow, setupBar);
 
   const isNoAi = () => ai.ready?.() === false;
   const syncAiReady = () => {
@@ -214,7 +223,15 @@ export function createProof({ editor, ui, ai, commands, cards }) {
       return made;
     };
     const trims = `${TRIM_LEVELS[0].label} to ${TRIM_LEVELS[TRIM_LEVELS.length - 1].label}`;
-    return [el('h2', 'title', 'Proof'), ...IDEAS.map(({ label, about }) => entry(label, about)), entry(trims, TRIMS_ABOUT), el('p', 'note', GUIDE_NOTE)];
+    return [
+      el('h2', 'title', 'Proof'),
+      ...PROSE_IDEAS.map(({ label, about }) => entry(label, about)),
+      el('hr'),
+      ...ARGUMENT_IDEAS.map(({ label, about }) => entry(label, about)),
+      el('hr'),
+      entry(trims, TRIMS_ABOUT),
+      el('p', 'note', GUIDE_NOTE),
+    ];
   });
 
   button.addEventListener('click', () => (ui.get('proof') ? closeMenu() : openMenu()));

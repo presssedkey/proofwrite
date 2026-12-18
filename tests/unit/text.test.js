@@ -145,6 +145,15 @@ test('whole sentences are sentence scope, including a whole one-sentence paragra
   assert.equal(scopeOfSelection('Write it more than one way', 0, 26), 'sentence');
 });
 
+test('selecting a whole sentence or paragraph without its final terminator still matches its scope', () => {
+  const text = 'It dims. It stays put. It waits.';
+  assert.equal(scopeOfSelection(text, 9, 21), 'sentence'); // "It stays put" (missing ".")
+  assert.equal(scopeOfSelection(text, 0, 21), 'sentence'); // "It dims. It stays put"
+  assert.equal(scopeOfSelection(text, 0, 31), 'paragraph'); // whole paragraph missing "."
+  assert.equal(scopeOfSelection('Write it more than one way.', 0, 26), 'sentence');
+  assert.equal(scopeOfSelection('He said "go now." Then left.', 0, 15), 'sentence'); // missing `."`
+});
+
 test('surrounding whitespace in the selection does not change its scope', () => {
   const text = 'It dims. It stays put. It waits.';
   assert.equal(scopeOfSelection(text, 8, 23), 'sentence');

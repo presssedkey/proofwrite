@@ -105,10 +105,19 @@ export function sentenceAt(text, offset) {
 
 // --- scope of a selection ---------------------------------------------------------------
 
+const TRAILING_TERMINATOR = /[.!?…]+["'”’)\]]*$/u;
+
+function sentenceEndMatches(text, range, end) {
+  if (range.end === end) return true;
+  const trailing = TRAILING_TERMINATOR.exec(text.slice(range.start, range.end));
+  return Boolean(trailing && range.end - trailing[0].length === end);
+}
+
 /**
  * What kind of group a selection inside one paragraph would become. A whole paragraph of
  * several sentences is a paragraph; whole sentences (or a whole one-sentence paragraph,
- * such as a heading) are a sentence; anything else, short phrases included, is a word.
+ * such as a heading) are a sentence — whether or not the writer included the final
+ * terminator; anything else, short phrases included, is a word.
  * @returns {'word' | 'sentence' | 'paragraph'}
  */
 export function scopeOfSelection(text, start, end) {
@@ -122,9 +131,9 @@ export function scopeOfSelection(text, start, end) {
   if (all.length === 0) return 'word';
   const first = all[0];
   const last = all[all.length - 1];
-  if (s === first.start && e === last.end) return all.length > 1 ? 'paragraph' : 'sentence';
+  if (s === first.start && sentenceEndMatches(text, last, e)) return all.length > 1 ? 'paragraph' : 'sentence';
   const startsOne = all.some((r) => r.start === s);
-  const endsOne = all.some((r) => r.end === e);
+  const endsOne = all.some((r) => sentenceEndMatches(text, r, e));
   return startsOne && endsOne ? 'sentence' : 'word';
 }
 

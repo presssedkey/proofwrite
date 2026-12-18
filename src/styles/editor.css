@@ -139,3 +139,19 @@ body:not(.is-alternates) #decor {
 #editor [data-ghost] {
   opacity: 0.11;
 }
+
+/* Transient before/after word diff preview while comparing alternatives in place. */
+#editor [data-vid] [data-diff="del"],
+#editor [data-diff="del"] {
+  opacity: 0.22;
+  text-decoration: line-through 1px currentColor;
+}
+#editor [data-vid] [data-diff="add"],
+#editor [data-diff="add"] {
+  color: var(--accent);
+  text-decoration: underline 1.5px var(--word-line);
+  text-underline-offset: 5px;
+}
+#editor [data-diff].diff-gap {
+  margin-left: 0.22em;
+}

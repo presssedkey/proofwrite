@@ -9,6 +9,9 @@
 import { ToneSession } from '../doc/tone.js';
 import { isAI } from '../doc/model.js';
 import { locateGroup } from '../doc/blocks.js';
+import { countWords } from '../doc/text.js';
+import { diffWords } from '../doc/diff.js';
+import { parseAskInput } from '../ai/parse.js';
 
 const ROBOT =
   '<svg viewBox="20 -11 13 12" aria-hidden="true"><rect x="22.4" y="-6" width="8.2" height="6" rx="1.6" /><path d="M26.4 -8.5V-6" /><circle class="solid" cx="26.4" cy="-8.5" r=".8" /><circle class="solid" cx="24.9" cy="-3.1" r=".75" /><circle class="solid" cx="27.9" cy="-3.1" r=".75" /></svg>';
@@ -17,6 +20,8 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
   const root = document.getElementById('panel');
   const list = root.querySelector('.rows');
   const tabs = [...root.querySelectorAll('.tab')];
+  const diffToggle = root.querySelector('.diff-toggle');
+  if (diffToggle) diffToggle.title = 'Compare with original (Ctrl+D)';
   const focusStyle = document.createElement('style');
   document.head.append(focusStyle);
   // The panel's own run of ticks: home is the variant showing when it took the target.
@@ -33,13 +38,17 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
   const isRowStep = (meta, of = vid) => Boolean(meta?.mark) && meta.label === 'row' && meta.vid === of;
   let rowStep = false; // the step now being undone or redone is an empty row's
   // The AI's part of the list (see features/ai-alternatives.js): the empty row asking with
-  // its `??`, and suggestions that have arrived but are not variants until the batch is in.
+  // its `??` (or `? <cue>` to steer), and suggestions that have arrived before commit.
   let asking = false;
+  let lastCue = '';
   let arrived = [];
   let hooks = { ask: null, cancel: null };
   const hint = root.querySelector('.hint');
   const hintText = hint.textContent;
+  const STEER_HINT = 'return asks · esc closes';
   let reasonTimer = 0;
+  let diffPinned = false;
+  let diffOverlay = null; // { el, html }: clean innerHTML saved while a page diff preview is painted
 
   const group = () => (vid ? editor.groups[vid] ?? null : null);
   const rows = () => [...list.children];
@@ -58,8 +67,60 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
     }
   }
 
+  /** Restores the page element if a before/after diff preview is painted on it. */
+  function clearDiff() {
+    if (!diffOverlay) return;
+    const { el, html } = diffOverlay;
+    diffOverlay = null;
+    if (el.isConnected && el.querySelector('[data-diff]')) {
+      el.innerHTML = html;
+      decor.refresh();
+    }
+  }
+
+  function canDiff(model) {
+    return Boolean(model && model.variants.length > 1 && model.active > 0 && model.variants[0] !== model.variants[model.active]);
+  }
+
+  /** Keeps the Diff toggle button and the in-place before/after page preview in line. */
+  function syncDiff() {
+    clearDiff();
+    const model = group();
+    const available = canDiff(model);
+    const active = available && diffPinned && !ui.get('proof') && !ui.get('read');
+    if (diffToggle) {
+      diffToggle.hidden = !available;
+      diffToggle.setAttribute('aria-pressed', String(active));
+      diffToggle.classList.toggle('active', active);
+    }
+    if (!active) return;
+    const targetEl = editor.elementFor(vid);
+    if (!targetEl || targetEl.querySelector('[data-trim], [data-mark]')) return;
+    diffOverlay = { el: targetEl, html: targetEl.innerHTML };
+    const runs = diffWords(model.variants[0], model.variants[model.active]);
+    const frag = document.createDocumentFragment();
+    let prev = null;
+    for (const run of runs) {
+      if (run.kind === 'same') {
+        frag.append(document.createTextNode(run.text));
+      } else {
+        const span = document.createElement('span');
+        span.dataset.diff = run.kind;
+        if (prev && prev.kind !== 'same' && !/\s$/.test(prev.text) && !/^\s/.test(run.text)) {
+          span.classList.add('diff-gap');
+        }
+        span.textContent = run.text;
+        frag.append(span);
+      }
+      prev = run;
+    }
+    targetEl.replaceChildren(frag);
+    decor.refresh();
+  }
+
   /** Runs one of the panel's own changes to the document, then brings the rows in line. */
   function act(fn) {
+    clearDiff();
     try {
       return quietly(fn);
     } finally {
@@ -101,15 +162,19 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
       const asks = !variant && !suggestion && asking;
       const text = textOf(row);
       row.dataset.index = variant ? String(index) : suggestion ? '-2' : '-1';
+      const steering = !variant && !suggestion && !asks && parseAskInput(text.textContent).mode === 'steer';
       row.classList.toggle('active', variant && index === model.active);
       row.classList.toggle('empty', !variant && !suggestion);
       row.classList.toggle('arriving', suggestion);
       row.classList.toggle('asking', asks);
+      row.classList.toggle('steering', steering);
       if (!asks && !row.classList.contains('empty')) row.classList.remove('shake');
       const ai = suggestion || (variant && isAI(model, index));
-      if (ai !== row.classList.contains('ai')) {
-        row.classList.toggle('ai', ai);
-        row.querySelector('.marker').innerHTML = ai ? ROBOT : '';
+      const robot = ai || steering;
+      row.classList.toggle('ai', ai);
+      const marker = row.querySelector('.marker');
+      if (robot !== Boolean(marker.firstElementChild)) {
+        marker.innerHTML = robot ? ROBOT : '';
       }
       text.contentEditable = asks || suggestion ? 'false' : 'plaintext-only';
       if (asks) {
@@ -136,13 +201,27 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
         last.focus({ preventScroll: true });
       }
     }
-    for (const tab of tabs) tab.classList.toggle('active', tab.dataset.scope === model.scope);
+    for (const tab of tabs) {
+      if (tab.dataset.scope === 'word') {
+        tab.textContent = model.scope === 'word' && countWords(model.variants[0]) > 1 ? 'Phrase' : 'Word';
+      }
+      tab.classList.toggle('active', tab.dataset.scope === model.scope);
+    }
     const id = CSS.escape(vid);
     focusStyle.textContent = [
       `#editor p { color: rgba(var(--text-rgb), 0.36); }`,
       `#editor p:has([data-vid="${id}"]) { color: rgba(var(--text-rgb), 0.66); }`,
       `#editor [data-vid="${id}"] { color: var(--text); }`,
     ].join('\n');
+    syncDiff();
+    syncHint();
+  }
+
+  function syncHint() {
+    if (hint.classList.contains('is-reason')) return;
+    const focused = document.activeElement?.closest?.('.row');
+    const steering = Boolean(focused ? focused.classList.contains('steering') : list.querySelector('.row.steering'));
+    showHint(steering ? STEER_HINT : hintText);
   }
 
   function showHint(text = hintText, reason = false) {
@@ -174,16 +253,18 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
   function callOff() {
     const was = asking;
     asking = false;
+    lastCue = '';
     arrived = [];
     if (was) hooks.cancel?.();
   }
 
-  /** The row has become `??`: it asks the AI instead of being an alternative. */
-  function beginAsk(row) {
+  /** The row has become `??` or `? <cue>`: it asks the AI instead of being an alternative. */
+  function beginAsk(row, cue = '') {
     const model = group();
     if (!model || asking) return;
     const index = row ? indexOf(row) : -1;
     if (index >= 0 && model.variants.length === 1) return; // the only variant is not a request
+    lastCue = cue;
     act(() => {
       if (index >= 0) {
         // A moment ago the row was a variant reading "?". If that is all it ever was (the
@@ -200,7 +281,7 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
     const last = textOf(rows()[rows().length - 1]);
     last.tabIndex = -1;
     last.focus({ preventScroll: true });
-    hooks.ask?.(vid);
+    hooks.ask?.(vid, cue);
   }
 
   function focusRow(index) {
@@ -222,15 +303,28 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
   function typed(row) {
     const model = group();
     if (!model) return;
-    const text = clean(textOf(row).textContent).trim();
+    const raw = clean(textOf(row).textContent);
+    const text = raw.trim();
     const index = indexOf(row);
+    const askInput = parseAskInput(raw);
     row.classList.remove('shake');
-    if (text === '??') {
-      beginAsk(row);
+    if (askInput.mode === 'ask') {
+      beginAsk(row, '');
       return;
     }
     if (index < 0) {
-      // The empty row: its first character makes a variant, and shows it.
+      // The empty row: `?` or `? <cue>` steers the AI without touching the page.
+      if (askInput.mode === 'steer') {
+        row.classList.add('steering');
+        const marker = row.querySelector('.marker');
+        if (!marker.firstElementChild) marker.innerHTML = ROBOT;
+        showHint(STEER_HINT);
+        return;
+      }
+      row.classList.remove('steering');
+      row.querySelector('.marker').innerHTML = '';
+      showHint();
+      // Any other first character makes a variant, and shows it.
       if (!text) return;
       const showing = model.variants[model.active];
       act(() => {
@@ -272,6 +366,8 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
 
   /** Takes `target` as the group to work on and puts the caret in its list. */
   function take(target) {
+    clearDiff();
+    diffPinned = false;
     callOff();
     letGo();
     vid = quietly(() => alternatives.adopt(target));
@@ -310,6 +406,8 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
 
   function close() {
     if (!vid) return;
+    clearDiff();
+    diffPinned = false;
     callOff();
     showHint();
     const where = locateGroup(editor.blocks, vid);
@@ -321,6 +419,14 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
     decor.setRows(null);
     focusStyle.textContent = '';
     list.replaceChildren();
+    for (const tab of tabs) {
+      if (tab.dataset.scope === 'word') tab.textContent = 'Word';
+    }
+    if (diffToggle) {
+      diffToggle.hidden = true;
+      diffToggle.setAttribute('aria-pressed', 'false');
+      diffToggle.classList.remove('active');
+    }
     ui.set({ panel: false });
     editor.focus();
     if (where) editor.select({ block: where.block, offset: where.end });
@@ -341,7 +447,15 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
 
   list.addEventListener('focusin', (event) => {
     const row = event.target.closest('.row');
-    if (row && indexOf(row) >= 0) show(indexOf(row));
+    if (!row) return;
+    if (indexOf(row) >= 0) {
+      show(indexOf(row));
+      if (!hint.classList.contains('is-reason')) showHint();
+    } else if (row.classList.contains('steering')) {
+      showHint(STEER_HINT);
+    } else if (!hint.classList.contains('is-reason')) {
+      showHint();
+    }
   });
   list.addEventListener('input', (event) => {
     const row = event.target.closest('.row');
@@ -366,6 +480,13 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === 'Enter') {
       event.preventDefault();
+      if (indexOf(row) < 0) {
+        const askInput = parseAskInput(clean(textOf(row).textContent));
+        if (askInput.mode === 'steer') {
+          beginAsk(row, askInput.cue);
+          return;
+        }
+      }
       if (!draft) {
         draft = true;
         editor.mark({ label: 'row', vid });
@@ -401,6 +522,43 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
     tab.addEventListener('mousedown', (event) => event.preventDefault());
     tab.addEventListener('click', () => rescope(tab.dataset.scope));
   }
+  if (diffToggle) {
+    diffToggle.addEventListener('mousedown', (event) => event.preventDefault());
+    diffToggle.addEventListener('click', () => {
+      diffPinned = !diffPinned;
+      syncDiff();
+    });
+  }
+
+  // Ctrl+D while Alternatives is open toggles the in-place word diff preview (same on macOS and Linux).
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (!vid || !event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() !== 'd' && event.code !== 'KeyD') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return;
+      if (!canDiff(group())) return;
+      diffPinned = !diffPinned;
+      syncDiff();
+    },
+    true,
+  );
+
+  // Restore clean prose before any direct click, focus, or edit in the page.
+  const dropDiffForEdit = () => {
+    if (!diffOverlay && !diffPinned) return;
+    diffPinned = false;
+    clearDiff();
+    if (diffToggle) {
+      diffToggle.setAttribute('aria-pressed', 'false');
+      diffToggle.classList.remove('active');
+    }
+  };
+  editor.root.addEventListener('mousedown', dropDiffForEdit, true);
+  editor.root.addEventListener('focusin', dropDiffForEdit, true);
+  editor.root.addEventListener('beforeinput', dropDiffForEdit, true);
 
   // Clicking a word in the page, or selecting some of it, moves the panel there.
   editor.root.addEventListener('mouseup', () => {
@@ -422,6 +580,7 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
   // The document changed some other way: undo, an edit in the page, cycling under the pointer.
   editor.on('change', ({ label }) => {
     if (!vid || own) return;
+    clearDiff();
     if (!group()) {
       close();
       return;
@@ -437,9 +596,11 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
     rowStep = false;
   });
 
-  // Read mode is just the text: going into it puts the panel away.
+  // Read mode is just the text: going into it puts the panel away. Proof clears diff preview.
   ui.on((flags, patch) => {
     if (patch.read === true) close();
+    else if (patch.proof === true) clearDiff();
+    else if (patch.proof === false && vid) syncDiff();
   });
 
   commands.register('alternatives', open);
@@ -473,6 +634,7 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
       finish(commit) {
         if (!asking) return;
         asking = false;
+        lastCue = '';
         arrived = [];
         draft = false;
         quietly(commit);
@@ -482,11 +644,15 @@ export function createPanel({ editor, ui, alternatives, commands, decor }) {
       /** It did not work: nothing changes, the row shakes, and the reason shows for a few seconds. */
       fail(reason) {
         if (!asking) return;
+        const cue = lastCue;
         asking = false;
+        lastCue = '';
         arrived = [];
         sync();
         const row = rows()[rows().length - 1];
-        textOf(row).textContent = '??';
+        textOf(row).textContent = cue ? `? ${cue}` : '??';
+        row.classList.toggle('steering', Boolean(cue));
+        if (cue) row.querySelector('.marker').innerHTML = ROBOT;
         row.classList.add('shake');
         caretToEnd(textOf(row));
         showHint(reason, true);
