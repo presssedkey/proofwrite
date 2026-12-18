@@ -121,12 +121,13 @@ export function createProof({ editor, ui, ai, commands, cards }) {
 
   const argumentCol = el('div', 'col col-argument');
   const argumentHead = el('div', 'col-head');
+  argumentHead.append(el('span', 'col-title', 'Argument'));
+  const promise = el('p', 'col-note', 'Marks only, never rewrites. Typos ask before changing a letter.');
+  argumentCol.append(argumentHead, ...argumentIdeas, promise);
+
   const guideLink = el('button', 'guide-link', 'Guide ?');
   guideLink.type = 'button';
   guideLink.title = 'What each pass does (?)';
-  argumentHead.append(el('span', 'col-title', 'Argument'), guideLink);
-  const promise = el('p', 'col-note', 'Marks only, never rewrites. Typos ask before changing a letter.');
-  argumentCol.append(argumentHead, ...argumentIdeas, promise);
 
   const grid = el('div', 'columns');
   grid.append(proseCol, argumentCol);
@@ -146,7 +147,7 @@ export function createProof({ editor, ui, ai, commands, cards }) {
   const setupLink = el('button', 'setup-link', 'Connect an AI');
   setupLink.type = 'button';
   setupBar.append(el('span', '', 'No AI connected yet.'), setupLink);
-  menu.append(grid, el('hr'), levelRow, setupBar);
+  menu.append(guideLink, grid, el('hr'), levelRow, setupBar);
 
   const isNoAi = () => ai.ready?.() === false;
   const syncAiReady = () => {
