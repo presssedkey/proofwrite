@@ -23,6 +23,25 @@ test('home and Guide footers link to each other and otherwise match', async () =
   const home = await sharedFooter('', 'Guide', 'https://proofwrite.app/guide/');
   const guide = await sharedFooter('guide/', 'Home', 'https://proofwrite.app/');
   assert.deepEqual(home, guide);
+
+  // Tour page shares the same footer structure and links back to Home and Guide.
+  const tourHtml = await readFile(new URL('../../site/tour/index.html', import.meta.url), 'utf8');
+  const tourFooter = tourHtml.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1];
+  assert.ok(tourFooter, 'Missing footer in tour/index.html');
+  const tourLinks = Array.from(tourFooter.matchAll(/href="([^"]+)"/g), ([, href]) => new URL(href, 'https://proofwrite.app/tour/').href);
+  assert.ok(tourLinks.includes('https://proofwrite.app/'));
+  assert.ok(tourLinks.includes('https://proofwrite.app/guide/'));
+});
+
+test('site HTML pages and llms.txt contain valid JSON-LD and zero em-dashes or en-dashes', async () => {
+  for (const rel of ['index.html', 'tour/index.html', 'guide/index.html', 'llms.txt']) {
+    const content = await readFile(new URL(`../../site/${rel}`, import.meta.url), 'utf8');
+    assert.ok(!content.includes('\u2014'), `Unexpected em-dash in site/${rel}`);
+    assert.ok(!content.includes('\u2013'), `Unexpected en-dash in site/${rel}`);
+    for (const [, json] of content.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+      assert.doesNotThrow(() => JSON.parse(json), `Invalid JSON-LD in site/${rel}`);
+    }
+  }
 });
 
 test('download tabs switch by click and keyboard independently of the earlier Markdown tabs', () => {

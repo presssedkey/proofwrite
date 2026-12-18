@@ -3,11 +3,17 @@ const find = (selector) => demo.querySelector(selector);
 const page = find('.workbench-page');
 const panel = find('[data-alternatives]');
 const rows = find('[data-rows]');
+const diffToggle = find('[data-diff-toggle]');
+const panelHint = find('[data-panel-hint]');
 const input = find('.demo-add input');
+const addRow = find('.demo-add');
+const addMarker = find('.demo-add-marker');
 const note = find('#demo-note');
 const extra = find('[data-extra]');
 const overflow = find('[data-overflow-panel]');
 const proofCard = find('[data-proofcard]');
+const proofSwitch = find('[data-proof-switch]');
+const proofTip = find('[data-prooftip]');
 const sourceDialog = find('[data-source]');
 const sourceBody = find('[data-source-body]');
 const line = find('[data-line]');
@@ -49,6 +55,22 @@ const aiIdeas = {
   ],
 };
 
+const steeredIdeas = {
+  word: ['battered', 'splintered'],
+  sentence: ['A dollar bought me someone else’s camera.', 'I paid a dollar for a camera I should have left behind.'],
+  paragraph: [
+    'In the twelfth frame, I was the one sitting in the chair.',
+    'The last shot caught me sitting there, staring back at the lens.',
+  ],
+};
+
+const demoMarks = [
+  {
+    group: 'sentence',
+    reason: 'If you bought a random dollar camera, why were you already sitting in the twelfth frame?',
+  },
+];
+
 const prompts = {
   sentence: 'Try another opening',
   word: 'Try another word',
@@ -61,9 +83,52 @@ let readMode = false;
 let showAlternates = true;
 let sourceOpen = false;
 let sourceView = 'markdown';
-let proofMode = null; // null | 'trim' | 'revive'
+let proofMode = null; // null | 'trim' | 'revive' | 'mark'
+let diffOn = false;
 let dirty = false;
 let aiTimer = 0;
+
+function tokenizeWords(text) {
+  return text.match(/\s+|[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*|[^\s\p{L}\p{N}]+/gu) ?? [];
+}
+
+function diffTokens(before, after) {
+  const a = tokenizeWords(before);
+  const b = tokenizeWords(after);
+  const m = a.length;
+  const n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const runs = [];
+  const push = (kind, text) => {
+    if (!text) return;
+    const prev = runs[runs.length - 1];
+    if (prev && prev.kind === kind) prev.text += text;
+    else runs.push({ kind, text });
+  };
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (a[i] === b[j]) {
+      push('same', a[i]);
+      i += 1;
+      j += 1;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      push('del', a[i]);
+      i += 1;
+    } else {
+      push('add', b[j]);
+      j += 1;
+    }
+  }
+  while (i < m) push('del', a[i++]);
+  while (j < n) push('add', b[j++]);
+  return runs;
+}
 
 for (const [name, others] of Object.entries(alternatives)) {
   const button = find(`[data-group="${name}"]`);
@@ -91,10 +156,33 @@ function countWords(text) {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
+function canDiff(group) {
+  return Boolean(group && group.versions.length > 1 && group.index > 0 && group.versions[0].text !== group.versions[group.index].text);
+}
+
 function showVersion(name) {
   const { button, text, dots, versions, index } = groups[name];
   const current = versions[index].text;
-  text.textContent = current;
+  const showDiff = diffOn && name === scope && !panel.hidden && !readMode && !proofMode && !sourceOpen && canDiff(groups[name]);
+  if (showDiff) {
+    const frag = document.createDocumentFragment();
+    let prev = null;
+    for (const run of diffTokens(versions[0].text, current)) {
+      if (run.kind === 'same') {
+        frag.append(document.createTextNode(run.text));
+      } else {
+        const span = document.createElement('span');
+        span.dataset.diff = run.kind;
+        if (prev && prev.kind !== 'same' && !/\s$/.test(prev.text) && !/^\s/.test(run.text)) span.classList.add('diff-gap');
+        span.textContent = run.text;
+        frag.append(span);
+      }
+      prev = run;
+    }
+    text.replaceChildren(frag);
+  } else {
+    text.textContent = current;
+  }
   button.setAttribute('aria-label', `${current} Next ${name} version, ${index + 1} of ${versions.length}`);
   dots.replaceChildren(
     ...versions.map((_, i) => {
@@ -103,6 +191,25 @@ function showVersion(name) {
       return dot;
     }),
   );
+}
+
+function syncDiffUI() {
+  const group = groups[scope];
+  const available = !panel.hidden && !readMode && !proofMode && !sourceOpen && canDiff(group);
+  const active = available && diffOn;
+  if (diffToggle) {
+    diffToggle.hidden = !available;
+    diffToggle.setAttribute('aria-pressed', String(active));
+  }
+  for (const name of Object.keys(groups)) showVersion(name);
+}
+
+function syncSteerUI() {
+  const raw = input.value.trimStart();
+  const steering = raw === '?' || /^\?{1,2}\s/.test(raw);
+  addRow.classList.toggle('is-steering', steering);
+  addMarker.innerHTML = steering ? ROBOT_SVG : '';
+  if (panelHint) panelHint.textContent = steering ? 'return asks · esc closes' : 'return adds · ? asks · esc closes';
 }
 
 function showRows() {
@@ -134,6 +241,8 @@ function showRows() {
   );
   input.value = group.draft;
   input.maxLength = scope === 'word' ? 24 : 120;
+  syncSteerUI();
+  syncDiffUI();
 }
 
 function choose(index, announce = false) {
@@ -189,15 +298,25 @@ function updateCounts() {
     find('[data-proof-name]').textContent = 'Tighten more';
     find('[data-summary]').textContent = `${before} → ${after} words · −${pct}%`;
     find('[data-proof-hint]').textContent = 'Faded words would be ghosted. Click one to revive it.';
+    find('[data-accept]').hidden = false;
     find('[data-accept]').textContent = 'Ghost all';
     find('[data-accept]').disabled = !removed;
+    if (proofSwitch) proofSwitch.textContent = 'Holes in the argument';
   } else if (proofMode === 'revive') {
     const ghostedCount = cuts.filter((el) => el.classList.contains('ghosted')).length;
     find('[data-proof-name]').textContent = 'Tighten more';
     find('[data-summary]').textContent = `${ghostedCount} ${ghostedCount === 1 ? 'cut' : 'cuts'} ghosted`;
     find('[data-proof-hint]').textContent = 'Click a faded phrase on the page to revive it, or bring them all back.';
+    find('[data-accept]').hidden = false;
     find('[data-accept]').textContent = 'Revive all';
     find('[data-accept]').disabled = false;
+    if (proofSwitch) proofSwitch.textContent = 'Holes in the argument';
+  } else if (proofMode === 'mark') {
+    find('[data-proof-name]').textContent = 'Holes in the argument';
+    find('[data-summary]').textContent = '1 marked';
+    find('[data-proof-hint]').textContent = 'Read-only mark. Hover the red underline to see why.';
+    find('[data-accept]').hidden = true;
+    if (proofSwitch) proofSwitch.textContent = 'Tighten more';
   }
 }
 
@@ -210,6 +329,8 @@ function updatePrompt() {
     promptEl.textContent = 'Click any faded phrase to keep it';
   } else if (proofMode === 'revive') {
     promptEl.textContent = 'Every cut stays reversible';
+  } else if (proofMode === 'mark') {
+    promptEl.textContent = 'Hover the red underline to see why';
   } else if (!overflow.hidden) {
     promptEl.textContent = 'Stash a spare line beside the page';
   } else {
@@ -271,9 +392,12 @@ function syncInteractivity() {
   proofBtn.setAttribute('aria-pressed', String(Boolean(proofMode)));
 
   line.disabled = locked;
-  for (const group of Object.values(groups)) {
-    group.button.disabled = locked || !showAlternates;
+  for (const [name, group] of Object.entries(groups)) {
+    const isMarked = proofMode === 'mark' && demoMarks.some((m) => m.group === name);
+    group.button.classList.toggle('is-proof-mark', isMarked);
+    group.button.disabled = (locked && !isMarked) || (!showAlternates && !isMarked);
   }
+  if (proofMode !== 'mark' && proofTip) proofTip.hidden = true;
   for (const cut of cuts) {
     const inTrim = proofMode === 'trim';
     const isGhosted = cut.classList.contains('ghosted');
@@ -282,6 +406,7 @@ function syncInteractivity() {
   }
   proofCard.hidden = !proofMode;
   sourceDialog.hidden = !sourceOpen;
+  syncDiffUI();
   updateCounts();
 }
 
@@ -327,7 +452,7 @@ function renderSource() {
   sourceBody.textContent = savedParts.join('\n\n');
 }
 
-function runAiIdeas() {
+function runAiIdeas(cue = '') {
   const group = groups[scope];
   clearTimeout(aiTimer);
   const dancing = document.createElement('div');
@@ -337,10 +462,12 @@ function runAiIdeas() {
   rows.scrollTop = rows.scrollHeight;
   input.value = '';
   group.draft = '';
+  syncSteerUI();
 
+  const pool = cue ? [...steeredIdeas[scope], ...aiIdeas[scope]] : aiIdeas[scope];
   aiTimer = setTimeout(() => {
     dancing.remove();
-    const fresh = aiIdeas[scope].filter((text) => !group.versions.some((v) => v.text === text));
+    const fresh = pool.filter((text) => !group.versions.some((v) => v.text === text)).slice(0, 2);
     if (fresh.length) {
       for (const text of fresh) group.versions.push({ text, ai: true });
       group.aiAdded = true;
@@ -355,13 +482,23 @@ for (const tab of demo.querySelectorAll('[data-scope]')) {
   tab.addEventListener('click', () => {
     markDirty();
     scope = tab.dataset.scope;
+    diffOn = false;
     showRows();
     updatePrompt();
   });
 }
 
+if (diffToggle) {
+  diffToggle.addEventListener('click', () => {
+    markDirty();
+    diffOn = !diffOn;
+    syncDiffUI();
+  });
+}
+
 input.addEventListener('input', () => {
   groups[scope].draft = input.value;
+  syncSteerUI();
 });
 
 input.form.addEventListener('submit', (event) => {
@@ -369,8 +506,12 @@ input.form.addEventListener('submit', (event) => {
   const value = input.value.trim();
   if (!value) return;
   markDirty();
-  if (value === '??') {
-    runAiIdeas();
+  if (value === '??' || value === '?') {
+    runAiIdeas('');
+    return;
+  }
+  if (/^\?{1,2}\s+/.test(value)) {
+    runAiIdeas(value.replace(/^\?{1,2}\s+/, '').trim());
     return;
   }
   const group = groups[scope];
@@ -510,6 +651,39 @@ find('[data-cancel]').addEventListener('click', () => {
   proofBtn.focus({ preventScroll: true });
 });
 
+if (proofSwitch) {
+  proofSwitch.addEventListener('click', () => {
+    markDirty();
+    if (proofMode === 'mark') {
+      const hasGhosted = cuts.some((c) => c.classList.contains('ghosted'));
+      proofMode = hasGhosted ? 'revive' : 'trim';
+      if (proofMode === 'trim') {
+        for (const cut of cuts) cut.classList.add('proposed');
+      }
+    } else {
+      proofMode = 'mark';
+    }
+    syncInteractivity();
+    updatePrompt();
+  });
+}
+
+for (const mark of demoMarks) {
+  const btn = groups[mark.group].button;
+  const showTip = () => {
+    if (proofMode !== 'mark' || !proofTip) return;
+    proofTip.textContent = mark.reason;
+    proofTip.hidden = false;
+  };
+  const hideTip = () => {
+    if (proofTip) proofTip.hidden = true;
+  };
+  btn.addEventListener('mouseenter', showTip);
+  btn.addEventListener('focus', showTip);
+  btn.addEventListener('mouseleave', hideTip);
+  btn.addEventListener('blur', hideTip);
+}
+
 overflowBtn.addEventListener('click', () => {
   if (readMode) return;
   markDirty();
@@ -556,6 +730,17 @@ note.addEventListener('keydown', (event) => {
 find('[data-move]').addEventListener('click', toggleOverflowMove);
 
 document.addEventListener('keydown', (event) => {
+  if (!event.defaultPrevented && event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && (event.key.toLowerCase() === 'd' || event.code === 'KeyD')) {
+    if (demo.contains(event.target) && !panel.hidden && !readMode && !proofMode && !sourceOpen && canDiff(groups[scope])) {
+      event.preventDefault();
+      if (!event.repeat) {
+        markDirty();
+        diffOn = !diffOn;
+        syncDiffUI();
+      }
+      return;
+    }
+  }
   if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
   if (event.key === 'Escape' && demo.contains(event.target)) {
     if (sourceOpen) {
@@ -591,6 +776,7 @@ function reset() {
   sourceOpen = false;
   sourceView = 'markdown';
   proofMode = null;
+  diffOn = false;
   dirty = false;
   resetBtn.hidden = true;
 

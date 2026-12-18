@@ -144,10 +144,10 @@ Use the same annotated draft in the introduction. Use a 250px sticky table of co
 
 ## Shared controls
 
-- **Header**: Use an 82px header with a 44px icon and a 21px wordmark. Link to Guide, Source and Download.
-- **Footer**: The 30px logo and Proofwrite name link home together. The first navigation link leads to the other page, Guide on the homepage and Home on the Guide. Shortcuts, Source, and Releases follow in that order. Center the affiliation note 24px below the links. Keep the license link in the Guide FAQ.
+- **Header**: Use an 82px header with a 44px icon and a 21px wordmark. Link to Tour, Guide, Source and Download.
+- **Footer**: The 30px logo and Proofwrite name link home together. The first navigation link leads to Guide on the homepage and Home on the Guide and Tour pages, followed by the remaining page link, Shortcuts, Source, Releases, and MIT License. Center the affiliation note 24px below the links.
 - **Buttons**: Use a solid ink button for downloads and an underlined link for the demo.
-- **Workbench**: Interactive story with a left alternatives panel, an editable Overflow panel on the right, and edge controls for Read, Ghost line, and a sample Proof trim. Stack panels at 760px. Show one in-place sentence swap on first view unless the visitor interacts or prefers reduced motion.
+- **Workbench**: Interactive story with a left alternatives panel (including `? <cue>` steering and an inline `Diff` toggle), an editable Overflow panel on the right, and edge controls for Read, Ghost line, and a sample Proof pass (switching between reversible trim cuts and a read-only argument mark). Stack panels at 760px. Show one in-place sentence swap on first view unless the visitor interacts or prefers reduced motion.
 - **Command Box**: Flex row with scrollable `<code>` and non-overlapping `Copy` button.
 - **Downloads**: Put the detected platform first and select it. Keep macOS and Linux as the only tabs. Group Arch and Omarchy under Linux. Show checksums only when the release includes a checksum file.
 - **Guide shortcuts**: Use the download tab styling for the macOS, Linux, and Both radio options. Default to Both when the platform is unknown or mobile. Apply the selection to tables and inline shortcuts throughout the Guide.
