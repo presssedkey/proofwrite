@@ -103,7 +103,7 @@ pub fn build_menu(app: &AppHandle, settings: &AppSettings) -> tauri::Result<(Men
     let (undo_accel, redo_accel): (Option<&str>, Option<&str>) = (None, None);
 
     #[cfg(target_os = "macos")]
-    let copy_html_accel = Some("Cmd+Shift+C");
+    let copy_html_accel = Some("Cmd+Shift+H");
     #[cfg(not(target_os = "macos"))]
     let copy_html_accel: Option<&str> = None;
 

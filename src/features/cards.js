@@ -16,7 +16,8 @@ function shortcutsCard() {
   const zoomKeys = isMac ? 'Cmd+ / Cmd- / Cmd+0' : 'Ctrl+ / Ctrl- / Ctrl+0';
   const list = el('div', 'list');
   for (const { keys, label } of [
-    ...SHORTCUTS,
+    ...SHORTCUTS.filter((shortcut) => !shortcut.hidden),
+    { keys: 'Ctrl+D', label: 'In Alternatives: compare with original' },
     { keys: 'Ctrl+Return', label: 'In Overflow: use it in the page' },
     { keys: zoomKeys, label: 'Text size (bigger, smaller, reset)' },
     { keys: settingsKey, label: 'Settings (AI service, key, model, sounds)' },
@@ -142,7 +143,7 @@ function aboutCard({ native, version }) {
   footer.append(
     makeExternalLink('proofwrite.app ↗', ABOUT_LINKS.website, native),
     el('span', 'about-sep', '·'),
-    makeExternalLink('GitHub ↗', ABOUT_LINKS.repo, native),
+    makeExternalLink('Source code ↗', ABOUT_LINKS.repo, native),
     el('span', 'about-sep', '·'),
     makeExternalLink('MIT License ↗', ABOUT_LINKS.license, native),
   );
